@@ -7,12 +7,13 @@
 - **Motivo:** Convenio académico de la UCLM con GitHub Education que proporciona licencia gratuita para estudiantes y excelente soporte para Java/Maven.
 - **Consecuencias:** Coste de licencias de 0 € para el proyecto.
 
-## D-002 · Criterio de separación en viñetas de consulta y gestión y mapeo 1:1
-- **Contexto:** El enunciado del SESCAM agrupa en una misma viñeta acciones de consulta y de modificación (ej. "Consulta y gestión de sus citas programadas" o "Creación y consulta de informes"). Además, debemos aplicar la regla de simplificación del PUD propuesta.
-- **Decisión:** Mantener cada viñeta del enunciado como un bloque cohesivo (o separar consulta y gestión si el equipo prefiere granularidad fina, manteniendo coherencia en toda la tabla) y aplicar estrictamente la relación 1 Requisito Funcional (RF) = 1 Caso de Uso (CU) = 1 Iteración.
-- **Alternativas:** Agrupar múltiples requisitos distintos en un mismo caso de uso o desarrollar varios casos de uso en una sola iteración.
-- **Motivo:** Simplificar la trazabilidad en GitHub (1 CU = 1 Issue padre = 1 Iteración) y facilitar la estimación de esfuerzos RADIT.
-- **Consecuencias:** La planificación tendrá tantas iteraciones intermedias como casos de uso identifiquemos, más la It0 (1.000 €) y la ItN (2.000 €).
+## D-002 Estructura Maven multimódulo
+Fecha: 19/10 · It. 0 · Issue: #5
+Contexto: hay dos aplicaciones, servidor y cliente, en un mismo repositorio.
+Decisión: pom padre radiodiagnostico con dos módulos: servidor y cliente.
+Alternativas: dos repositorios separados; un solo módulo conjunto.
+Motivo: un mvn verify construye todo y las versiones se fijan una vez en el padre.
+Consecuencias: cada módulo con su versión; al cambiar la del padre, actualizar <parent>.
 
 ## D-003 · Tratamiento del Inicio de Sesión y SSO corporativo
 - **Contexto:** El inicio de sesión no aparece como una viñeta independiente en los pacientes o médicos, pero el enunciado exige control de roles y la integración con el inicio de sesión único (SSO) corporativo del hospital.
