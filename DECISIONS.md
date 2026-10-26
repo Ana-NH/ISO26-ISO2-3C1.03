@@ -16,6 +16,7 @@ Motivo: un mvn verify construye todo y las versiones se fijan una vez en el padr
 Consecuencias: cada módulo con su versión; al cambiar la del padre, actualizar <parent>.
 
 ## D-003 · Tratamiento del Inicio de Sesión y SSO corporativo
+Fecha: 26/10 - It.1 - Issue: #7
 - **Contexto:** El inicio de sesión no aparece como una viñeta independiente en los pacientes o médicos, pero el enunciado exige control de roles y la integración con el inicio de sesión único (SSO) corporativo del hospital.
 - **Decisión:** Incluir explícitamente la autenticación como requisito/caso de uso transversal de acceso al sistema y simular la validación del SSO corporativo mediante una interfaz en el servidor.
 - **Alternativas:** Asumir que el usuario ya entra autenticado sin modelar el inicio de sesión.
