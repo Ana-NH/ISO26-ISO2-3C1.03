@@ -14,6 +14,9 @@ Acta (enlace a la wiki)
 - [ ] Implementación
 - [ ] Pruebas
 
+*Estimación horas (Sin IA):* [Pendiente]
+*Estimación horas (Con IA):* [Pendiente]
+
 ## Contratos e interfaces
 
 ## Decisiones (DECISIONS.md)
