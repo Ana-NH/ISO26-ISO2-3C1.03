@@ -16,6 +16,7 @@ Motivo: un mvn verify construye todo y las versiones se fijan una vez en el padr
 Consecuencias: cada módulo con su versión; al cambiar la del padre, actualizar <parent>.
 
 ## D-003 · Tratamiento del Inicio de Sesión y SSO corporativo
+Fecha: 26/10 - It.1 - Issue: #7
 - **Contexto:** El inicio de sesión no aparece como una viñeta independiente en los pacientes o médicos, pero el enunciado exige control de roles y la integración con el inicio de sesión único (SSO) corporativo del hospital.
 - **Decisión:** Incluir explícitamente la autenticación como requisito/caso de uso transversal de acceso al sistema y simular la validación del SSO corporativo mediante una interfaz en el servidor.
 - **Alternativas:** Asumir que el usuario ya entra autenticado sin modelar el inicio de sesión.
@@ -35,3 +36,10 @@ Consecuencias: cada módulo con su versión; al cambiar la del padre, actualizar
 - **Alternativas:** Delegar el diseño arquitectónico o la generación completa de casos de uso sin contratos previos en la IA.
 - **Motivo:** Mantener el control de la arquitectura como guardarraíl del proyecto y asegurar que el código generado cumple los contratos diseñados por el equipo.
 - **Consecuencias:** En la planificación se reduce el tiempo de codificación pura, pero se mantiene un margen de horas humanas obligatorio para la revisión de Pull Requests, inspección de código y verificación de pruebas.
+
+## D-006 · Simulación de persistencia de citas en memoria
+- **Contexto:** El CU01 exige que el paciente pueda consultar y gestionar citas. Aún no hemos llegado a la fase de integración con una base de datos real.
+- **Decisión:** Utilizar estructuras de datos en memoria (como listas estáticas en Java) dentro de las implementaciones Mock para simular la persistencia de las citas durante la fase de Elaboración.
+- **Alternativas:** Configurar y conectar una base de datos real (MySQL o H2) mediante JDBC/JPA.
+- **Motivo:** Evitar bloqueos técnicos por configuración de BBDD en las primeras iteraciones y cumplir con la D-004 (simulación mediante interfaces).
+- **Consecuencias:** Los datos no persistirán entre ejecuciones, pero es suficiente para que las pruebas de JUnit validen la lógica de negocio.

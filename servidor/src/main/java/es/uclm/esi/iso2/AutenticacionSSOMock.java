@@ -15,7 +15,6 @@ public class AutenticacionSSOMock implements AutenticacionSSO {
         if (dni == null || contrasena == null) {
             return null;
         }
-
         UsuarioPrueba usuario = USUARIOS.get(dni);
         if (usuario != null && usuario.contrasena().equals(contrasena)) {
             return usuario.rol();
