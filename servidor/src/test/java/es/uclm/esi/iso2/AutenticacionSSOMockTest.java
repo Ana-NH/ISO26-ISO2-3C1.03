@@ -33,4 +33,9 @@ class AutenticacionSSOMockTest {
     void rechazaCredencialesIncorrectas() {
         assertNull(autenticacion.autenticar("12345678A", "contrasenaIncorrecta"));
     }
+
+    @Test
+    void rechazaUsuarioNoRegistrado() {
+        assertNull(autenticacion.autenticar("99999999Z", "cualquierContrasena"));
+    }
 }
