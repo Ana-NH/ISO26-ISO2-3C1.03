@@ -15,6 +15,9 @@ public class GestionCitasPacienteMock implements GestionCitasPaciente {
 
     @Override
     public List<Cita> consultarCitas(String dniPaciente) {
+        if (dniPaciente == null || dniPaciente.isBlank()) {
+            throw new IllegalArgumentException("El DNI del paciente no puede ser nulo ni estar en blanco");
+        }
         return citas.stream()
                 .filter(cita -> cita.getDniPaciente().equals(dniPaciente))
                 .toList();
@@ -22,6 +25,15 @@ public class GestionCitasPacienteMock implements GestionCitasPaciente {
 
     @Override
     public boolean cancelarCita(String idCita) {
-        return citas.removeIf(cita -> cita.getIdCita().equals(idCita));
+        if (idCita == null || idCita.isBlank()) {
+            throw new IllegalArgumentException("El identificador de la cita no puede ser nulo ni estar en blanco");
+        }
+        for (Cita cita : citas) {
+            if (cita.getIdCita().equals(idCita)) {
+                cita.cancelar();
+                return citas.remove(cita);
+            }
+        }
+        return false;
     }
 }

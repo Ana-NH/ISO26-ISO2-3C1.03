@@ -2,6 +2,7 @@ package es.uclm.esi.iso2;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -33,5 +34,23 @@ class GestionCitasPacienteMockTest {
     @Test
     void cancelarUnaCitaInexistenteDevuelveFalse() {
         assertFalse(gestionCitas.cancelarCita("CITA-INEXISTENTE"));
+    }
+
+    @Test
+    void alCancelarSeEliminaDeLasCitasDelPaciente() {
+        assertTrue(gestionCitas.cancelarCita("CITA-001"));
+        assertEquals(1, gestionCitas.consultarCitas("12345678A").size());
+    }
+
+    @Test
+    void rechazaDniNulo() {
+        assertThrows(IllegalArgumentException.class,
+                () -> gestionCitas.consultarCitas(null));
+    }
+
+    @Test
+    void rechazaIdentificadorNulo() {
+        assertThrows(IllegalArgumentException.class,
+                () -> gestionCitas.cancelarCita(null));
     }
 }
