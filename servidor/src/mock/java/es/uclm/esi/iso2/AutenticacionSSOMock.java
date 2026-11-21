@@ -1,27 +1,33 @@
 package es.uclm.esi.iso2;
 
+import java.util.HashMap;
 import java.util.Map;
 
 public class AutenticacionSSOMock implements AutenticacionSSO {
 
-    private static final Map<String, UsuarioPrueba> USUARIOS = Map.of(
-            "12345678A", new UsuarioPrueba("paciente123", "Paciente"),
-            "87654321B", new UsuarioPrueba("medico123", "Medico"),
-            "11223344C", new UsuarioPrueba("administrativo123", "Administrativo"),
-            "44332211D", new UsuarioPrueba("administrador123", "Administrador"));
+    private final Map<String, Credencial> credenciales;
+
+    public AutenticacionSSOMock() {
+        credenciales = new HashMap<>();
+        credenciales.put("12345678A", new Credencial("paciente123", Rol.PACIENTE));
+        credenciales.put("87654321B", new Credencial("medico123", Rol.MEDICO));
+        credenciales.put("11223344C", new Credencial("administrativo123", Rol.ADMINISTRATIVO));
+        credenciales.put("44332211D", new Credencial("administrador123", Rol.ADMINISTRADOR));
+    }
 
     @Override
-    public String autenticar(String dni, String contrasena) {
-        if (dni == null || contrasena == null) {
-            return null;
+    public Rol autenticar(String dni, String contrasena) {
+        if (dni == null || dni.isBlank() || contrasena == null || contrasena.isBlank()) {
+            throw new IllegalArgumentException("El dni y la contraseña no pueden ser nulos ni estar en blanco");
         }
-        UsuarioPrueba usuario = USUARIOS.get(dni);
-        if (usuario != null && usuario.contrasena().equals(contrasena)) {
-            return usuario.rol();
+
+        Credencial credencial = credenciales.get(dni);
+        if (credencial != null && credencial.contrasena().equals(contrasena)) {
+            return credencial.rol();
         }
         return null;
     }
 
-    private record UsuarioPrueba(String contrasena, String rol) {
+    private record Credencial(String contrasena, Rol rol) {
     }
 }
