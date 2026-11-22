@@ -43,3 +43,11 @@ Fecha: 26/10 - It.1 - Issue: #7
 - **Alternativas:** Configurar y conectar una base de datos real (MySQL o H2) mediante JDBC/JPA.
 - **Motivo:** Evitar bloqueos técnicos por configuración de BBDD en las primeras iteraciones y cumplir con la D-004 (simulación mediante interfaces).
 - **Consecuencias:** Los datos no persistirán entre ejecuciones, pero es suficiente para que las pruebas de JUnit validen la lógica de negocio.
+
+## D-007 · Formato temporal y estado de lectura de las notificaciones
+
+- **Contexto:** El CU02 necesita registrar cuándo se envía cada notificación y distinguir entre notificaciones leídas y pendientes.
+- **Decisión:** Representar la fecha de envío mediante `java.time.LocalDateTime` y el estado mediante un indicador booleano `leida`, inicialmente establecido a `false`. La operación de marcado como leída será idempotente.
+- **Alternativas:** Utilizar `String` para las fechas, usar `java.util.Date` o modelar un conjunto de estados más amplio.
+- **Motivo:** `LocalDateTime` proporciona una representación tipada y clara, mientras que el estado booleano cubre las necesidades actuales del caso de uso sin introducir complejidad innecesaria.
+- **Consecuencias:** Las notificaciones dispondrán de fechas y estados consistentes, pero no se representará todavía la zona horaria ni un historial de cambios de estado.
