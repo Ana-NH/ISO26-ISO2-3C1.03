@@ -59,3 +59,11 @@ Fecha: 26/10 - It.1 - Issue: #7
 - **Alternativas:** Utilizar fechas como `String`, emplear un estado textual libre o persistir las transiciones en una base de datos real.
 - **Motivo:** `LocalDateTime` proporciona una representación tipada y `EstadoCita` evita valores inconsistentes, manteniendo el modelo sencillo durante la fase de Elaboración.
 - **Consecuencias:** Las citas tendrán fechas y estados controlados por el dominio, pero no se almacenará todavía un historial de transiciones ni información de zona horaria.
+
+## D-009 · Formato temporal y propiedad del historial de pruebas
+
+- **Contexto:** El CU[03] representa pruebas realizadas con fechas y debe impedir que un paciente consulte pruebas asociadas a otro paciente.
+- **Decisión:** Representar la fecha de realización mediante `java.time.LocalDateTime` y restringir las consultas de detalle comprobando simultáneamente el DNI del paciente y el identificador de la prueba.
+- **Alternativas:** Utilizar `String` o `java.util.Date` para las fechas, o comprobar únicamente el identificador de la prueba.
+- **Motivo:** `LocalDateTime` permite representar de forma tipada fecha y hora, mientras que la comprobación conjunta de propietario e identificador garantiza la separación de historiales entre pacientes.
+- **Consecuencias:** Las pruebas tendrán una fecha tipada y el acceso quedará limitado al propietario, pero en esta fase no se almacenará zona horaria ni se auditará todavía cada consulta.
