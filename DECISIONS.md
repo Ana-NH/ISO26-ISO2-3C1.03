@@ -51,3 +51,11 @@ Fecha: 26/10 - It.1 - Issue: #7
 - **Alternativas:** Utilizar `String` para las fechas, usar `java.util.Date` o modelar un conjunto de estados más amplio.
 - **Motivo:** `LocalDateTime` proporciona una representación tipada y clara, mientras que el estado booleano cubre las necesidades actuales del caso de uso sin introducir complejidad innecesaria.
 - **Consecuencias:** Las notificaciones dispondrán de fechas y estados consistentes, pero no se representará todavía la zona horaria ni un historial de cambios de estado.
+
+## D-008 · Estados y fechas de las citas
+
+- **Contexto:** El CU01 necesita representar la fecha y hora de cada cita, así como controlar su ciclo de vida durante la consulta, confirmación, solicitud de cambio y cancelación.
+- **Decisión:** Representar la fecha mediante `java.time.LocalDateTime` y controlar el ciclo de vida con el enumerado `EstadoCita`, cuyos estados serán `PROGRAMADA`, `CONFIRMADA`, `CAMBIO_SOLICITADO`, `CANCELADA` y `REALIZADA`.
+- **Alternativas:** Utilizar fechas como `String`, emplear un estado textual libre o persistir las transiciones en una base de datos real.
+- **Motivo:** `LocalDateTime` proporciona una representación tipada y `EstadoCita` evita valores inconsistentes, manteniendo el modelo sencillo durante la fase de Elaboración.
+- **Consecuencias:** Las citas tendrán fechas y estados controlados por el dominio, pero no se almacenará todavía un historial de transiciones ni información de zona horaria.
