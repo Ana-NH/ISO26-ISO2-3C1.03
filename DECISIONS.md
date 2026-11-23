@@ -67,3 +67,15 @@ Fecha: 26/10 - It.1 - Issue: #7
 - **Alternativas:** Utilizar `String` o `java.util.Date` para las fechas, o comprobar únicamente el identificador de la prueba.
 - **Motivo:** `LocalDateTime` permite representar de forma tipada fecha y hora, mientras que la comprobación conjunta de propietario e identificador garantiza la separación de historiales entre pacientes.
 - **Consecuencias:** Las pruebas tendrán una fecha tipada y el acceso quedará limitado al propietario, pero en esta fase no se almacenará zona horaria ni se auditará todavía cada consulta.
+
+## D-010 · Estados, fechas y validaciones de incidencias y encuestas
+
+- **Contexto:** El CU04 necesita registrar incidencias y encuestas de satisfacción asociadas a un paciente.
+
+- **Decisión:** Representar las fechas mediante `java.time.LocalDateTime`, iniciar toda incidencia en estado `ABIERTA` y restringir las puntuaciones de las encuestas al intervalo [1, 5]. El comentario de una encuesta no podrá ser nulo, aunque podrá estar vacío.
+
+- **Alternativas:** Utilizar fechas como `String`, emplear un estado textual libre o permitir puntuaciones fuera del intervalo definido.
+
+- **Motivo:** `LocalDateTime` proporciona una representación temporal tipada, `EstadoIncidencia` evita estados inconsistentes y las validaciones mantienen la integridad del dominio.
+
+- **Consecuencias:** Las incidencias y encuestas tendrán datos consistentes y validaciones claras, aunque no se almacenará todavía un historial de cambios de estado ni una persistencia real.
