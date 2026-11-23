@@ -67,3 +67,11 @@ Fecha: 26/10 - It.1 - Issue: #7
 - **Alternativas:** Utilizar `String` o `java.util.Date` para las fechas, o comprobar únicamente el identificador de la prueba.
 - **Motivo:** `LocalDateTime` permite representar de forma tipada fecha y hora, mientras que la comprobación conjunta de propietario e identificador garantiza la separación de historiales entre pacientes.
 - **Consecuencias:** Las pruebas tendrán una fecha tipada y el acceso quedará limitado al propietario, pero en esta fase no se almacenará zona horaria ni se auditará todavía cada consulta.
+
+## D-010 · Implementación de Mock en memoria para la gestión de parámetros del sistema
+
+- **Contexto:** Durante la fase de Elaboración para el caso de uso RF17 ("Configurar parámetros del sistema"), es necesario validar la lógica de negocio y las pruebas unitarias sin depender todavía de una capa de persistencia definitiva en base de datos.
+- **Decisión:** Utilizar estructuras de datos en memoria (como `Map<String, ParametroSistema>`) dentro de la implementación Mock (`GestionParametrosSistemaMock`) para simular la persistencia y gestión de los parámetros del sistema.
+- **Alternativas:** Configurar y conectar una base de datos real (MySQL o H2) desde las primeras iteraciones.
+- **Motivo:** Cumplir con la D-004 (simulación mediante interfaces) y evitar bloqueos técnicos por configuración de BBDD, permitiendo que JUnit valide la lógica de negocio de manera aislada y determinista.
+- **Consecuencias:** Los parámetros configurados no persistirán entre ejecuciones del servidor, pero es suficiente para superar las pruebas unitarias y de cobertura en esta fase.
