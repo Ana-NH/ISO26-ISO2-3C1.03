@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.021" tests="5" errors="0" skipped="0" failures="0">
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.253" tests="19" errors="0" skipped="0" failures="0" flakes="0">
   <properties>
     <property name="java.specification.version" value="21"/>
     <property name="sun.cpu.isalist" value="amd64"/>
@@ -9,13 +9,12 @@
     <property name="sun.arch.data.model" value="64"/>
     <property name="user.variant" value=""/>
     <property name="java.vendor.url" value="https://adoptium.net/"/>
-    <property name="user.timezone" value="Europe/Madrid"/>
     <property name="os.name" value="Windows 11"/>
     <property name="java.vm.specification.version" value="21"/>
     <property name="sun.java.launcher" value="SUN_STANDARD"/>
     <property name="user.country" value="ES"/>
     <property name="sun.boot.library.path" value="C:\Program Files\Eclipse Adoptium\jdk-21.0.12.101-hotspot\bin"/>
-    <property name="sun.java.command" value="C:\Users\anana\AppData\Local\Temp\surefire2090194032045632570\surefirebooter-20261107192625185_3.jar C:\Users\anana\AppData\Local\Temp\surefire2090194032045632570 2026-11-07T19-26-25_035-jvmRun1 surefire-20261107192625185_1tmp surefire_0-20261107192625185_2tmp"/>
+    <property name="sun.java.command" value="C:\Users\anana\AppData\Local\Temp\surefire14024440708439013654\surefirebooter-20261123121520138_3.jar C:\Users\anana\AppData\Local\Temp\surefire14024440708439013654 2026-11-23T12-15-19_891-jvmRun1 surefire-20261123121520138_1tmp surefire_0-20261123121520138_2tmp"/>
     <property name="jdk.debug" value="release"/>
     <property name="surefire.test.class.path" value="C:\Users\anana\Documents\ISO2\ISO26-ISO2-3C1.03\servidor\target\test-classes;C:\Users\anana\Documents\ISO2\ISO26-ISO2-3C1.03\servidor\target\classes;C:\Users\anana\.m2\repository\org\junit\jupiter\junit-jupiter\6.1.3\junit-jupiter-6.1.3.jar;C:\Users\anana\.m2\repository\org\junit\jupiter\junit-jupiter-api\6.1.3\junit-jupiter-api-6.1.3.jar;C:\Users\anana\.m2\repository\org\opentest4j\opentest4j\1.3.0\opentest4j-1.3.0.jar;C:\Users\anana\.m2\repository\org\junit\platform\junit-platform-commons\6.1.3\junit-platform-commons-6.1.3.jar;C:\Users\anana\.m2\repository\org\apiguardian\apiguardian-api\1.1.2\apiguardian-api-1.1.2.jar;C:\Users\anana\.m2\repository\org\jspecify\jspecify\1.0.0\jspecify-1.0.0.jar;C:\Users\anana\.m2\repository\org\junit\jupiter\junit-jupiter-params\6.1.3\junit-jupiter-params-6.1.3.jar;C:\Users\anana\.m2\repository\org\junit\jupiter\junit-jupiter-engine\6.1.3\junit-jupiter-engine-6.1.3.jar;C:\Users\anana\.m2\repository\org\junit\platform\junit-platform-engine\6.1.3\junit-platform-engine-6.1.3.jar;"/>
     <property name="sun.cpu.endian" value="little"/>
@@ -30,7 +29,7 @@
     <property name="line.separator" value="&#10;"/>
     <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
     <property name="java.specification.name" value="Java Platform API Specification"/>
-    <property name="surefire.real.class.path" value="C:\Users\anana\AppData\Local\Temp\surefire2090194032045632570\surefirebooter-20261107192625185_3.jar"/>
+    <property name="surefire.real.class.path" value="C:\Users\anana\AppData\Local\Temp\surefire14024440708439013654\surefirebooter-20261123121520138_3.jar"/>
     <property name="user.script" value=""/>
     <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
     <property name="java.runtime.version" value="21.0.12.1+1-LTS"/>
@@ -59,9 +58,23 @@
     <property name="sun.io.unicode.encoding" value="UnicodeLittle"/>
     <property name="java.class.version" value="65.0"/>
   </properties>
-  <testcase name="autenticaAdministrativo" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.008"/>
-  <testcase name="autenticaMedico" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.002"/>
-  <testcase name="autenticaAdministrador" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.0"/>
-  <testcase name="rechazaCredencialesIncorrectas" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.001"/>
+  <testcase name="rechazaDniNulo" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.113"/>
+  <testcase name="rechazaDniVacio" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.003"/>
+  <testcase name="autenticaAdministrativo" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.007"/>
+  <testcase name="rechazaContrasenaIncorrecta" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.004"/>
+  <testcase name="autenticaMedico" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.003"/>
+  <testcase name="rechazaContrasenaVacia" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.003"/>
+  <testcase name="autenticaAdministrador" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.003"/>
+  <testcase name="rechazaDniLongitud8" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.003"/>
+  <testcase name="rechazaDniConEspacioInicial" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.002"/>
+  <testcase name="rechazaParametrosVacios" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.002"/>
+  <testcase name="rechazaContrasenaConEspacioFinal" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.002"/>
+  <testcase name="rechazaContrasenaNula" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.003"/>
+  <testcase name="rechazaDniSoloEspacios" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.003"/>
+  <testcase name="rechazaParametrosNulos" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.002"/>
+  <testcase name="rechazaDniLongitud10" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.001"/>
+  <testcase name="rechazaDniInexistente" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.002"/>
+  <testcase name="rechazaContrasenaSoloEspacios" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.004"/>
   <testcase name="autenticaPaciente" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.002"/>
+  <testcase name="rechazaCombinacionNoCoincidente" classname="es.uclm.esi.iso2.AutenticacionSSOMockTest" time="0.002"/>
 </testsuite>
