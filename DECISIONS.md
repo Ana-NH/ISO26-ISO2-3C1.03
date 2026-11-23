@@ -71,11 +71,24 @@ Fecha: 26/10 - It.1 - Issue: #7
 ## D-010 · Estados, fechas y validaciones de incidencias y encuestas
 
 - **Contexto:** El CU04 necesita registrar incidencias y encuestas de satisfacción asociadas a un paciente.
-
 - **Decisión:** Representar las fechas mediante `java.time.LocalDateTime`, iniciar toda incidencia en estado `ABIERTA` y restringir las puntuaciones de las encuestas al intervalo [1, 5]. El comentario de una encuesta no podrá ser nulo, aunque podrá estar vacío.
-
 - **Alternativas:** Utilizar fechas como `String`, emplear un estado textual libre o permitir puntuaciones fuera del intervalo definido.
-
 - **Motivo:** `LocalDateTime` proporciona una representación temporal tipada, `EstadoIncidencia` evita estados inconsistentes y las validaciones mantienen la integridad del dominio.
-
 - **Consecuencias:** Las incidencias y encuestas tendrán datos consistentes y validaciones claras, aunque no se almacenará todavía un historial de cambios de estado ni una persistencia real.
+
+## D-0011 Desviación controlada para validación del protocolo (CU00–CU04) y retorno a la planificación PUD
+Fecha: 23/11/2026 | It.: Elaboración | Acta: [Acta 07](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/wiki/Actas-de-reuniones)
+
+- **Contexto:** De acuerdo con la planificación definida en el *Trabajo Teórico 1*, tras finalizar la Iteración 1 (CU00 - Inicio de sesión), el equipo debía completar la Fase de Elaboración ejecutando en orden las iteraciones 2 a 5 (CU12, CU17, CU06 y CU20) para cerrar la línea base de arquitectura (`v0.1.0`). No obstante, tras elaborar la *Guía Completa Paso a Paso para Resolver un Caso de Uso (ISO2)*, el equipo adelantó por inercia numérica la implementación de los casos de uso del actor Paciente (CU01, CU02, CU03 y CU04), correspondientes originalmente a las iteraciones 8, 15, 14 y 17 de la Fase de Construcción.
+- **Decisión:**
+  1. **Conservar CU01–CU04 como piloto de validación del flujo de trabajo:** Mantener el código, los contratos, los *mocks* en `src/mock/java` y las baterías de tests JUnit 6 ya verificados en CI, reconociéndolos formalmente como prueba piloto que ha permitido validar la *Guía de Casos de Uso*, la estructura Maven multimódulo, los informes de Surefire/JaCoCo y el flujo de Pull Requests antes de escalar el desarrollo en paralelo entre las 6 integrantes.
+  2. **Retomar de inmediato el orden arquitectónico del *Trabajo Teórico 1*:** Reanudar la Fase de Elaboración completando en su orden exacto **CU12** (It. 2), **CU17** (It. 3), **CU06** (It. 4) y **CU20** (It. 5) para cerrar y etiquetar formalmente la *release* **`v0.1.0`** (Línea base de arquitectura), y continuar después con la secuencia exacta de la Fase de Construcción (`v0.2.0` a `v0.7.0`).
+  3. **Revisión, ajuste e integración obligatoria de CU01–CU04 en sus iteraciones originales:** Cuando la ejecución del proyecto alcance las iteraciones planificadas para los casos de uso adelantados —**CU01** en It. 8 (`v0.2.0`), **CU03** en It. 14 (`v0.4.0`), **CU02** en It. 15 (`v0.5.0`) y **CU04** en It. 17 (`v0.5.0`)—, no se darán por cerrados automáticamente: se abrirá una tarea de revisión para auditarlos bajo principios SOLID, alinearlos con los controles de calidad de `PC-01` (seguridad, interoperabilidad y tolerancia a fallos) e integrarlos con las entidades y servicios reales ya construidos (pacientes, catálogo de pruebas, agendas e informes).
+- **Alternativas:**
+  1. *Descartar y borrar* todo el trabajo ya implementado y probado de CU01–CU04 para volver a programarlo desde cero en sus iteraciones correspondientes.
+  2. *Abandonar la planificación del Trabajo Teórico 1* y continuar desarrollando el resto de requisitos en orden numérico (CU05 a CU21).
+- **Motivo:** Descartar código ya diseñado por humanos, probado con JUnit 6 y validado en CI supondría una pérdida innecesaria de esfuerzo y trazabilidad. Por otro lado, continuar en orden numérico rompería el enfoque centrado en la arquitectura del PUD y obligaría a construir funcionalidades dependientes sin haber definido antes la línea base (pacientes, catálogo de pruebas, solicitudes e integración con sistemas externos). La solución adoptada corrige el desvío de forma transparente, aprovecha lo ya validado y restablece la coherencia entre la memoria teórica y el repositorio.
+- **Consecuencias:**
+  - El historial de GitHub refleja con honestidad el piloto inicial (CU00–CU04) y la corrección de rumbo hacia la planificación PUD.
+  - Se garantiza el cierre real de la línea base arquitectónica (`v0.1.0`) antes de avanzar en la Fase de Construcción.
+  - Los casos de uso CU01, CU02, CU03 y CU04 recibirán una segunda pasada de refactorización SOLID e integración en sus respectivas *releases* (`v0.2.0`, `v0.4.0` y `v0.5.0`), elevando su calidad y acoplamiento real con el resto del sistema.
