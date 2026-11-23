@@ -4,5 +4,6 @@ es\uclm\esi\iso2\CitaTest.class
 es\uclm\esi\iso2\GestionCitasPacienteMockTest.class
 es\uclm\esi\iso2\NotificacionTest.class
 es\uclm\esi\iso2\AutenticacionSSOMockTest.class
+es\uclm\esi\iso2\GestionSolicitudesMedicoMockTest.class
 es\uclm\esi\iso2\GestionHistorialPruebasPacienteMockTest.class
 es\uclm\esi\iso2\GestionIncidenciasEncuestasPacienteMockTest.class
