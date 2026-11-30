@@ -1,6 +1,6 @@
 # Archivos temporales de compilación de Maven
 target/
-*/target/
+**/target/
 *.class
 *.jar
 
