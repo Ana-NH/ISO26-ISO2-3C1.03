@@ -92,3 +92,41 @@ Fecha: 23/11/2026 | It.: Elaboración | Acta: [Acta 07](https://github.com/Ana-N
   - El historial de GitHub refleja con honestidad el piloto inicial (CU00–CU04) y la corrección de rumbo hacia la planificación PUD.
   - Se garantiza el cierre real de la línea base arquitectónica (`v0.1.0`) antes de avanzar en la Fase de Construcción.
   - Los casos de uso CU01, CU02, CU03 y CU04 recibirán una segunda pasada de refactorización SOLID e integración en sus respectivas *releases* (`v0.2.0`, `v0.4.0` y `v0.5.0`), elevando su calidad y acoplamiento real con el resto del sistema.
+## D-012 · Refactorización de la arquitectura y separación de la lógica de negocio de las dependencias externas
+
+Fecha: 30/11/2026 | It.: Elaboración | Acta: [Acta de reunión del 30/11/2026](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/wiki/Actas-de-reuniones) | Issue: #XX
+
+**SHA de referencia previo a la refactorización:** `7f03df2ff7cfac6c9a6b8d253ceb047baf4d30ca`.
+
+- **Contexto:** Tras la revisión del proyecto y la reunión de seguimiento con la profesora del 30/11/2026, se ha identificado que parte de la lógica de negocio de los casos de uso desarrollados se encuentra implementada en clases Mock. Como consecuencia, las pruebas unitarias comprueban las implementaciones simuladas en lugar de los servicios reales del sistema. Esta situación requiere revisar la arquitectura existente y corregir las funcionalidades afectadas antes de continuar con el desarrollo.
+
+- **Decisión:**
+  1. Implementar las funcionalidades y reglas de negocio de los casos de uso en servicios reales.
+  2. Organizar las clases en paquetes diferenciados según sus responsabilidades: modelo, servicio, persistencia, controlador e integración.
+  3. Definir interfaces para las dependencias externas que deban utilizar los servicios, aplicando la inversión de dependencias y la inyección mediante constructor cuando corresponda.
+  4. Utilizar Mocks exclusivamente cuando sea necesario simular dependencias, especialmente sistemas externos del hospital como SSO, HCE, Admisión y RIS/PACS.
+  5. Evitar la creación sistemática de Mocks e interfaces cuando no exista una necesidad arquitectónica que los justifique.
+  6. Orientar las pruebas unitarias a comprobar el comportamiento de los servicios reales y sus reglas de negocio.
+
+- **Alternativas:**
+  1. Mantener la arquitectura existente, con la lógica de negocio implementada en los Mocks.
+  2. Eliminar todo el código desarrollado y comenzar nuevamente la implementación.
+  3. Refactorizar progresivamente el código existente, conservando los elementos de dominio, contratos y funcionalidades que sean válidos.
+
+- **Motivo:** La refactorización progresiva permite aprovechar el trabajo realizado, reducir el acoplamiento, aumentar la cohesión de los componentes y mejorar la mantenibilidad del sistema. Asimismo, permite comprobar las reglas de negocio de forma independiente y sustituir las dependencias simuladas por implementaciones reales sin modificar los servicios.
+
+- **Consecuencias:**
+  - Se auditarán los casos de uso desarrollados hasta el momento para identificar las correcciones necesarias.
+  - Se corregirán los servicios, interfaces, Mocks y pruebas afectados.
+  - Se actualizarán los diagramas de análisis y diseño cuando la refactorización modifique la arquitectura existente.
+  - Las correcciones se realizarán mediante Issues y ramas `bugfix`, con revisión humana de los Pull Requests.
+  - Se revisarán las decisiones D-004 y D-006 para garantizar su correcta aplicación bajo la nueva arquitectura.
+  - El esfuerzo adicional derivado de esta decisión se documentará en la replanificación del proyecto, conservando las previsiones iniciales y justificando las desviaciones.
+
+**Documentación relacionada:**
+
+- [Commit de referencia anterior a la refactorización](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/commit/7f03df2ff7cfac6c9a6b8d253ceb047baf4d30ca).
+- [Planificación y replanificación del proyecto](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/wiki/Planificación).
+- D-004: Arquitectura cliente-servidor multimódulo y simulación de sistemas externos.
+- D-006: Simulación de persistencia de citas en memoria.
+- D-011: Desviación controlada para validación del protocolo y retorno a la planificación PUD.
