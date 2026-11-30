@@ -92,3 +92,44 @@ Fecha: 23/11/2026 | It.: Elaboración | Acta: [Acta 07](https://github.com/Ana-N
   - El historial de GitHub refleja con honestidad el piloto inicial (CU00–CU04) y la corrección de rumbo hacia la planificación PUD.
   - Se garantiza el cierre real de la línea base arquitectónica (`v0.1.0`) antes de avanzar en la Fase de Construcción.
   - Los casos de uso CU01, CU02, CU03 y CU04 recibirán una segunda pasada de refactorización SOLID e integración en sus respectivas *releases* (`v0.2.0`, `v0.4.0` y `v0.5.0`), elevando su calidad y acoplamiento real con el resto del sistema.
+## D-0012 — Refactorización de la arquitectura y separación de responsabilidades
+
+- **Fecha:** 30/11/2026.
+- **Acta:** [https://github.com/Ana-NH/ISO26-ISO2-3C1.03/wiki/Actas-de-reuniones].
+- **Rama de referencia:** develop.
+- **SHA previo a la refactorización:** `7f03df2ff7cfac6c9a6b8d253ceb047baf4d30ca`.
+
+### Contexto
+
+Tras las observaciones realizadas por la profesora y la reunión de seguimiento del 30 de noviembre de 2026, se ha identificado que parte de la lógica de negocio de los casos de uso existentes está implementada en clases Mock, lo que dificulta la separación de responsabilidades y provoca que las pruebas unitarias comprueben implementaciones simuladas en lugar de las funcionalidades reales del sistema.
+
+### Decisión
+
+Se acuerda realizar una refactorización de la arquitectura existente siguiendo los siguientes principios:
+
+- Implementar la lógica de negocio en servicios reales.
+- Organizar las clases en paquetes según sus responsabilidades: modelo, servicio, persistencia, controlador e integración.
+- Definir interfaces para las dependencias externas cuando sean necesarias.
+- Aplicar la inyección de dependencias mediante el constructor cuando corresponda.
+- Utilizar Mocks únicamente cuando sea necesario simular dependencias, especialmente servicios externos.
+- Evitar la creación de interfaces y Mocks innecesarios.
+- Realizar las pruebas unitarias sobre los servicios reales.
+
+### Justificación
+
+Esta decisión permite mejorar la separación de responsabilidades, reducir el acoplamiento entre componentes, facilitar la mantenibilidad del código y comprobar de forma independiente las reglas de negocio.
+
+Además, permitirá sustituir las dependencias simuladas por implementaciones reales sin modificar la lógica de negocio de los servicios.
+
+### Consecuencias
+
+Se revisarán los casos de uso existentes y se realizarán las correcciones necesarias mediante ramas bugfix.
+
+Se actualizarán los diagramas, contratos y pruebas afectados por la refactorización.
+
+El esfuerzo adicional y las desviaciones derivadas de esta decisión se documentarán en la página Planificación de la Wiki, conservando la planificación inicial y siguiendo la replanificación acordada por el equipo.
+
+### Documentación relacionada
+
+- [Commit anterior a la refactorización](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/commit/7f03df2ff7cfac6c9a6b8d253ceb047baf4d30ca).
+- [Planificación del proyecto](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/wiki/Planificaci%C3%B3n).
