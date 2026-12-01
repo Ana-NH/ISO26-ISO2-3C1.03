@@ -49,18 +49,18 @@
 
 | Caso de prueba | Requisito | Método de test JUnit (`ServicioIntegracionHospitalariaTest`) | Estado |
 |---|---|---|---|
-| CP-01 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-02 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-03 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-04 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-05 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-06 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-07 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-08 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-09 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-10 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-11 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-12 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-13 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-14 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
-| CP-15 | RF20 | Pendiente de implementar en Paso 5.2 | Diseñado |
+| CP-01 | RF20 | `cp01_registraSsoPendienteYDevuelveCopiaDefensiva` | Implementado |
+| CP-02 | RF20 | `cp02_registraHceConEstandarFhir` | Implementado |
+| CP-03 | RF20 | `cp03_rechazaIdentificadorDuplicado` | Implementado |
+| CP-04 | RF20 | `cp04_rechazaRolesNoAdministradoresEnTodasLasOperaciones` (parametrizado) | Implementado |
+| CP-05 | RF20 | `cp05_rechazaIdentificadoresNulosOVacios`, `cp05_rechazaEndpointsNulosOVacios`, `cp05_rechazaTipoYEstandarNulos` | Implementado |
+| CP-06 | RF20 | `cp06_activaRisPacsCuandoLaVerificacionTieneExito` | Implementado |
+| CP-07 | RF20 | `cp07_marcaErrorCuandoFallaLaVerificacionDeAdmision` | Implementado |
+| CP-08 | RF20 | `cp08_rechazaIdsInvalidosAlActivarSincronizarYDeshabilitar` (parametrizado) | Implementado |
+| CP-09 | RF20 | `cp09_sincronizaHceActivaYConservaEstado` | Implementado |
+| CP-10 | RF20 | `cp10_pasaRisPacsAErrorCuandoFallaLaSincronizacion` | Implementado |
+| CP-11 | RF20 | `cp11_noSincronizaSiLaIntegracionNoEstaActiva` (parametrizado) | Implementado |
+| CP-12 | RF20 | `cp12_rechazaReferenciaDatosNulaOVacia` (parametrizado) | Implementado |
+| CP-13 | RF20 | `cp13_deshabilitaIntegracionActiva` | Implementado |
+| CP-14 | RF20 | `cp14_devuelveListaInmutableDeCopiasIndependientes` | Implementado |
+| CP-15 | RF20 | `cp15_rechazaDependenciaNulaYResultadosExternosNulos` | Implementado |
