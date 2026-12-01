@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import es.uclm.esi.iso2.modelo.ParametroSistema;
+import es.uclm.esi.iso2.servicio.IGestionParametrosSistema;
 
 public class GestionParametrosSistemaMock implements IGestionParametrosSistema {
 

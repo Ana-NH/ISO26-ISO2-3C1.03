@@ -1,0 +1,107 @@
+ @startuml CU17-diseno-servidor
+
+title CU17 - Configurar parámetros del sistema (RF17)\nIteración 1 (replanificada) - Elaboración - v0.1.0
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "es.uclm.esi.iso2.modelo" {
+
+    class ParametroSistema {
+        - clave : String {readOnly}
+        - valor : String
+        - descripcion : String
+        - categoria : String
+
+        + ParametroSistema(clave : String, valor : String, descripcion : String, categoria : String)
+
+        + getClave() : String
+        + getValor() : String
+        + getDescripcion() : String
+        + getCategoria() : String
+
+        + setValor(valor : String) : void
+        + setDescripcion(descripcion : String) : void
+        + setCategoria(categoria : String) : void
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+}
+
+package "es.uclm.esi.iso2.servicio" {
+
+    interface IGestionParametrosSistema {
+        + establecerParametro(clave : String, valor : String, descripcion : String, categoria : String) : boolean
+        + obtenerParametro(clave : String) : ParametroSistema
+        + obtenerTodosLosParametros() : List<ParametroSistema>
+        + eliminarParametro(clave : String) : boolean
+    }
+
+    class GestionParametrosSistemaImpl {
+        - repositorio : RepositorioParametrosSistema {readOnly}
+
+        + GestionParametrosSistemaImpl(repositorio : RepositorioParametrosSistema)
+
+        + establecerParametro(clave : String, valor : String, descripcion : String, categoria : String) : boolean
+        + obtenerParametro(clave : String) : ParametroSistema
+        + obtenerTodosLosParametros() : List<ParametroSistema>
+        + eliminarParametro(clave : String) : boolean
+
+        - normalizarClave(clave : String) : String
+        - validarObligatorio(valor : String, nombreParametro : String) : void
+    }
+}
+
+package "es.uclm.esi.iso2.persistencia" {
+
+    class RepositorioParametrosSistema {
+        - parametros : Map<String, ParametroSistema> {readOnly}
+
+        + RepositorioParametrosSistema()
+        + guardar(parametro : ParametroSistema) : void
+        + buscarPorClave(clave : String) : ParametroSistema
+        + obtenerTodos() : List<ParametroSistema>
+        + eliminarPorClave(clave : String) : boolean
+        + existePorClave(clave : String) : boolean
+    }
+}
+
+GestionParametrosSistemaImpl ..|> IGestionParametrosSistema
+
+IGestionParametrosSistema ..> ParametroSistema : gestiona
+
+GestionParametrosSistemaImpl ..> ParametroSistema : crea / actualiza
+
+GestionParametrosSistemaImpl --> "1" RepositorioParametrosSistema : utiliza
+
+RepositorioParametrosSistema "1" --> "0..*" ParametroSistema : almacena
+
+note right of GestionParametrosSistemaImpl
+    Servicio real del CU17 (RF17).
+
+    Reglas de negocio:
+    - Validar clave, valor y categoría obligatorios.
+    - Normalizar clave (trim) antes de operar.
+    - Alta o actualización idempotente de parámetros.
+    - Consulta individual por clave y listado completo.
+    - Eliminación controlada por clave.
+
+    Inyección del repositorio por constructor.
+end note
+
+note bottom of ParametroSistema
+    Clave inmutable tras la creación.
+    Identidad basada en clave.
+    Categorías: POLITICA_CITACION,
+    PRIORIDAD, PROTOCOLO, HORARIO, etc.
+end note
+
+note bottom of RepositorioParametrosSistema
+    Almacenamiento en memoria.
+    Inicialmente vacío.
+    No contiene reglas de negocio.
+    No contiene datos de prueba precargados.
+    No representa una base de datos real.
+end note
+
+@enduml
