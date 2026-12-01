@@ -12,6 +12,9 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import es.uclm.esi.iso2.modelo.Paciente;
+import es.uclm.esi.iso2.servicio.GestionPacientesAdministrativo;
+
 class GestionPacientesAdministrativoMockTest {
 
     private GestionPacientesAdministrativo gestionPacientes;

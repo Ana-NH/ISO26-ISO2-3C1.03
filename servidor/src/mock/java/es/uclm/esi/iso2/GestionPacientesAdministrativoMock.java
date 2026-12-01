@@ -4,6 +4,9 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import es.uclm.esi.iso2.modelo.Paciente;
+import es.uclm.esi.iso2.servicio.GestionPacientesAdministrativo;
+
 public class GestionPacientesAdministrativoMock implements GestionPacientesAdministrativo {
 
     private final Map<String, Paciente> pacientes;
