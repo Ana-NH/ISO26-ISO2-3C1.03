@@ -1,6 +1,8 @@
-package es.uclm.esi.iso2;
+package es.uclm.esi.iso2.servicio;
 
 import java.time.LocalDate;
+
+import es.uclm.esi.iso2.modelo.Paciente;
 
 public interface GestionPacientesAdministrativo {
 
