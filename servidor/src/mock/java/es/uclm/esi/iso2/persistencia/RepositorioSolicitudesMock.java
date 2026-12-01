@@ -1,27 +1,22 @@
-package es.uclm.esi.iso2;
+package es.uclm.esi.iso2.persistencia;
 
 import es.uclm.esi.iso2.modelo.Prioridad;
 import es.uclm.esi.iso2.modelo.SolicitudPrueba;
-import es.uclm.esi.iso2.persistencia.RepositorioSolicitudes;
-import es.uclm.esi.iso2.servicio.GestionSolicitudesMedico;
-import es.uclm.esi.iso2.servicio.ServicioSolicitudesMedico;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public class GestionSolicitudesMedicoMock implements GestionSolicitudesMedico, RepositorioSolicitudes {
+public class RepositorioSolicitudesMock implements RepositorioSolicitudes {
 
-    private final List<SolicitudPrueba> solicitudes;
-    private final Set<String> pacientesExistentes;
-    private final Set<String> tiposPruebaExistentes;
-    private final GestionSolicitudesMedico servicio;
+    private final List<SolicitudPrueba> solicitudes = new ArrayList<>();
+    private final Set<String> pacientesExistentes =
+            new HashSet<>(Set.of("12345678A", "87654321B"));
+    private final Set<String> tiposPruebaExistentes =
+            new HashSet<>(Set.of("RX-TORAX", "TAC-CRANEAL"));
+    private boolean simularFallo;
 
-    public GestionSolicitudesMedicoMock() {
-        solicitudes = new ArrayList<>();
-        pacientesExistentes = new HashSet<>(Set.of("12345678A", "87654321B"));
-        tiposPruebaExistentes = new HashSet<>(Set.of("RX-TORAX", "TAC-CRANEAL"));
-
+    public RepositorioSolicitudesMock() {
         solicitudes.add(new SolicitudPrueba(
                 "SOL-001", "12345678A", "MED-001", "RX-TORAX",
                 "Dolor torácico persistente",
@@ -37,53 +32,49 @@ public class GestionSolicitudesMedicoMock implements GestionSolicitudesMedico, R
                 "Tos persistente",
                 "Evaluar evolución respiratoria",
                 Prioridad.ORDINARIO));
-        servicio = new ServicioSolicitudesMedico(this);
     }
 
-    @Override
-    public SolicitudPrueba solicitarPruebaDiagnostica(
-            String dniPaciente,
-            String idMedico,
-            String codigoTipoPrueba,
-            String indicacionClinica,
-            String justificacion,
-            Prioridad prioridad) {
-        return servicio.solicitarPruebaDiagnostica(
-                dniPaciente, idMedico, codigoTipoPrueba,
-                indicacionClinica, justificacion, prioridad);
-    }
-
-    @Override
-    public List<SolicitudPrueba> consultarSolicitudesPorMedico(String idMedico) {
-        return servicio.consultarSolicitudesPorMedico(idMedico);
+    public void setSimularFallo(boolean simularFallo) {
+        this.simularFallo = simularFallo;
     }
 
     @Override
     public boolean existePaciente(String dniPaciente) {
+        comprobarDisponibilidad();
         return pacientesExistentes.contains(dniPaciente);
     }
 
     @Override
     public boolean existeTipoPrueba(String codigoTipoPrueba) {
+        comprobarDisponibilidad();
         return tiposPruebaExistentes.contains(codigoTipoPrueba);
     }
 
     @Override
     public boolean existeSolicitud(String idSolicitud) {
+        comprobarDisponibilidad();
         return solicitudes.stream()
                 .anyMatch(solicitud -> solicitud.getIdSolicitud().equals(idSolicitud));
     }
 
     @Override
     public SolicitudPrueba guardar(SolicitudPrueba solicitud) {
+        comprobarDisponibilidad();
         solicitudes.add(solicitud);
         return solicitud;
     }
 
     @Override
     public List<SolicitudPrueba> consultarPorMedico(String idMedico) {
+        comprobarDisponibilidad();
         return solicitudes.stream()
                 .filter(solicitud -> solicitud.getIdMedico().equals(idMedico))
                 .toList();
+    }
+
+    private void comprobarDisponibilidad() {
+        if (simularFallo) {
+            throw new IllegalStateException("Repositorio de solicitudes no disponible.");
+        }
     }
 }
