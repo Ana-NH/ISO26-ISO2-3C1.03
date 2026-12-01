@@ -1,0 +1,44 @@
+@startuml
+title CU00 - Diseño del servicio de autenticación SSO
+
+package "modelo" {
+    enum Rol {
+        PACIENTE
+        MEDICO
+        ADMINISTRATIVO
+        ADMINISTRADOR
+    }
+}
+
+package "servicio" {
+    interface AutenticacionSSO {
+        +autenticar(dni: String, contrasena: String): Rol
+    }
+
+    class AutenticacionSSOService {
+        -proveedorSSO: ProveedorSSO
+        +AutenticacionSSOService(proveedorSSO: ProveedorSSO)
+        +autenticar(dni: String, contrasena: String): Rol
+    }
+}
+
+package "integracion" {
+    interface ProveedorSSO {
+        +autenticar(dni: String, contrasena: String): Rol
+    }
+}
+
+package "Pruebas" {
+    class ProveedorSSOMock <<test double>>
+    class AutenticacionSSOServiceTest <<test>>
+}
+
+AutenticacionSSOService ..|> AutenticacionSSO
+AutenticacionSSOService --> ProveedorSSO : delega
+ProveedorSSOMock ..|> ProveedorSSO
+AutenticacionSSO ..> Rol
+ProveedorSSO ..> Rol
+AutenticacionSSOServiceTest ..> AutenticacionSSOService : prueba
+AutenticacionSSOServiceTest ..> ProveedorSSOMock : utiliza
+
+@endumlS

@@ -1,24 +1,16 @@
-package es.uclm.esi.iso2;
+package es.uclm.esi.iso2.servicio;
 
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
-public class GestionPacientesAdministrativoMock implements GestionPacientesAdministrativo {
+import es.uclm.esi.iso2.modelo.Paciente;
+import es.uclm.esi.iso2.persistencia.RepositorioPacientes;
 
-    private final Map<String, Paciente> pacientes;
+public class GestionPacientesAdministrativoImpl implements GestionPacientesAdministrativo {
 
-    public GestionPacientesAdministrativoMock() {
-        pacientes = new LinkedHashMap<>();
-        registrarPacienteInicial(new Paciente(
-                "12345678A", "Ana", "García López",
-                LocalDate.of(1985, 4, 12), "600123456", "ana.garcia@example.com"));
-        registrarPacienteInicial(new Paciente(
-                "87654321B", "Carlos", "Martínez Ruiz",
-                LocalDate.of(1978, 9, 23), "611234567", "carlos.martinez@example.com"));
-        registrarPacienteInicial(new Paciente(
-                "34567890C", "Lucía", "Fernández Sánchez",
-                LocalDate.of(1992, 1, 8), "622345678", "lucia.fernandez@example.com"));
+    private final RepositorioPacientes repositorio;
+
+    public GestionPacientesAdministrativoImpl(RepositorioPacientes repositorio) {
+        this.repositorio = repositorio;
     }
 
     @Override
@@ -31,12 +23,12 @@ public class GestionPacientesAdministrativoMock implements GestionPacientesAdmin
         validarObligatorio(telefono, "teléfono");
         validarObligatorio(email, "email");
 
-        if (pacientes.containsKey(dni)) {
+        if (repositorio.existePorDni(dni)) {
             throw new IllegalArgumentException("Ya existe un paciente con ese DNI");
         }
 
         Paciente paciente = new Paciente(dni, nombre, apellidos, fechaNacimiento, telefono, email);
-        pacientes.put(dni, paciente);
+        repositorio.guardar(paciente);
         return paciente;
     }
 
@@ -79,15 +71,11 @@ public class GestionPacientesAdministrativoMock implements GestionPacientesAdmin
     @Override
     public Paciente consultarPaciente(String dni) {
         validarObligatorio(dni, "DNI");
-        return pacientes.get(dni);
-    }
-
-    private void registrarPacienteInicial(Paciente paciente) {
-        pacientes.put(paciente.getDni(), paciente);
+        return repositorio.buscarPorDni(dni);
     }
 
     private Paciente buscarPacienteExistente(String dni) {
-        Paciente paciente = pacientes.get(dni);
+        Paciente paciente = repositorio.buscarPorDni(dni);
         if (paciente == null) {
             throw new IllegalArgumentException("No existe un paciente con ese DNI");
         }

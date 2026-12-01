@@ -1,17 +1,25 @@
-package es.uclm.esi.iso2;
+package es.uclm.esi.iso2.modelo;
+
+import java.util.Objects;
 
 /**
  * Clase de dominio que representa un parámetro de configuración del sistema SESCAM.
  * Controla aspectos como políticas de citación, prioridades, protocolos u horarios.
  */
 public class ParametroSistema {
-    private String clave;
+
+    private final String clave;
     private String valor;
     private String descripcion;
-    private String categoria; // Ej: "POLITICA_CITACION", "PRIORIDAD", "PROTOCOLO", "HORARIO"
+    private String categoria;
 
     /**
      * Constructor con validación de parámetros obligatorios.
+     *
+     * @param clave Identificador único del parámetro (inmutable).
+     * @param valor Valor configurado para el parámetro.
+     * @param descripcion Breve explicación de la utilidad del parámetro.
+     * @param categoria Categoría del parámetro (ej. "POLITICA_CITACION", "PRIORIDAD").
      */
     public ParametroSistema(String clave, String valor, String descripcion, String categoria) {
         if (clave == null || clave.trim().isEmpty()) {
@@ -20,22 +28,17 @@ public class ParametroSistema {
         if (valor == null) {
             throw new IllegalArgumentException("El valor del parámetro no puede ser nulo.");
         }
-        this.clave = clave;
+        if (categoria == null || categoria.trim().isEmpty()) {
+            throw new IllegalArgumentException("La categoría del parámetro no puede ser nula ni vacía.");
+        }
+        this.clave = clave.trim();
         this.valor = valor;
         this.descripcion = descripcion;
-        this.categoria = categoria;
+        this.categoria = categoria.trim();
     }
 
-    // Getters y Setters
     public String getClave() {
         return clave;
-    }
-
-    public void setClave(String clave) {
-        if (clave == null || clave.trim().isEmpty()) {
-            throw new IllegalArgumentException("La clave no puede ser vacía.");
-        }
-        this.clave = clave;
     }
 
     public String getValor() {
@@ -44,7 +47,7 @@ public class ParametroSistema {
 
     public void setValor(String valor) {
         if (valor == null) {
-            throw new IllegalArgumentException("El valor no puede ser nulo.");
+            throw new IllegalArgumentException("El valor del parámetro no puede ser nulo.");
         }
         this.valor = valor;
     }
@@ -62,6 +65,25 @@ public class ParametroSistema {
     }
 
     public void setCategoria(String categoria) {
-        this.categoria = categoria;
+        if (categoria == null || categoria.trim().isEmpty()) {
+            throw new IllegalArgumentException("La categoría del parámetro no puede ser nula ni vacía.");
+        }
+        this.categoria = categoria.trim();
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof ParametroSistema that)) {
+            return false;
+        }
+        return Objects.equals(clave, that.clave);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(clave);
     }
 }
