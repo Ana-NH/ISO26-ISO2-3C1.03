@@ -1,13 +1,15 @@
-package es.uclm.esi.iso2;
+package es.uclm.esi.iso2.integracion;
 
 import java.util.HashMap;
 import java.util.Map;
 
-public class AutenticacionSSOMock implements AutenticacionSSO {
+import es.uclm.esi.iso2.modelo.Rol;
+
+public class ProveedorSSOMock implements ProveedorSSO {
 
     private final Map<String, Credencial> credenciales;
 
-    public AutenticacionSSOMock() {
+    public ProveedorSSOMock() {
         credenciales = new HashMap<>();
         credenciales.put("12345678A", new Credencial("paciente123", Rol.PACIENTE));
         credenciales.put("87654321B", new Credencial("medico123", Rol.MEDICO));
@@ -17,10 +19,6 @@ public class AutenticacionSSOMock implements AutenticacionSSO {
 
     @Override
     public Rol autenticar(String dni, String contrasena) {
-        if (dni == null || dni.isBlank() || contrasena == null || contrasena.isBlank()) {
-            throw new IllegalArgumentException("El dni y la contraseña no pueden ser nulos ni estar en blanco");
-        }
-
         Credencial credencial = credenciales.get(dni);
         if (credencial != null && credencial.contrasena().equals(contrasena)) {
             return credencial.rol();
