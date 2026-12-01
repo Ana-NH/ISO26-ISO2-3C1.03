@@ -1,4 +1,3 @@
-@'
 # Diseno de pruebas - CU00 Autenticacion SSO
 
 ## Objetivo
@@ -69,9 +68,31 @@ La clase bajo prueba es AutenticacionSSOService.
 
 D-0012.
 
-## Trazabilidad
+## Trazabilidad entre casos de prueba y tests JUnit
 
-Documento completado tras la implementacion inicial
-de las pruebas. Pendiente de contrastar cada caso
-documentado con los tests existentes.
-'@ | Set-Content -Encoding UTF8 docs/pruebas/CU00-casos-prueba.md
+| Casos | Test |
+|---|---|
+| CP-01 a CP-15 | rechazaEntradasInvalidasSinDelegar |
+| CP-16 a CP-19 | autenticaCadaRol |
+| CP-20 a CP-26 | devuelveNullParaCredencialesIncorrectas |
+| CP-27 | rechazaProveedorNulo |
+| CP-28 | rechazaEntradasInvalidasSinDelegar |
+| CP-29 | delegaEntradasSinModificarlas |
+
+## Validación de las técnicas de prueba
+
+- Each-use: CP-01, CP-06, CP-11 y CP-16.
+- Pairwise: CP-01 a CP-16.
+- Se conservan los 19 escenarios del test anterior.
+- Los 29 casos documentados se cubren mediante
+  28 ejecuciones de pruebas.
+- CP-28 se verifica conjuntamente con las
+  combinaciones de entradas inválidas.
+
+## Observaciones
+
+La documentación de pruebas se completó después
+de la implementación inicial de los tests.
+
+Se ha revisado posteriormente la correspondencia
+entre los casos documentados y los tests JUnit.
