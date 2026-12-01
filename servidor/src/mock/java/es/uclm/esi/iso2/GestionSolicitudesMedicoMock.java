@@ -1,16 +1,21 @@
 package es.uclm.esi.iso2;
 
+import es.uclm.esi.iso2.modelo.Prioridad;
+import es.uclm.esi.iso2.modelo.SolicitudPrueba;
+import es.uclm.esi.iso2.persistencia.RepositorioSolicitudes;
+import es.uclm.esi.iso2.servicio.GestionSolicitudesMedico;
+import es.uclm.esi.iso2.servicio.ServicioSolicitudesMedico;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
-public class GestionSolicitudesMedicoMock implements GestionSolicitudesMedico {
+public class GestionSolicitudesMedicoMock implements GestionSolicitudesMedico, RepositorioSolicitudes {
 
     private final List<SolicitudPrueba> solicitudes;
     private final Set<String> pacientesExistentes;
     private final Set<String> tiposPruebaExistentes;
+    private final GestionSolicitudesMedico servicio;
 
     public GestionSolicitudesMedicoMock() {
         solicitudes = new ArrayList<>();
@@ -32,6 +37,7 @@ public class GestionSolicitudesMedicoMock implements GestionSolicitudesMedico {
                 "Tos persistente",
                 "Evaluar evolución respiratoria",
                 Prioridad.ORDINARIO));
+        servicio = new ServicioSolicitudesMedico(this);
     }
 
     @Override
@@ -42,46 +48,42 @@ public class GestionSolicitudesMedicoMock implements GestionSolicitudesMedico {
             String indicacionClinica,
             String justificacion,
             Prioridad prioridad) {
-        validarObligatorio(dniPaciente, "dniPaciente");
-        validarObligatorio(idMedico, "idMedico");
-        validarObligatorio(codigoTipoPrueba, "codigoTipoPrueba");
-        validarObligatorio(indicacionClinica, "indicacionClinica");
-        validarObligatorio(justificacion, "justificacion");
-        if (prioridad == null) {
-            throw new IllegalArgumentException("La prioridad no puede ser nula.");
-        }
-        if (!pacientesExistentes.contains(dniPaciente)) {
-            throw new IllegalArgumentException("El paciente no existe en el sistema.");
-        }
-        if (!tiposPruebaExistentes.contains(codigoTipoPrueba)) {
-            throw new IllegalArgumentException("El tipo de prueba no existe en el sistema.");
-        }
+        return servicio.solicitarPruebaDiagnostica(
+                dniPaciente, idMedico, codigoTipoPrueba,
+                indicacionClinica, justificacion, prioridad);
+    }
 
-        SolicitudPrueba solicitud = new SolicitudPrueba(
-                "SOL-" + UUID.randomUUID(),
-                dniPaciente,
-                idMedico,
-                codigoTipoPrueba,
-                indicacionClinica,
-                justificacion,
-                prioridad);
+    @Override
+    public List<SolicitudPrueba> consultarSolicitudesPorMedico(String idMedico) {
+        return servicio.consultarSolicitudesPorMedico(idMedico);
+    }
+
+    @Override
+    public boolean existePaciente(String dniPaciente) {
+        return pacientesExistentes.contains(dniPaciente);
+    }
+
+    @Override
+    public boolean existeTipoPrueba(String codigoTipoPrueba) {
+        return tiposPruebaExistentes.contains(codigoTipoPrueba);
+    }
+
+    @Override
+    public boolean existeSolicitud(String idSolicitud) {
+        return solicitudes.stream()
+                .anyMatch(solicitud -> solicitud.getIdSolicitud().equals(idSolicitud));
+    }
+
+    @Override
+    public SolicitudPrueba guardar(SolicitudPrueba solicitud) {
         solicitudes.add(solicitud);
         return solicitud;
     }
 
     @Override
-    public List<SolicitudPrueba> consultarSolicitudesPorMedico(String idMedico) {
-        validarObligatorio(idMedico, "idMedico");
-
+    public List<SolicitudPrueba> consultarPorMedico(String idMedico) {
         return solicitudes.stream()
                 .filter(solicitud -> solicitud.getIdMedico().equals(idMedico))
                 .toList();
-    }
-
-    private void validarObligatorio(String valor, String nombreParametro) {
-        if (valor == null || valor.isBlank()) {
-            throw new IllegalArgumentException(
-                    "El " + nombreParametro + " no puede ser nulo ni estar en blanco.");
-        }
     }
 }

@@ -1,5 +1,8 @@
 package es.uclm.esi.iso2;
 
+import es.uclm.esi.iso2.modelo.Prioridad;
+import es.uclm.esi.iso2.modelo.SolicitudPrueba;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
