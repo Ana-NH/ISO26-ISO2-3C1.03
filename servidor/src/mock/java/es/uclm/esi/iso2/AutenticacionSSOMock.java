@@ -3,6 +3,9 @@ package es.uclm.esi.iso2;
 import java.util.HashMap;
 import java.util.Map;
 
+import es.uclm.esi.iso2.modelo.Rol;
+import es.uclm.esi.iso2.servicio.AutenticacionSSO;
+
 public class AutenticacionSSOMock implements AutenticacionSSO {
 
     private final Map<String, Credencial> credenciales;

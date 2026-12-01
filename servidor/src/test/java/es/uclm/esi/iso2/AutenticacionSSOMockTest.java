@@ -8,6 +8,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import es.uclm.esi.iso2.modelo.Rol;
+import es.uclm.esi.iso2.servicio.AutenticacionSSO;
+
 class AutenticacionSSOMockTest {
 
     private AutenticacionSSO autenticacion;
