@@ -1,0 +1,121 @@
+@startuml CU12-diseno-servidor
+
+title CU12 - Gestión de pacientes\nIteración 1 - Elaboración - v0.1.0
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "es.uclm.esi.iso2.modelo" {
+
+    class Paciente {
+        - dni : String {readOnly}
+        - nombre : String
+        - apellidos : String
+        - fechaNacimiento : LocalDate
+        - telefono : String
+        - email : String
+        - activo : boolean
+
+        + Paciente(dni : String, nombre : String, apellidos : String, fechaNacimiento : LocalDate, telefono : String, email : String)
+
+        + getDni() : String
+        + getNombre() : String
+        + getApellidos() : String
+        + getFechaNacimiento() : LocalDate
+        + getTelefono() : String
+        + getEmail() : String
+        + isActivo() : boolean
+
+        + setNombre(nombre : String) : void
+        + setApellidos(apellidos : String) : void
+        + setFechaNacimiento(fechaNacimiento : LocalDate) : void
+        + setTelefono(telefono : String) : void
+        + setEmail(email : String) : void
+        + darDeBaja() : void
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+}
+
+package "es.uclm.esi.iso2.servicio" {
+
+    interface GestionPacientesAdministrativo {
+        + darAltaPaciente(dni : String, nombre : String, apellidos : String, fechaNacimiento : LocalDate, telefono : String, email : String) : Paciente
+
+        + modificarPaciente(dni : String, nombre : String, apellidos : String, fechaNacimiento : LocalDate, telefono : String, email : String) : Paciente
+
+        + darBajaPaciente(dni : String) : Paciente
+        + consultarPaciente(dni : String) : Paciente
+    }
+
+    class GestionPacientesAdministrativoImpl {
+        - repositorio : RepositorioPacientes {readOnly}
+
+        + GestionPacientesAdministrativoImpl(repositorio : RepositorioPacientes)
+
+        + darAltaPaciente(dni : String, nombre : String, apellidos : String, fechaNacimiento : LocalDate, telefono : String, email : String) : Paciente
+
+        + modificarPaciente(dni : String, nombre : String, apellidos : String, fechaNacimiento : LocalDate, telefono : String, email : String) : Paciente
+
+        + darBajaPaciente(dni : String) : Paciente
+        + consultarPaciente(dni : String) : Paciente
+
+        - buscarPacienteExistente(dni : String) : Paciente
+        - validarObligatorio(valor : String, nombreParametro : String) : void
+        - validarFechaNacimiento(fechaNacimiento : LocalDate) : void
+    }
+}
+
+package "es.uclm.esi.iso2.persistencia" {
+
+    class RepositorioPacientes {
+        - pacientes : Map<String, Paciente> {readOnly}
+
+        + RepositorioPacientes()
+        + guardar(paciente : Paciente) : void
+        + buscarPorDni(dni : String) : Paciente
+        + existePorDni(dni : String) : boolean
+    }
+}
+
+GestionPacientesAdministrativoImpl ..|> GestionPacientesAdministrativo
+
+GestionPacientesAdministrativo ..> Paciente : devuelve
+
+GestionPacientesAdministrativoImpl ..> Paciente : gestiona
+
+GestionPacientesAdministrativoImpl --> "1" RepositorioPacientes : utiliza
+
+RepositorioPacientes "1" --> "0..*" Paciente : almacena
+
+note right of GestionPacientesAdministrativoImpl
+    Servicio real del CU12.
+
+    Reglas de negocio:
+    - Validar campos obligatorios.
+    - Rechazar DNI duplicados.
+    - Modificar pacientes existentes y activos.
+    - Realizar bajas lógicas.
+    - Rechazar bajas repetidas.
+    - Consultar pacientes por DNI.
+
+    Validar todos los datos antes de modificar.
+    Inyección del repositorio por constructor.
+end note
+
+note bottom of Paciente
+    DNI inmutable.
+    Identidad basada en DNI.
+    Alta con activo = true.
+    Baja con activo = false.
+end note
+
+note bottom of RepositorioPacientes
+    Almacenamiento en memoria.
+    Inicialmente vacío.
+    No contiene reglas de negocio.
+    No contiene datos de prueba precargados.
+    No representa una base de datos real.
+end note
+
+@enduml
