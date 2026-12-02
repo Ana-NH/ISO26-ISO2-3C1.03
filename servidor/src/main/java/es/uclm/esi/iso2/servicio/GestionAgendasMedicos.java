@@ -1,8 +1,10 @@
-package es.uclm.esi.iso2;
+package es.uclm.esi.iso2.servicio;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+
+import es.uclm.esi.iso2.modelo.HuecoAgenda;
 
 public interface GestionAgendasMedicos {
     /**

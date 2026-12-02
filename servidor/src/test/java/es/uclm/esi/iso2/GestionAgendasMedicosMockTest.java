@@ -11,6 +11,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 
+import es.uclm.esi.iso2.modelo.EstadoHueco;
+import es.uclm.esi.iso2.modelo.HuecoAgenda;
+import es.uclm.esi.iso2.servicio.GestionAgendasMedicos;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
