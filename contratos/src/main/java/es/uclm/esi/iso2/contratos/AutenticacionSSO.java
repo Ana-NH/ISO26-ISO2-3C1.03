@@ -1,6 +1,4 @@
-package es.uclm.esi.iso2.servicio;
-
-import es.uclm.esi.iso2.modelo.Rol;
+package es.uclm.esi.iso2.contratos;
 
 public interface AutenticacionSSO {
 

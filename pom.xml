@@ -20,6 +20,7 @@
   </distributionManagement>
 
   <modules>
+    <module>contratos</module>
     <module>servidor</module>
     <module>cliente</module>
   </modules>
@@ -27,10 +28,16 @@
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <contratos.version>0.1.0-SNAPSHOT</contratos.version>
   </properties>
 
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <groupId>es.uclm.esi.iso2</groupId>
+        <artifactId>contratos</artifactId>
+        <version>${contratos.version}</version>
+      </dependency>
       <dependency>
         <groupId>org.junit.jupiter</groupId>
         <artifactId>junit-jupiter</artifactId>
