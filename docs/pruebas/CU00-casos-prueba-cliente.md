@@ -3,8 +3,9 @@
 ## 1. Información general
 
 - Caso de uso: CU00 — Iniciar sesión en el sistema.
+- Requisito funcional asociado: RF00.
 - Módulo: Cliente.
-- Versión actual: 1.0.0-SNAPSHOT.
+- Versión actual: 1.1.0-SNAPSHOT.
 - Iteración: 1.
 - Fase: Elaboración.
 - Fecha de diseño: 02/12/2026.
@@ -594,6 +595,3 @@ entre cliente y servidor.
 Quedan pendientes la actualización de los diagramas en Visual Paradigm,
 la compilación limpia con JDK 21 y la revisión independiente del código
 y las pruebas.
-
-La trazabilidad con los identificadores de requisitos
-funcionales se completará tras consultar la Wiki.
