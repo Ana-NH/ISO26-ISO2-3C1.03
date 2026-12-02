@@ -397,52 +397,79 @@ en un entorno con interfaz gráfica disponible.
 
 ## 13. Pruebas de integración
 
-Estas pruebas se ejecutarán cuando esté definida
-la composición entre cliente y servidor.
+### Composición y ejecución automática
 
-Se utilizarán:
+Las pruebas residen en `servidor/src/test/java` y utilizan JUnit Jupiter
+6.1.3, la versión configurada en el POM padre. El módulo `servidor`
+depende de `cliente` únicamente con alcance `test`.
 
-- ControladorAutenticacion real.
-- VistaInicioSesion real.
-- NavegadorAplicacion real.
-- AutenticacionSSOService real.
-- Doble de prueba del proveedor externo SSO.
+El formulario real `VistaInicioSesion` entrega la solicitud a
+`ControladorAutenticacion`. El controlador llama a
+`AutenticacionSSOService` a través de `AutenticacionSSO` y actualiza
+la sesión y la tarjeta visible mediante `NavegadorAplicacion`. El servicio
+delega en el `ProveedorSSOMock` existente en `servidor/src/mock/java`.
+Las pruebas registran las llamadas en ambas fronteras y delegan a los
+componentes indicados.
 
-### CPI01 — Integración como paciente
+| Caso | DNI | Contraseña | Resultado esperado | Método en `AutenticacionCu00IntegracionTest` |
+|---|---|---|---|---|
+| CPI01 | `12345678A` | `paciente123` | Sesión PACIENTE y pantalla inicial del paciente visible. | `autenticaYNavegaAlDestinoDelRol` |
+| CPI02 | `87654321B` | `medico123` | Sesión MEDICO y pantalla inicial del médico visible. | `autenticaYNavegaAlDestinoDelRol` |
+| CPI03 | `11223344C` | `administrativo123` | Sesión ADMINISTRATIVO y pantalla inicial correspondiente visible. | `autenticaYNavegaAlDestinoDelRol` |
+| CPI04 | `44332211D` | `administrador123` | Sesión ADMINISTRADOR y pantalla inicial correspondiente visible. | `autenticaYNavegaAlDestinoDelRol` |
+| CPI05 | `12345678A` | `incorrecta` | Error de credenciales, formulario visible y habilitado, sesión ausente. | `cpi05RechazaCredencialesIncorrectas` |
+| CPI06 | Vacío | `paciente123` | Error de validación local, formulario visible y habilitado, sesión ausente y cero llamadas al servicio y al proveedor. | `cpi06RechazaEntradasInvalidasAntesDeInvocarElServicio` |
 
-Resultado esperado: autenticación correcta,
-sesión PACIENTE y navegación correspondiente.
+Los seis casos comprueban que el campo de contraseña se vacía.
+CPI01–CPI05 verifican una llamada al servicio y la entrega exacta de
+las credenciales al proveedor. CPI01–CPI04 también verifican que el
+área de mensajes queda vacía tras el éxito (regresión de #74).
 
-### CPI02 — Integración como médico
+Las operaciones Swing se realizan en el EDT, sin crear ventanas.
+En CPI01–CPI05 el hilo de JUnit espera con tiempo límite a que el
+botón vuelva a habilitarse. CPI06 verifica el rechazo síncrono.
+Surefire ejecuta los seis casos con `mvn -pl servidor -am test`
+y `mvn verify` desde la raíz.
 
-Resultado esperado: autenticación correcta,
-sesión MEDICO y navegación correspondiente.
+### Demostración gráfica
 
-### CPI03 — Integración como administrativo
+`DemoAplicacionCliente` vive en el mismo paquete de pruebas. Su método
+`main` conecta `ProveedorSSOMock`, `AutenticacionSSOService` y
+`AplicacionCliente`. Se inicia manualmente y queda fuera de Surefire y
+de los JAR de producción.
 
-Resultado esperado: autenticación correcta,
-sesión ADMINISTRATIVO y navegación correspondiente.
+**VS Code.** Abrir la raíz como espacio de trabajo Java/Maven y ejecutar
+`mvn -pl servidor -am test-compile` en la terminal integrada. Abrir
+`servidor/src/test/java/es/uclm/esi/iso2/integracion/cu00/DemoAplicacionCliente.java`
+y pulsar **Run** sobre `main`. Si se configura el depurador manualmente,
+usar el proyecto `servidor`, la clase principal
+`es.uclm.esi.iso2.integracion.cu00.DemoAplicacionCliente` y el
+classpath `$Test`.
 
-### CPI04 — Integración como administrador
+**PowerShell.** Desde la raíz, en una sesión con escritorio y Java 21
+compatible, compilar y lanzar con el classpath de pruebas:
 
-Resultado esperado: autenticación correcta,
-sesión ADMINISTRADOR y navegación correspondiente.
+```powershell
+mvn -pl servidor -am test-compile
+if ($LASTEXITCODE -eq 0) {
+    $classpathCu00 = 'servidor/target/test-classes;servidor/target/classes;cliente/target/classes;contratos/target/classes'
+    java -cp $classpathCu00 es.uclm.esi.iso2.integracion.cu00.DemoAplicacionCliente
+}
+```
 
-### CPI05 — Integración con credenciales incorrectas
+Para abrir la ventana, usar una JVM sin la opción
+`-Djava.awt.headless=true`. Probar los roles con los datos anteriores.
+Después de un acceso correcto, cerrar y relanzar la demostración para
+probar otro rol. Para CPM05, se puede suspender solo el hilo del worker
+en un punto de interrupción de `ProveedorSSOMock.autenticar`, observar
+el formulario y reanudar el hilo.
 
-Resultado esperado: rechazo de la autenticación,
-mensaje de error y ausencia de sesión.
+### Limitaciones
 
-### CPI06 — Integración con entradas inválidas
-
-Resultado esperado: validación del cliente
-sin invocar el servicio del servidor.
-
-Estado: pendiente de definir la composición de prueba.
-
-La integración simulada no acredita una conexión
-real con el SSO corporativo ni una comunicación
-de red entre procesos independientes.
+La integración y la demostración conectan las clases mediante llamadas
+Java dentro de una JVM. El proveedor es una simulación en memoria.
+Quedan fuera la comunicación entre procesos, una conexión al SSO
+corporativo y la composición ejecutable de producción.
 
 ## 14. Comprobaciones visuales manuales
 
