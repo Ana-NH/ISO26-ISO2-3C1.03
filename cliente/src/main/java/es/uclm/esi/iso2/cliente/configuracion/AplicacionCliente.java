@@ -8,16 +8,28 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 import es.uclm.esi.iso2.cliente.controlador.ControladorAutenticacion;
+import es.uclm.esi.iso2.cliente.controlador.ControladorGestionPacientes;
+import es.uclm.esi.iso2.cliente.modelo.SesionUsuario;
 import es.uclm.esi.iso2.cliente.navegacion.NavegadorAplicacion;
+import es.uclm.esi.iso2.cliente.vista.VistaGestionPacientes;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
 import es.uclm.esi.iso2.contratos.AutenticacionSSO;
+import es.uclm.esi.iso2.contratos.GestionPacientes;
+import es.uclm.esi.iso2.contratos.Rol;
 
 public class AplicacionCliente {
 
     private final AutenticacionSSO autenticacion;
+    private final GestionPacientes gestionPacientes;
 
     public AplicacionCliente(AutenticacionSSO autenticacion) {
         this.autenticacion = Objects.requireNonNull(autenticacion, "autenticacion no puede ser nula");
+        this.gestionPacientes = null;
+    }
+
+    public AplicacionCliente(AutenticacionSSO autenticacion, GestionPacientes gestionPacientes) {
+        this.autenticacion = Objects.requireNonNull(autenticacion, "autenticacion no puede ser nula");
+        this.gestionPacientes = Objects.requireNonNull(gestionPacientes, "gestionPacientes no puede ser nula");
     }
 
     public void iniciar() {
@@ -29,6 +41,14 @@ public class AplicacionCliente {
         NavegadorAplicacion navegador = new NavegadorAplicacion(vistaInicioSesion);
         ControladorAutenticacion controlador =
                 new ControladorAutenticacion(autenticacion, vistaInicioSesion, navegador);
+        if (gestionPacientes != null) {
+            VistaGestionPacientes vistaPacientes = new VistaGestionPacientes();
+            ControladorGestionPacientes controladorPacientes =
+                    new ControladorGestionPacientes(vistaPacientes, gestionPacientes, controlador::getSesionActual);
+            navegador.registrarGestionPacientes(vistaPacientes,
+                    () -> controlador.getSesionActual().map(SesionUsuario::rol).orElse(null) == Rol.ADMINISTRATIVO,
+                    controladorPacientes::activar, controladorPacientes::desactivar);
+        }
 
         JFrame ventana = new JFrame("Sistema de Radiodiagnóstico");
         ventana.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);

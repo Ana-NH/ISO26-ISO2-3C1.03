@@ -6,7 +6,10 @@ import java.awt.Color;
 import java.awt.Font;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
@@ -17,20 +20,26 @@ import es.uclm.esi.iso2.contratos.Rol;
 public class NavegadorAplicacion {
 
     private static final String TARJETA_INICIO_SESION = "inicio-sesion";
+    private static final String TARJETA_GESTION_PACIENTES = "gestion-pacientes";
 
     private final CardLayout gestorTarjetas;
     private final JPanel panelPrincipal;
     private final Map<Rol, String> tarjetasPorRol;
+    private final JPanel areaAdministrativa;
+    private String tarjetaActual;
+    private Runnable alSalirGestionPacientes;
 
     public NavegadorAplicacion(VistaInicioSesion vistaInicioSesion) {
         gestorTarjetas = new CardLayout();
         panelPrincipal = new JPanel(gestorTarjetas);
         tarjetasPorRol = new EnumMap<>(Rol.class);
         panelPrincipal.add(vistaInicioSesion, TARJETA_INICIO_SESION);
+        areaAdministrativa = crearDestinoInicial(Rol.ADMINISTRATIVO);
 
         for (Rol rol : Rol.values()) {
             String nombreTarjeta = "destino-" + rol.name();
-            panelPrincipal.add(crearDestinoInicial(rol), nombreTarjeta);
+            JPanel destino = rol == Rol.ADMINISTRATIVO ? areaAdministrativa : crearDestinoInicial(rol);
+            panelPrincipal.add(destino, nombreTarjeta);
             tarjetasPorRol.put(rol, nombreTarjeta);
         }
 
@@ -42,7 +51,7 @@ public class NavegadorAplicacion {
     }
 
     public void mostrarInicioSesion() {
-        gestorTarjetas.show(panelPrincipal, TARJETA_INICIO_SESION);
+        mostrarTarjeta(TARJETA_INICIO_SESION);
     }
 
     public boolean mostrarVistaSegunRol(Rol rol) {
@@ -50,8 +59,59 @@ public class NavegadorAplicacion {
         if (nombreTarjeta == null) {
             return false;
         }
-        gestorTarjetas.show(panelPrincipal, nombreTarjeta);
+        mostrarTarjeta(nombreTarjeta);
         return true;
+    }
+
+    /** Registra en el EDT la pantalla CU12 y sus acciones de entrada y salida. */
+    public void registrarGestionPacientes(JPanel vista, BooleanSupplier accesoAdministrativo,
+            Runnable alEntrar, Runnable alSalir) {
+        if (alSalirGestionPacientes != null) {
+            throw new IllegalStateException("La gestión de pacientes ya está registrada");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(accesoAdministrativo);
+        Objects.requireNonNull(alEntrar);
+        alSalirGestionPacientes = Objects.requireNonNull(alSalir);
+
+        JButton gestionarPacientes = new JButton("Gestionar pacientes");
+        gestionarPacientes.addActionListener(evento -> {
+            if (tarjetasPorRol.get(Rol.ADMINISTRATIVO).equals(tarjetaActual) && accesoAdministrativo.getAsBoolean()) {
+                alEntrar.run();
+                mostrarTarjeta(TARJETA_GESTION_PACIENTES);
+            }
+        });
+        JPanel acciones = new JPanel();
+        acciones.setOpaque(false);
+        acciones.add(gestionarPacientes);
+        areaAdministrativa.add(acciones, BorderLayout.SOUTH);
+
+        JButton volver = new JButton("Volver al área administrativa");
+        volver.addActionListener(evento -> {
+            if (TARJETA_GESTION_PACIENTES.equals(tarjetaActual)) {
+                if (accesoAdministrativo.getAsBoolean()) {
+                    mostrarVistaSegunRol(Rol.ADMINISTRATIVO);
+                } else {
+                    mostrarInicioSesion();
+                }
+            }
+        });
+        JPanel cabecera = new JPanel();
+        cabecera.setOpaque(false);
+        cabecera.add(volver);
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.setBackground(Color.WHITE);
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+        panelPrincipal.add(tarjeta, TARJETA_GESTION_PACIENTES);
+    }
+
+    private void mostrarTarjeta(String nombreTarjeta) {
+        if (TARJETA_GESTION_PACIENTES.equals(tarjetaActual) && !TARJETA_GESTION_PACIENTES.equals(nombreTarjeta)) {
+            alSalirGestionPacientes.run();
+        }
+        gestorTarjetas.show(panelPrincipal, nombreTarjeta);
+        tarjetaActual = nombreTarjeta;
     }
 
     private JPanel crearDestinoInicial(Rol rol) {
