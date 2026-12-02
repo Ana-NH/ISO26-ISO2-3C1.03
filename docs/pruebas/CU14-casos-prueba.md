@@ -288,10 +288,53 @@ Las excepciones esperadas en las operaciones del contrato son de tipo IllegalArg
 | RF14, D-0012 | Modelo, repositorio e inyección de dependencias | CP-55 a CP-72 |
 | RF14, PC-01 | Adecuación funcional, integridad y fiabilidad | CP-73 a CP-76 |
 
-Se conservarán todos los escenarios útiles de GestionAgendasMedicosMockTest, trasladándolos a pruebas sobre el servicio real.
+Se trasladaron los escenarios de regresión útiles del antiguo `GestionAgendasMedicosMockTest` a pruebas del servicio real. Tras verificar la cobertura equivalente, se retiraron ese test y `GestionAgendasMedicosMock`, que ya no tenían consumidores.
 
-La correspondencia entre los identificadores de los casos de prueba y los métodos JUnit se completará después de implementar los tests.
+### Trazabilidad CP–JUnit
 
-Se comprobará mediante Surefire y JaCoCo que las pruebas no presentan fallos ni errores y que se alcanzan los mínimos establecidos de cobertura: 75 % de líneas y 65 % de ramas. También se tendrá en cuenta el objetivo de cobertura establecido en el Plan de Gestión de la Calidad.
+Los métodos de prueba incluyen el identificador CP en el nombre o en `@DisplayName`. Las combinaciones pairwise se indican mediante PW-C, PW-H y PW-B.
 
-**Estado:** Diseño de pruebas pendiente de revisión e implementación.
+| Casos | Clase y método(s) JUnit |
+|---|---|
+| CP-01–CP-04 | [`GestionAgendasMedicosTest`](../../servidor/src/test/java/es/uclm/esi/iso2/servicio/GestionAgendasMedicosTest.java): `cp01_...` a `cp04_...` |
+| CP-05–CP-08 | `GestionAgendasMedicosTest#cp05_a_cp08_rechazaConsultaInvalida` |
+| CP-09 | `GestionAgendasMedicosTest#cp09_consultaRepositorioVacio` |
+| CP-10–CP-15 | `GestionAgendasMedicosTest#cp10_...` a `cp15_...` |
+| CP-16–CP-18 | `GestionAgendasMedicosTest#cp16_a_cp18_rechazaMedicoInvalido` |
+| CP-19–CP-36 | `GestionAgendasMedicosTest#cp19_...` a `cp36_...` |
+| CP-37–CP-39 | `GestionAgendasMedicosTest#cp37_...` a `cp39_...` |
+| CP-40–CP-42 | `GestionAgendasMedicosTest#cp40_a_cp42_rechazaIdDeBloqueoInvalido` |
+| CP-43–CP-45 | `GestionAgendasMedicosTest#cp43_a_cp45_rechazaMotivoInvalido` |
+| CP-46–CP-47 | `GestionAgendasMedicosTest#cp46_...`, `cp47_...` |
+| CP-48–CP-49 | `GestionAgendasMedicosTest#cp48_a_cp49_rechazaDesbloquearEstadoIncorrecto` |
+| CP-50 | `GestionAgendasMedicosTest#cp50_rechazaDesbloquearInexistente` |
+| CP-51–CP-53 | `GestionAgendasMedicosTest#cp51_a_cp53_rechazaIdDeDesbloqueoInvalido` |
+| CP-54 | `GestionAgendasMedicosTest#cp54_rechazaSegundoDesbloqueo` |
+| CP-55–CP-61 | [`HuecoAgendaTest`](../../servidor/src/test/java/es/uclm/esi/iso2/modelo/HuecoAgendaTest.java): `cp55_...` a `cp61_...` |
+| CP-62–CP-70 | [`RepositorioAgendasMedicosTest`](../../servidor/src/test/java/es/uclm/esi/iso2/persistencia/RepositorioAgendasMedicosTest.java): `cp62_...` a `cp70_...` |
+| CP-71 | `GestionAgendasMedicosTest#cp71_rechazaRepositorioNulo` |
+| CP-72 | `RepositorioAgendasMedicosTest#cp72_repositoriosAislados` |
+| CP-73–CP-76 | `GestionAgendasMedicosTest#cp73_...` a `cp76_...` |
+| PW-C01–PW-C09 | `GestionAgendasMedicosTest#cubrePairwiseConsulta` |
+| PW-H01–PW-H08 | `GestionAgendasMedicosTest#cubrePairwiseHabilitacion` |
+| PW-B01–PW-B10 | `GestionAgendasMedicosTest#cubrePairwiseBloqueo` |
+
+### Resultados de ejecución y cobertura
+
+**Ejecución:** `mvn clean verify` desde la raíz del proyecto terminó con `BUILD SUCCESS` el 02/12/2026 a las 10:35:17. Se utilizó Java 21.0.4 y Maven 3.9.16, en la rama `bugfix/CU14-refactor-servicio`. El módulo servidor mantiene la versión 1.0.0-SNAPSHOT.
+
+**Resultados globales del servidor:** 502 pruebas ejecutadas y superadas; 0 fallos, 0 errores y 0 omisiones. La cobertura fue de 581/637 líneas (91,21 %) y 300/354 ramas (84,75 %).
+
+**Resultados de CU14:** 106 pruebas superadas, sin fallos, errores ni omisiones: 86 en `GestionAgendasMedicosTest`, 10 en `HuecoAgendaTest` y 10 en `RepositorioAgendasMedicosTest`.
+
+| Clase | Líneas cubiertas | Ramas cubiertas |
+|---|---:|---:|
+| `GestionAgendasMedicosImpl` | 45/45 | 43/44 |
+| `RepositorioAgendasMedicos` | 20/20 | 12/12 |
+| `HuecoAgenda` | 22/22 | 12/12 |
+| `EstadoHueco` | 4/4 | No aplicable |
+| **Total CU14** | **91/91 (100 %)** | **67/68 (98,53 %)** |
+
+Se cumplen los mínimos del 75 % de líneas y 65 % de ramas, tanto en el servidor como en CU14. La ejecución limpia no mostró la incompatibilidad anterior de datos de JaCoCo. El módulo cliente no tiene código ni pruebas y queda registrado como «sin resultados».
+
+**Estado:** Pruebas JUnit implementadas y `mvn clean verify` ejecutado.
