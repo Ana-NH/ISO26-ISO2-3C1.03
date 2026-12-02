@@ -2,6 +2,13 @@
 title Diseño Servidor — CU20 (RF20: Integrar el sistema con otros sistemas hospitalarios)
 
 package "es.uclm.esi.iso2.modelo" {
+  enum Rol {
+    PACIENTE
+    MEDICO
+    ADMINISTRATIVO
+    ADMINISTRADOR
+  }
+
   enum TipoSistemaHospitalario {
     SSO
     HCE
@@ -61,11 +68,11 @@ package "es.uclm.esi.iso2.servicio" {
     - integracionExterna : IntegracionHospitalaria
     - configuraciones : Map<String, ConfiguracionIntegracion>
     + ServicioIntegracionHospitalaria(integracionExterna : IntegracionHospitalaria)
-    + registrarIntegracion(rolActor : String, config : ConfiguracionIntegracion) : ConfiguracionIntegracion
-    + activarYVerificar(rolActor : String, idIntegracion : String) : ResultadoIntegracion
-    + sincronizar(rolActor : String, idIntegracion : String, referenciaDatos : String) : ResultadoIntegracion
-    + deshabilitarIntegracion(rolActor : String, idIntegracion : String) : EstadoIntegracion
-    + consultarIntegraciones(rolActor : String) : List<ConfiguracionIntegracion>
+    + registrarIntegracion(rolActor : Rol, config : ConfiguracionIntegracion) : ConfiguracionIntegracion
+    + activarYVerificar(rolActor : Rol, idIntegracion : String) : ResultadoIntegracion
+    + sincronizar(rolActor : Rol, idIntegracion : String, referenciaDatos : String) : ResultadoIntegracion
+    + deshabilitarIntegracion(rolActor : Rol, idIntegracion : String) : EstadoIntegracion
+    + consultarIntegraciones(rolActor : Rol) : List<ConfiguracionIntegracion>
   }
 }
 
@@ -77,6 +84,7 @@ package "es.uclm.esi.iso2.mock" {
 }
 
 ConfiguracionIntegracion --> TipoSistemaHospitalario
+ServicioIntegracionHospitalaria ..> Rol : autoriza ADMINISTRADOR
 ConfiguracionIntegracion --> EstandarInteroperabilidad
 ConfiguracionIntegracion --> EstadoIntegracion
 ResultadoIntegracion --> EstadoIntegracion

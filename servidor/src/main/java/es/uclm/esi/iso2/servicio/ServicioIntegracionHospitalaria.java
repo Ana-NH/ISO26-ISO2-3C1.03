@@ -10,10 +10,9 @@ import es.uclm.esi.iso2.integracion.IntegracionHospitalaria;
 import es.uclm.esi.iso2.modelo.ConfiguracionIntegracion;
 import es.uclm.esi.iso2.modelo.EstadoIntegracion;
 import es.uclm.esi.iso2.modelo.ResultadoIntegracion;
+import es.uclm.esi.iso2.modelo.Rol;
 
 public class ServicioIntegracionHospitalaria {
-
-    private static final String ROL_ADMINISTRADOR = "ADMINISTRADOR";
 
     private final IntegracionHospitalaria integracionExterna;
     private final Map<String, ConfiguracionIntegracion> configuraciones;
@@ -25,7 +24,7 @@ public class ServicioIntegracionHospitalaria {
     }
 
     public synchronized ConfiguracionIntegracion registrarIntegracion(
-            String rolActor,
+            Rol rolActor,
             ConfiguracionIntegracion config) {
         validarAdministrador(rolActor);
         Objects.requireNonNull(config, "La configuración no puede ser nula");
@@ -41,7 +40,7 @@ public class ServicioIntegracionHospitalaria {
         return copiar(registrada);
     }
 
-    public ResultadoIntegracion activarYVerificar(String rolActor, String idIntegracion) {
+    public ResultadoIntegracion activarYVerificar(Rol rolActor, String idIntegracion) {
         validarAdministrador(rolActor);
         ConfiguracionIntegracion config = buscarConfiguracion(idIntegracion);
         synchronized (config) {
@@ -58,7 +57,7 @@ public class ServicioIntegracionHospitalaria {
     }
 
     public ResultadoIntegracion sincronizar(
-            String rolActor,
+            Rol rolActor,
             String idIntegracion,
             String referenciaDatos) {
         validarAdministrador(rolActor);
@@ -83,7 +82,7 @@ public class ServicioIntegracionHospitalaria {
         }
     }
 
-    public EstadoIntegracion deshabilitarIntegracion(String rolActor, String idIntegracion) {
+    public EstadoIntegracion deshabilitarIntegracion(Rol rolActor, String idIntegracion) {
         validarAdministrador(rolActor);
         ConfiguracionIntegracion config = buscarConfiguracion(idIntegracion);
         synchronized (config) {
@@ -92,7 +91,7 @@ public class ServicioIntegracionHospitalaria {
         }
     }
 
-    public synchronized List<ConfiguracionIntegracion> consultarIntegraciones(String rolActor) {
+    public synchronized List<ConfiguracionIntegracion> consultarIntegraciones(Rol rolActor) {
         validarAdministrador(rolActor);
         List<ConfiguracionIntegracion> resultado = new ArrayList<>(configuraciones.size());
         for (ConfiguracionIntegracion config : configuraciones.values()) {
@@ -112,8 +111,8 @@ public class ServicioIntegracionHospitalaria {
         return config;
     }
 
-    private static void validarAdministrador(String rolActor) {
-        if (!ROL_ADMINISTRADOR.equals(rolActor)) {
+    private static void validarAdministrador(Rol rolActor) {
+        if (rolActor != Rol.ADMINISTRADOR) {
             throw new SecurityException("La operación requiere el rol ADMINISTRADOR");
         }
     }
