@@ -3,7 +3,7 @@ package es.uclm.esi.iso2.integracion;
 import java.util.HashMap;
 import java.util.Map;
 
-import es.uclm.esi.iso2.modelo.Rol;
+import es.uclm.esi.iso2.contratos.Rol;
 
 public class ProveedorSSOMock implements ProveedorSSO {
 

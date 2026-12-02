@@ -1,6 +1,6 @@
 package es.uclm.esi.iso2.integracion;
 
-import es.uclm.esi.iso2.modelo.Rol;
+import es.uclm.esi.iso2.contratos.Rol;
 
 public interface ProveedorSSO {
 

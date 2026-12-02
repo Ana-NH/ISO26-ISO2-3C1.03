@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import es.uclm.esi.iso2.integracion.ProveedorSSO;
 import es.uclm.esi.iso2.integracion.ProveedorSSOMock;
-import es.uclm.esi.iso2.modelo.Rol;
+import es.uclm.esi.iso2.contratos.Rol;
 
 class AutenticacionSSOServiceTest {
 

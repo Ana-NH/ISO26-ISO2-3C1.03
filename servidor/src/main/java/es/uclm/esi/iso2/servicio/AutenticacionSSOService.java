@@ -2,8 +2,9 @@ package es.uclm.esi.iso2.servicio;
 
 import java.util.Objects;
 
+import es.uclm.esi.iso2.contratos.AutenticacionSSO;
+import es.uclm.esi.iso2.contratos.Rol;
 import es.uclm.esi.iso2.integracion.ProveedorSSO;
-import es.uclm.esi.iso2.modelo.Rol;
 
 public class AutenticacionSSOService implements AutenticacionSSO {
 

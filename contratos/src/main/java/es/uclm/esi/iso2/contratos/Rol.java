@@ -1,4 +1,4 @@
-package es.uclm.esi.iso2.modelo;
+package es.uclm.esi.iso2.contratos;
 
 public enum Rol {
     PACIENTE,
