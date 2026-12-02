@@ -163,9 +163,9 @@ Se establece la siguiente arquitectura:
 
 - Incorporar un módulo Maven denominado `contratos`, destinado a compartir las interfaces y los tipos de intercambio necesarios entre cliente y servidor.
 
-- Establecer dependencias unidireccionales desde los módulos `cliente` y `servidor` hacia el módulo `contratos`.
+- Establecer dependencias unidireccionales de producción desde los módulos `cliente` y `servidor` hacia el módulo `contratos`.
 
-- Evitar dependencias circulares y el acoplamiento directo entre las implementaciones del cliente y del servidor.
+- Evitar dependencias circulares y el acoplamiento directo entre las implementaciones de producción del cliente y del servidor, permitiendo su composición en entornos controlados de pruebas.
 
 - Aplicar la inyección de dependencias mediante constructor cuando corresponda.
 
@@ -215,15 +215,41 @@ Se mantienen los principios de separación de responsabilidades establecidos en 
 
 ### Comunicación entre cliente y servidor
 
-La comunicación se definirá mediante contratos Java compartido entre ambos módulos.
+La comunicación se definirá mediante contratos Java compartidos entre ambos módulos.
 
 El cliente utilizará dichos contratos para solicitar las operaciones correspondientes, sin acceder directamente a las implementaciones internas de los servicios, repositorios o entidades de dominio del servidor.
 
 Durante la fase de Elaboración, la comunicación podrá verificarse mediante pruebas de integración que conecten los componentes reales del cliente y del servidor en un entorno controlado.
 
-Los Mocks podrán utilizarse para simular dependencias externas cuando resulte necesario, pero no sustituirán la implementación real de la lógica del sistema.
+#### Composición para pruebas de integración y demostración
+
+Para facilitar la verificación conjunta de los componentes del sistema, se establece la siguiente organización:
+
+- Incorporar una dependencia Maven desde el módulo `servidor` hacia el módulo `cliente` exclusivamente con alcance `test`.
+
+- Mantener las dependencias de producción de ambos módulos dirigidas hacia el módulo `contratos`.
+
+- Alojar las pruebas de integración entre cliente y servidor bajo `servidor/src/test/java`, organizadas por caso de uso.
+
+- Permitir la creación de lanzadores gráficos de demostración dentro del entorno de pruebas, sin incorporarlos a los artefactos de producción.
+
+- Realizar la composición de los componentes mediante inyección de dependencias, utilizando las interfaces compartidas.
+
+- Simular la comunicación entre cliente y servidor dentro de una misma JVM, conforme a D-004.
+
+- Reutilizar los Mocks existentes para simular exclusivamente las dependencias externas del sistema.
+
+- Evitar la incorporación de una dependencia inversa que pueda generar ciclos entre los módulos Maven.
+
+Esta organización permite verificar la colaboración entre los componentes reales del cliente y del servidor, reutilizando los dobles de prueba existentes y evitando la duplicación de código o la creación innecesaria de módulos adicionales.
+
+Las pruebas de integración se incorporarán progresivamente conforme se complete la implementación del cliente y del servidor de cada caso de uso.
+
+El entorno de demostración permitirá realizar comprobaciones visuales y funcionales sin depender de la disponibilidad de los sistemas externos del hospital.
 
 El módulo de contratos establece una frontera común entre ambas aplicaciones, pero no proporciona por sí mismo un mecanismo de comunicación de red.
+
+La integración simulada no acredita una comunicación real entre procesos independientes ni una conexión efectiva con los sistemas externos.
 
 La composición ejecutable del sistema y el mecanismo de comunicación entre procesos deberán concretarse antes de considerar finalizada la integración del producto.
 
