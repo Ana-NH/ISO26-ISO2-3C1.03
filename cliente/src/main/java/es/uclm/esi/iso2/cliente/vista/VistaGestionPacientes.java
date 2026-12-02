@@ -9,6 +9,8 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.ActionListener;
+import java.util.Objects;
+import java.util.function.ToIntBiFunction;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -44,9 +46,17 @@ public final class VistaGestionPacientes extends JPanel {
     private final JButton baja = new JButton("Dar de baja");
     private final JButton limpiar = new JButton("Limpiar");
     private final JTextArea mensaje = new JTextArea(2, 22);
+    private final ToIntBiFunction<Component, String> confirmarBaja;
 
     public VistaGestionPacientes() {
+        this((padre, dniPaciente) -> JOptionPane.showConfirmDialog(padre,
+                "¿Dar de baja al paciente con DNI " + dniPaciente + "?",
+                "Confirmar baja", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE));
+    }
+
+    public VistaGestionPacientes(ToIntBiFunction<Component, String> confirmarBaja) {
         super(new BorderLayout(0, 12));
+        this.confirmarBaja = Objects.requireNonNull(confirmarBaja);
         setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
         setBackground(Color.WHITE);
 
@@ -205,8 +215,7 @@ public final class VistaGestionPacientes extends JPanel {
     }
 
     public boolean confirmarBaja(String dniPaciente) {
-        return JOptionPane.showConfirmDialog(this, "¿Dar de baja al paciente con DNI " + dniPaciente + "?",
-                "Confirmar baja", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+        return confirmarBaja.applyAsInt(this, dniPaciente) == JOptionPane.YES_OPTION;
     }
 
     public void mostrarMensaje(String texto) {
