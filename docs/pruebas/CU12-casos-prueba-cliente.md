@@ -13,7 +13,7 @@
 | Rama y base de diseño | `feature/CU12-cliente`, commit `8421674` |
 | Implementación de referencia | `12eddee` contratos y adaptador, `c462d1c` cliente Swing, `8421674` navegación común |
 | Entorno previsto | Java 21, JUnit Jupiter 6 y JaCoCo |
-| Estado | Diseño para revisión humana. Pruebas específicas pendientes de implementación y ejecución. |
+| Estado | Pruebas unitarias e integración de CU12 ejecutadas con resultados registrados. Pendientes de cierre en el apartado 15. |
 
 RF12 asigna la gestión de pacientes al personal administrativo. El issue #76 incluye la consulta por DNI, la integración con CU00, la validación de entradas y la confirmación de los resultados. El contrato y los casos del servidor precisan las reglas de duplicidad, modificación de pacientes activos y baja lógica. La confirmación previa a la baja forma parte de la interfaz implementada. [RF12 en la Wiki](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/wiki/Requisitos-y-casos-de-uso) · [Issue #76](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/issues/76) · [PR del servidor #65](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/pull/65)
 
@@ -78,20 +78,20 @@ Se comprueban también cadenas no blancas de un carácter, y un DNI con espacios
 
 En `EU-SW-01`, `EU-SW-02`, `EU-CT-01` y `EU-CT-02`, el sufijo del caso parametrizado será `campo-clase`, por ejemplo `EU-SW-01-email-B`. Se parte de una fila válida y se sustituye un único factor. La fila válida se ejecuta una vez por operación. Así, cada clase inválida se prueba sin que quede oculta por un rechazo anterior.
 
-| ID base | Variables, clases y preparación | Resultado esperado |
-|---|---|---|
-| `EU-SW-01` | Alta en modo `ALTA`, DNI sin registrar. DNI, nombre, apellidos, teléfono y correo con `V/E/B` por campo. Fecha con `V/E/B/F/I`. | Fila válida, una alta con valores exactos y fecha convertida. Una clase inválida, mensaje local, borrador conservado y cero llamadas de alta. |
-| `EU-SW-02` | Modificación de ficha activa. Nombre, apellidos, teléfono y correo con `V/E/B` por campo. Fecha con `V/E/B/F/I`. | Mismo criterio de validación local. En la fila válida se delega con el DNI de la ficha. |
-| `EU-SW-03` | Consulta por DNI `V/E/B`. Para `V`, preparar por separado ficha inexistente, activa e inactiva. | Ficha correcta o aviso de ausencia en `V`. Mensaje local y cero consultas en `E/B`. |
-| `EU-SW-04` | Baja de ficha activa con confirmación afirmativa, negativa o cierre. Repetir el intento con vista vacía e inactiva. | Una baja con Sí. Cero bajas con No, cierre o ficha no activa. |
-| `EU-CT-01` | Alta con DTO presente y DNI inicialmente inexistente. Cada cadena con `V/E/B/N`. Fecha con `V/N`. | Alta activa en la fila válida. Cualquier otro valor produce `IllegalArgumentException` y conserva el repositorio. |
-| `EU-CT-02` | Modificación con DTO presente y DNI de ficha activa. Cada cadena con `V/E/B/N`. Fecha con `V/N`. | Actualización completa en la fila válida. Cualquier otro valor produce `IllegalArgumentException` y deja intacta la ficha. |
-| `EU-CT-03` | Consulta y baja parametrizadas por DNI `V/E/B/N`. Con `V`, probar `I/A/D` para ambas operaciones. | Consulta vacía en `I` y presente con estado correcto en `A/D`. Baja correcta solo en `A`. DNI inválido produce `IllegalArgumentException` en ambas operaciones. |
-| `EU-CT-04` | Alta y modificación con DTO nulo. DNI válido con estado `I/A/D`, y DNI `E/B/N`. | `NullPointerException` y cero delegaciones para cada operación y entrada. Los componentes de un DTO ausente carecen de valor. |
-| `EU-CT-05` | Alta y modificación con DTO presente, campos válidos y DNI en `I/A/D`. | Alta correcta solo en `I`. Modificación correcta solo en `A`. Identidad, datos y estado se conservan ante rechazo. |
-| `EU-LIM-01` | Alta con una letra por cada campo de texto. Consulta posterior por ese DNI. | Se aceptan las cadenas no blancas y se recuperan sin cambios. |
-| `EU-LIM-02` | DNI ` TeSt001 ` y otros campos válidos. Consultar el valor exacto y el texto recortado sin haberlo registrado. | El DNI viaja intacto. La consulta exacta encuentra la ficha y la recortada informa ausencia. |
-| `EU-LIM-03` | Fecha `2000-02-29`, `1900-02-29` y `+10000-01-01`, en altas independientes con el resto válido. | Se convierten las fechas válidas según el parser actual. La imposible se rechaza localmente. El caso extendido documenta el comportamiento actual para revisión. |
+| ID base | Variables, clases y preparación | Resultado esperado | Resultado de ejecución |
+|---|---|---|---|
+| `EU-SW-01` | Alta en modo `ALTA`, DNI sin registrar. DNI, nombre, apellidos, teléfono y correo con `V/E/B` por campo. Fecha con `V/E/B/F/I`. | Fila válida, una alta con valores exactos y fecha convertida. Una clase inválida, mensaje local, borrador conservado y cero llamadas de alta. | Superado, 15 invocaciones en CTL-14. |
+| `EU-SW-02` | Modificación de ficha activa. Nombre, apellidos, teléfono y correo con `V/E/B` por campo. Fecha con `V/E/B/F/I`. | Mismo criterio de validación local. En la fila válida se delega con el DNI de la ficha. | Superado, 13 invocaciones en CTL-14. |
+| `EU-SW-03` | Consulta por DNI `V/E/B`. Para `V`, preparar por separado ficha inexistente, activa e inactiva. | Ficha correcta o aviso de ausencia en `V`. Mensaje local y cero consultas en `E/B`. | Superado mediante CTL-01 a CTL-04. |
+| `EU-SW-04` | Baja de ficha activa con confirmación afirmativa, negativa o cierre. Repetir el intento con vista vacía e inactiva. | Una baja con Sí. Cero bajas con No, cierre o ficha no activa. | Superado mediante CTL-08 a CTL-10. |
+| `EU-CT-01` | Alta con DTO presente y DNI inicialmente inexistente. Cada cadena con `V/E/B/N`. Fecha con `V/N`. | Alta activa en la fila válida. Cualquier otro valor produce `IllegalArgumentException` y conserva el repositorio. | Superado, 17 invocaciones por operación. |
+| `EU-CT-02` | Modificación con DTO presente y DNI de ficha activa. Cada cadena con `V/E/B/N`. Fecha con `V/N`. | Actualización completa en la fila válida. Cualquier otro valor produce `IllegalArgumentException` y deja intacta la ficha. | Superado, 17 invocaciones por operación. |
+| `EU-CT-03` | Consulta y baja parametrizadas por DNI `V/E/B/N`. Con `V`, probar `I/A/D` para ambas operaciones. | Consulta vacía en `I` y presente con estado correcto en `A/D`. Baja correcta solo en `A`. DNI inválido produce `IllegalArgumentException` en ambas operaciones. | Superado, 12 invocaciones por grupo. |
+| `EU-CT-04` | Alta y modificación con DTO nulo. DNI válido con estado `I/A/D`, y DNI `E/B/N`. | `NullPointerException` y cero delegaciones para cada operación y entrada. Los componentes de un DTO ausente carecen de valor. | Superado, 12 invocaciones por grupo. |
+| `EU-CT-05` | Alta y modificación con DTO presente, campos válidos y DNI en `I/A/D`. | Alta correcta solo en `I`. Modificación correcta solo en `A`. Identidad, datos y estado se conservan ante rechazo. | Superado, 6 invocaciones. |
+| `EU-LIM-01` | Alta con una letra por cada campo de texto. Consulta posterior por ese DNI. | Se aceptan las cadenas no blancas y se recuperan sin cambios. | Superado. |
+| `EU-LIM-02` | DNI ` TeSt001 ` y otros campos válidos. Consultar el valor exacto y el texto recortado sin haberlo registrado. | El DNI viaja intacto. La consulta exacta encuentra la ficha y la recortada informa ausencia. | Superado. |
+| `EU-LIM-03` | Fecha `2000-02-29`, `1900-02-29` y `+10000-01-01`, en altas independientes con el resto válido. | Se convierten las fechas válidas según el parser actual. La imposible se rechaza localmente. El caso extendido documenta el comportamiento actual para revisión. | Superado en las variantes bisiesta, imposible e ISO extendida. |
 
 ## 6. Diseño Pairwise y comprobación de cobertura
 
@@ -222,118 +222,118 @@ La verificación aritmética independiente es la siguiente.
 - **`PW-SM`.** Cuatro textos de tres clases y una fecha de cinco clases dan `6 × 9 + 4 × 15 = 114`.
 - **`PW-CA` y `PW-CM`.** Cinco textos de cuatro clases dan `10 × 16`. Texto–fecha da `5 × 8`. DNI–estado da `3`, los otros cuatro textos–estado dan `4 × 12`, y fecha–estado da `6`. Total `160 + 40 + 3 + 48 + 6 = 257` por operación.
 
-Estos porcentajes describen el diseño combinatorio. La cobertura de líneas y ramas se medirá después con JaCoCo.
+Estos porcentajes describen el diseño combinatorio. La cobertura de líneas y ramas medida con JaCoCo se recoge en el apartado 15.
 
 ## 7. Casos unitarios de estado y vista
 
 ### 7.1 Estado de presentación — `EstadoGestionPacientesTest`
 
-| ID | Preparación y acción | Resultado esperado | Método JUnit previsto |
-|---|---|---|---|
-| `MOD-01` | Construir el estado. | `VACIO`, selección nula, operación en curso falsa. | `iniciaVacioYSinOperacion` |
-| `MOD-02` | Desde vacío o ficha, preparar alta. | Modo `ALTA` y selección nula. | `preparaAltaYDescartaSeleccion` |
-| `MOD-03` | Seleccionar DTO activo. | Modo `FICHA`, mismo DTO y `activo=true`. | `seleccionaFichaActiva` |
-| `MOD-04` | Seleccionar DTO inactivo. | Modo `FICHA`, mismo DTO y `activo=false`. | `seleccionaFichaInactiva` |
-| `MOD-05` | Limpiar desde alta, ficha activa o ficha inactiva. | Modo `VACIO` y selección nula. | `limpiaDesdeCadaModo` |
-| `MOD-06` | Marcar operación en curso, limpiar o cambiar de modo y finalizar. | El indicador permanece activo durante el cambio de modo y solo se restablece explícitamente. | `mantieneOperacionEnCursoAlCambiarModo` |
-| `MOD-07` | Ejecutar `VACIO → ALTA → FICHA activa → FICHA inactiva → VACIO`. | Modo y ficha coherentes en cada paso. | `recorreTransicionesDelFormulario` |
-| `MOD-08` | Seleccionar `null` desde un estado válido. | `NullPointerException` y estado previo intacto. | `rechazaSeleccionNula` |
+| ID | Preparación y acción | Resultado esperado | Método JUnit previsto | Resultado de ejecución |
+|---|---|---|---|---|
+| `MOD-01` | Construir el estado. | `VACIO`, selección nula, operación en curso falsa. | `iniciaVacioYSinOperacion` | Superado. |
+| `MOD-02` | Desde vacío o ficha, preparar alta. | Modo `ALTA` y selección nula. | `preparaAltaYDescartaSeleccion` | Superado. |
+| `MOD-03` | Seleccionar DTO activo. | Modo `FICHA`, mismo DTO y `activo=true`. | `seleccionaFichaActiva` | Superado. |
+| `MOD-04` | Seleccionar DTO inactivo. | Modo `FICHA`, mismo DTO y `activo=false`. | `seleccionaFichaInactiva` | Superado. |
+| `MOD-05` | Limpiar desde alta, ficha activa o ficha inactiva. | Modo `VACIO` y selección nula. | `limpiaDesdeCadaModo` | Superado. |
+| `MOD-06` | Marcar operación en curso, limpiar o cambiar de modo y finalizar. | El indicador permanece activo durante el cambio de modo y solo se restablece explícitamente. | `mantieneOperacionEnCursoAlCambiarModo` | Superado. |
+| `MOD-07` | Ejecutar `VACIO → ALTA → FICHA activa → FICHA inactiva → VACIO`. | Modo y ficha coherentes en cada paso. | `recorreTransicionesDelFormulario` | Superado. |
+| `MOD-08` | Seleccionar `null` desde un estado válido. | `NullPointerException` y estado previo intacto. | `rechazaSeleccionNula` | Superado. |
 
 ### 7.2 Vista Swing — `VistaGestionPacientesTest`
 
-| ID | Preparación y acción | Resultado esperado | Método JUnit previsto |
-|---|---|---|---|
-| `VIS-01` | Construir el panel y revisar los componentes. | DNI de búsqueda, seis campos de ficha, estado, cinco botones y área de mensajes. Los controles empiezan bloqueados hasta disponer de acceso. | `presentaCamposYAccionesEsperados` |
-| `VIS-02` | Rellenar los campos, leer la entrada y usar botón y Enter para consultar. | Lectura exacta de los textos. Cada acción despacha una vez el listener. | `leeFormularioYEnviaConsulta` |
-| `VIS-03` | Mostrar una ficha activa y otra inactiva. | DNI y cinco datos exactos, fecha ISO y etiqueta «Activo» o «Dado de baja». | `muestraTodosLosDatosYElEstado` |
-| `VIS-04` | Actualizar controles con y sin acceso, y con operación en curso. | Búsqueda, nueva alta, limpieza, guardado y baja se bloquean cuando corresponde. Los campos de ficha quedan sin edición. | `aplicaDisponibilidadDelPanel` |
-| `VIS-05` | Representar vacío, alta y ficha activa con acceso. | Vacío permite consulta y nueva alta. Alta permite editar DNI y datos y muestra «Guardar alta». Ficha activa permite editar los cinco datos, mantiene fijo el DNI y habilita «Guardar cambios» y baja. | `aplicaControlesSegunModo` |
-| `VIS-06` | Representar una ficha dada de baja. | Ficha visible de solo lectura, guardado y baja deshabilitados, consulta y nueva alta disponibles. | `muestraFichaInactivaEnSoloLectura` |
-| `VIS-07` | Preparar alta tras mostrar una ficha e indicar un DNI inicial. | DNI inicial, campos restantes vacíos y estado «Pendiente de alta». | `preparaUnaFichaNueva` |
-| `VIS-08` | Informar búsqueda, ficha y mensaje. Limpiar ficha y luego formulario. | La limpieza parcial conserva la búsqueda. La total borra búsqueda, ficha y mensaje y restablece la etiqueta de estado. | `limpiaDatosSegunElAlcance` |
-| `VIS-09` | Mostrar éxito, error y un mensaje largo. | El texto sustituye al anterior, conserva su contenido y el área cuenta con ajuste de línea. | `muestraMensajesDeExitoYError` |
-| `VIS-10` | Solicitar baja con un confirmador controlado que represente Sí, No o cierre. | Se transmite el DNI de la ficha. Solo Sí devuelve confirmación afirmativa. | `solicitaConfirmacionSinAbrirVentana` |
+| ID | Preparación y acción | Resultado esperado | Método JUnit previsto | Resultado de ejecución |
+|---|---|---|---|---|
+| `VIS-01` | Construir el panel y revisar los componentes. | DNI de búsqueda, seis campos de ficha, estado, cinco botones y área de mensajes. Los controles empiezan bloqueados hasta disponer de acceso. | `presentaCamposYAccionesEsperados` | Superado. |
+| `VIS-02` | Rellenar los campos, leer la entrada y usar botón y Enter para consultar. | Lectura exacta de los textos. Cada acción despacha una vez el listener. | `leeFormularioYEnviaConsulta` | Superado. |
+| `VIS-03` | Mostrar una ficha activa y otra inactiva. | DNI y cinco datos exactos, fecha ISO y etiqueta «Activo» o «Dado de baja». | `muestraTodosLosDatosYElEstado` | Superado. |
+| `VIS-04` | Actualizar controles con y sin acceso, y con operación en curso. | Búsqueda, nueva alta, limpieza, guardado y baja se bloquean cuando corresponde. Los campos de ficha quedan sin edición. | `aplicaDisponibilidadDelPanel` | Superado. |
+| `VIS-05` | Representar vacío, alta y ficha activa con acceso. | Vacío permite consulta y nueva alta. Alta permite editar DNI y datos y muestra «Guardar alta». Ficha activa permite editar los cinco datos, mantiene fijo el DNI y habilita «Guardar cambios» y baja. | `aplicaControlesSegunModo` | Superado. |
+| `VIS-06` | Representar una ficha dada de baja. | Ficha visible de solo lectura, guardado y baja deshabilitados, consulta y nueva alta disponibles. | `muestraFichaInactivaEnSoloLectura` | Superado. |
+| `VIS-07` | Preparar alta tras mostrar una ficha e indicar un DNI inicial. | DNI inicial, campos restantes vacíos y estado «Pendiente de alta». | `preparaUnaFichaNueva` | Superado. |
+| `VIS-08` | Informar búsqueda, ficha y mensaje. Limpiar ficha y luego formulario. | La limpieza parcial conserva la búsqueda. La total borra búsqueda, ficha y mensaje y restablece la etiqueta de estado. | `limpiaDatosSegunElAlcance` | Superado. |
+| `VIS-09` | Mostrar éxito, error y un mensaje largo. | El texto sustituye al anterior, conserva su contenido y el área cuenta con ajuste de línea. | `muestraMensajesDeExitoYError` | Superado. |
+| `VIS-10` | Solicitar baja con un confirmador controlado que represente Sí, No o cierre. | Se transmite el DNI de la ficha. Solo Sí devuelve confirmación afirmativa. | `solicitaConfirmacionSinAbrirVentana` | Superado. |
 
-**Adaptación aceptada para la futura implementación de pruebas.** `VistaGestionPacientes` es `final` y `confirmarBaja(...)` invoca directamente `JOptionPane`. Se ha acordado conservar el constructor original e inyectar una función de confirmación mediante una variante del constructor, por ejemplo `BiPredicate<Component, String>`. El constructor actual seguiría conectando el diálogo real y el test suministraría respuestas controladas. `VIS-10`, `CTL-09`, `CTL-10` e `INT-01` dependen de esta adaptación para ejecutar la acción de baja en modo headless. El diálogo real se comprobará manualmente con Sí, No y cierre.
+**Adaptación implementada.** `VistaGestionPacientes` conserva el constructor original, que conecta el diálogo real de `JOptionPane`. El segundo constructor recibe un `ToIntBiFunction<Component, String>` para controlar la confirmación en las pruebas headless. Las respuestas Sí, No y cierre de las pruebas automatizadas se inyectaron. La evidencia individual del diálogo real se recoge en el apartado 14.
 
 ## 8. Casos unitarios del controlador — `ControladorGestionPacientesTest`
 
 Se usa el panel real. Un doble del contrato permite capturar argumentos y controlar respuestas, errores y bloqueo del worker. Cada acción indica qué operación se verifica con su contador. Una consulta usada para preparar la ficha se cuenta aparte.
 
-| ID | Preparación y acción | Resultado esperado | Método JUnit previsto |
-|---|---|---|---|
-| `CTL-01` | Sesión administrativa. Consultar `TEST001` y devolver DTO activo. | Una consulta exacta, ficha activa y mensaje de resultado. | `consultaYPresentaFichaActiva` |
-| `CTL-02` | Con ficha previa, consultar `TEST002` y devolver `Optional.empty()`. | Se elimina la ficha anterior. Se muestra ausencia y no se habilitan modificación ni baja. | `limpiaFichaAnteriorCuandoNoHayResultado` |
-| `CTL-03` | Consultar `TEST001` y devolver DTO inactivo. | Ficha visible con estado de baja y controles de escritura bloqueados. | `consultaYPresentaFichaInactiva` |
-| `CTL-04` | Consultar con `""` o `" "`, incluida la variante que parte de una ficha previa. | Cero consultas, aviso de DNI requerido y ficha sin objetivo editable. | `rechazaDniDeBusquedaVacioOBlanco` |
-| `CTL-05` | Preparar alta, introducir datos válidos y guardar. | Una alta con DNI exacto y `LocalDate`, ficha devuelta y mensaje de éxito. | `registraAltaYPintaLaRespuesta` |
-| `CTL-06` | En alta válida localmente, devolver rechazo de duplicado. | Un intento, aviso funcional de alta, borrador conservado y controles restaurados. | `presentaRechazoDeAltaDuplicada` |
-| `CTL-07` | Cargar ficha activa, cambiar los datos editables y escribir otro DNI en la búsqueda sin consultarlo. Guardar. | Una modificación con el DNI seleccionado y los cinco nuevos datos. Se presenta la respuesta del contrato. | `modificaConElDniDeLaFicha` |
-| `CTL-08` | Cargar ficha inactiva. Accionar Guardar o Baja, comprobando también las guardas ante entrega directa al listener. | Cero escrituras y ficha intacta. | `impideEscriturasDesdeFichaInactiva` |
-| `CTL-09` | Cargar ficha activa, escribir otro DNI en búsqueda y confirmar la baja. | La confirmación y la llamada usan el DNI de la ficha. Se muestra el DTO inactivo y quedan bloqueadas las escrituras. | `confirmaBajaConElDniSeleccionado` |
-| `CTL-10` | Cargar ficha activa y cancelar la baja mediante No o cierre. | Cero llamadas de baja, ficha y controles conservados. | `conservaFichaAlCancelarBaja` |
-| `CTL-11` | Parametrizar consulta, alta, modificación y baja con `IllegalArgumentException` del contrato. | Mensaje funcional de la operación, con independencia del texto de la excepción. Se restaura disponibilidad y cada intento se ejecuta una vez. | `distingueRechazoPorTipoDeExcepcion` |
-| `CTL-12` | Lanzar un fallo técnico durante consulta. | Mensaje técnico en el EDT, controles restaurados y ninguna ficha previa presentada como resultado actual. | `restauraControlesTrasFalloDeConsulta` |
-| `CTL-13` | Parametrizar fallos técnicos de alta, modificación y baja. | Mensaje que pide consultar el DNI antes de repetir. Un intento por acción, sin reintento automático al terminar el worker. | `noReintentaEscriturasTrasFalloTecnico` |
-| `CTL-14` | Ejecutar `EU-SW-01`, `EU-SW-02` y los casos de fecha. | Rechazo local o delegación exacta según entrada. | `validaYConvierteLosDatosDelFormulario` |
-| `CTL-15` | Bloquear una consulta en el contrato. Intentar consultar o escribir otra vez, incluso mediante el listener. Liberar la primera. | Una llamada, ejecutada fuera del EDT. Bloqueo mientras está pendiente y restauración en EDT. | `evitaSolicitudesSimultaneasYUsaElEdt` |
-| `CTL-16` | Iniciar una operación, desactivar el panel, comprobar su limpieza y liberar una respuesta exitosa o errónea. | La respuesta anterior no presenta ficha ni mensaje tras la salida. | `descartaRespuestaAlAbandonarElPanel` |
-| `CTL-17` | Desactivar y reactivar antes de liberar la operación anterior. Intentar otra solicitud. Liberar la anterior y lanzar una nueva. | Reentrada con formulario vacío y bloqueo aún activo. La primera respuesta se descarta, se habilitan controles al terminar, y solo entonces puede ejecutarse la segunda solicitud. | `mantieneElBloqueoAlReentrar` |
-| `CTL-18` | Con operación pendiente, sustituir la sesión por otra instancia administrativa del mismo rol, por otro rol o por ausencia. Liberar sin reactivar. | La comparación identifica el cambio incluso con el mismo rol. No se toca la ficha con el resultado anterior, el panel se limpia y queda sin acceso para el contexto anterior. | `descartaRespuestaDeOtraSesion` |
-| `CTL-19` | Activar, desactivar y activar varias veces. Luego consultar. | Una sola delegación por acción, con listeners instalados una vez. | `registraListenersUnaSolaVez` |
-| `CTL-20` | Desde alta preparada o ficha activa, pulsar Limpiar. | Se borran datos y mensajes, se vuelve al formulario vacío y no hay llamada al contrato. | `limpiaElFormularioSinDelegar` |
-| `CTL-21` | Activar con sesión ausente o con cada uno de los otros tres roles. | Mensaje de acceso, controles bloqueados y cero llamadas. | `requiereSesionAdministrativaEnLaVista` |
-| `CTL-22` | Construir con vista, contrato o proveedor de sesión nulo, uno por variante. | `NullPointerException`. | `rechazaDependenciasNulas` |
-| `CTL-23` | Durante una confirmación simulada, desactivar o cambiar el contexto antes de devolver Sí. | La confirmación obsoleta no envía la baja. | `ignoraConfirmacionDeUnContextoAnterior` |
+| ID | Preparación y acción | Resultado esperado | Método JUnit previsto | Resultado de ejecución |
+|---|---|---|---|---|
+| `CTL-01` | Sesión administrativa. Consultar `TEST001` y devolver DTO activo. | Una consulta exacta, ficha activa y mensaje de resultado. | `consultaYPresentaFichaActiva` | Superado. |
+| `CTL-02` | Con ficha previa, consultar `TEST002` y devolver `Optional.empty()`. | Se elimina la ficha anterior. Se muestra ausencia y no se habilitan modificación ni baja. | `limpiaFichaAnteriorCuandoNoHayResultado` | Superado. |
+| `CTL-03` | Consultar `TEST001` y devolver DTO inactivo. | Ficha visible con estado de baja y controles de escritura bloqueados. | `consultaYPresentaFichaInactiva` | Superado. |
+| `CTL-04` | Consultar con `""` o `" "`, incluida la variante que parte de una ficha previa. | Cero consultas, aviso de DNI requerido y ficha sin objetivo editable. | `rechazaDniDeBusquedaVacioOBlanco` | Superado. |
+| `CTL-05` | Preparar alta, introducir datos válidos y guardar. | Una alta con DNI exacto y `LocalDate`, ficha devuelta y mensaje de éxito. | `registraAltaYPintaLaRespuesta` | Superado. |
+| `CTL-06` | En alta válida localmente, devolver rechazo de duplicado. | Un intento, aviso funcional de alta, borrador conservado y controles restaurados. | `presentaRechazoDeAltaDuplicada` | Superado. |
+| `CTL-07` | Cargar ficha activa, cambiar los datos editables y escribir otro DNI en la búsqueda sin consultarlo. Guardar. | Una modificación con el DNI seleccionado y los cinco nuevos datos. Se presenta la respuesta del contrato. | `modificaConElDniDeLaFicha` | Superado. |
+| `CTL-08` | Cargar ficha inactiva. Accionar Guardar o Baja, comprobando también las guardas ante entrega directa al listener. | Cero escrituras y ficha intacta. | `impideEscriturasDesdeFichaInactiva` | Superado. |
+| `CTL-09` | Cargar ficha activa, escribir otro DNI en búsqueda y confirmar la baja. | La confirmación y la llamada usan el DNI de la ficha. Se muestra el DTO inactivo y quedan bloqueadas las escrituras. | `confirmaBajaConElDniSeleccionado` | Superado. |
+| `CTL-10` | Cargar ficha activa y cancelar la baja mediante No o cierre. | Cero llamadas de baja, ficha y controles conservados. | `conservaFichaAlCancelarBaja` | Superado. |
+| `CTL-11` | Parametrizar consulta, alta, modificación y baja con `IllegalArgumentException` del contrato. | Mensaje funcional de la operación, con independencia del texto de la excepción. Se restaura disponibilidad y cada intento se ejecuta una vez. | `distingueRechazoPorTipoDeExcepcion` | Superado. |
+| `CTL-12` | Lanzar un fallo técnico durante consulta. | Mensaje técnico en el EDT, controles restaurados y ninguna ficha previa presentada como resultado actual. | `restauraControlesTrasFalloDeConsulta` | Superado. |
+| `CTL-13` | Parametrizar fallos técnicos de alta, modificación y baja. | Mensaje que pide consultar el DNI antes de repetir. Un intento por acción, sin reintento automático al terminar el worker. | `noReintentaEscriturasTrasFalloTecnico` | Superado. |
+| `CTL-14` | Ejecutar `EU-SW-01`, `EU-SW-02` y los casos de fecha. | Rechazo local o delegación exacta según entrada. | `validaYConvierteLosDatosDelFormulario` | Superado. |
+| `CTL-15` | Bloquear una consulta en el contrato. Intentar consultar o escribir otra vez, incluso mediante el listener. Liberar la primera. | Una llamada, ejecutada fuera del EDT. Bloqueo mientras está pendiente y restauración en EDT. | `evitaSolicitudesSimultaneasYUsaElEdt` | Superado. |
+| `CTL-16` | Iniciar una operación, desactivar el panel, comprobar su limpieza y liberar una respuesta exitosa o errónea. | La respuesta anterior no presenta ficha ni mensaje tras la salida. | `descartaRespuestaAlAbandonarElPanel` | Superado. |
+| `CTL-17` | Desactivar y reactivar antes de liberar la operación anterior. Intentar otra solicitud. Liberar la anterior y lanzar una nueva. | Reentrada con formulario vacío y bloqueo aún activo. La primera respuesta se descarta, se habilitan controles al terminar, y solo entonces puede ejecutarse la segunda solicitud. | `mantieneElBloqueoAlReentrar` | Superado. |
+| `CTL-18` | Con operación pendiente, sustituir la sesión por otra instancia administrativa del mismo rol, por otro rol o por ausencia. Liberar sin reactivar. | La comparación identifica el cambio incluso con el mismo rol. No se toca la ficha con el resultado anterior, el panel se limpia y queda sin acceso para el contexto anterior. | `descartaRespuestaDeOtraSesion` | Superado. |
+| `CTL-19` | Activar, desactivar y activar varias veces. Luego consultar. | Una sola delegación por acción, con listeners instalados una vez. | `registraListenersUnaSolaVez` | Superado. |
+| `CTL-20` | Desde alta preparada o ficha activa, pulsar Limpiar. | Se borran datos y mensajes, se vuelve al formulario vacío y no hay llamada al contrato. | `limpiaElFormularioSinDelegar` | Superado. |
+| `CTL-21` | Activar con sesión ausente o con cada uno de los otros tres roles. | Mensaje de acceso, controles bloqueados y cero llamadas. | `requiereSesionAdministrativaEnLaVista` | Superado. |
+| `CTL-22` | Construir con vista, contrato o proveedor de sesión nulo, uno por variante. | `NullPointerException`. | `rechazaDependenciasNulas` | Superado. |
+| `CTL-23` | Durante una confirmación simulada, desactivar o cambiar el contexto antes de devolver Sí. | La confirmación obsoleta no envía la baja. | `ignoraConfirmacionDeUnContextoAnterior` | Superado. |
 
 ## 9. Contrato y adaptador — `GestionPacientesAdaptadorTest`
 
-| ID | Preparación y acción | Resultado esperado | Método JUnit previsto |
-|---|---|---|---|
-| `ADP-01` | Consultar DNI conocido a través del adaptador. Usar un colaborador registrador que delegue al servicio real. | Una llamada con el DNI exacto y `Optional` con todos los componentes y estado. | `delegaConsultaYMapeaLaEntidad` |
-| `ADP-02` | Consultar DNI inexistente con repositorio vacío. | El `null` del servicio interno se transforma en `Optional.empty()`. | `devuelveOptionalVacioSiNoExiste` |
-| `ADP-03` | Alta con los cinco campos distintos de los iniciales. | Una delegación con cada argumento en su posición, ficha activa y registro consultable. | `delegaAltaYDevuelveFichaActiva` |
-| `ADP-04` | Modificar una ficha activa. | Una delegación exacta, mismo DNI y los cinco datos actualizados en la respuesta. | `delegaModificacionYConservaDni` |
-| `ADP-05` | Dar de baja a un paciente activo y consultarlo después. | Una delegación de baja. Ambas fichas muestran el paciente conservado e inactivo. | `delegaBajaSinEliminarLaFicha` |
-| `ADP-06` | Parametrizar duplicado activo e inactivo, modificación ausente e inactiva, baja ausente y repetida, y entradas inválidas. | `IllegalArgumentException` y estado previo conservado. La prueba se apoya en el tipo de excepción y en el estado observable. | `conservaRechazosFuncionales` |
-| `ADP-07` | Ejercitar constructor con servicio nulo y las dos operaciones de escritura con DTO nulo. | Constructor y escrituras rechazan los nulos con `NullPointerException`. El DTO nulo no llega al servicio. | `rechazaServicioYDatosNulos` |
-| `ADP-08` | Capturar ficha de alta y ficha de consulta. Modificar después el paciente y darlo de baja por el servicio real. | Los DTO capturados conservan valores y estado originales. La consulta nueva devuelve los valores actualizados e inactivos. | `mantieneInstantaneasIndependientesDelDominio` |
-| `ADP-09` | Construir DTO equivalentes con `String`, `LocalDate` y el mismo estado. | Sus accesores entregan los valores esperados y los records equivalentes se comparan por valor. | `conservaValoresEnRecordsInmutables` |
+| ID | Preparación y acción | Resultado esperado | Método JUnit previsto | Resultado de ejecución |
+|---|---|---|---|---|
+| `ADP-01` | Consultar DNI conocido a través del adaptador. Usar un colaborador registrador que delegue al servicio real. | Una llamada con el DNI exacto y `Optional` con todos los componentes y estado. | `delegaConsultaYMapeaLaEntidad` | Superado. |
+| `ADP-02` | Consultar DNI inexistente con repositorio vacío. | El `null` del servicio interno se transforma en `Optional.empty()`. | `devuelveOptionalVacioSiNoExiste` | Superado. |
+| `ADP-03` | Alta con los cinco campos distintos de los iniciales. | Una delegación con cada argumento en su posición, ficha activa y registro consultable. | `delegaAltaYDevuelveFichaActiva` | Superado. |
+| `ADP-04` | Modificar una ficha activa. | Una delegación exacta, mismo DNI y los cinco datos actualizados en la respuesta. | `delegaModificacionYConservaDni` | Superado. |
+| `ADP-05` | Dar de baja a un paciente activo y consultarlo después. | Una delegación de baja. Ambas fichas muestran el paciente conservado e inactivo. | `delegaBajaSinEliminarLaFicha` | Superado. |
+| `ADP-06` | Parametrizar duplicado activo e inactivo, modificación ausente e inactiva, baja ausente y repetida, y entradas inválidas. | `IllegalArgumentException` y estado previo conservado. La prueba se apoya en el tipo de excepción y en el estado observable. | `conservaRechazosFuncionales` | Superado. |
+| `ADP-07` | Ejercitar constructor con servicio nulo y las dos operaciones de escritura con DTO nulo. | Constructor y escrituras rechazan los nulos con `NullPointerException`. El DTO nulo no llega al servicio. | `rechazaServicioYDatosNulos` | Superado. |
+| `ADP-08` | Capturar ficha de alta y ficha de consulta. Modificar después el paciente y darlo de baja por el servicio real. | Los DTO capturados conservan valores y estado originales. La consulta nueva devuelve los valores actualizados e inactivos. | `mantieneInstantaneasIndependientesDelDominio` | Superado. |
+| `ADP-09` | Construir DTO equivalentes con `String`, `LocalDate` y el mismo estado. | Sus accesores entregan los valores esperados y los records equivalentes se comparan por valor. | `conservaValoresEnRecordsInmutables` | Superado. |
 
 La comprobación de inmutabilidad combina la estructura de los records y los tipos inmutables de sus componentes con la prueba de independencia observable `ADP-08`. Se evita basar la prueba en la identidad de objetos `String` o `LocalDate`.
 
 ## 10. Navegación y composición
 
-| ID | Preparación y acción | Resultado esperado | Clase y método JUnit previstos |
-|---|---|---|---|
-| `NAV-01` | Registrar CU12 y mostrar área administrativa con permiso gráfico. Pulsar «Gestionar pacientes». | Una sola tarjeta visible, contiene la vista CU12, y la acción de entrada se invoca una vez. | `NavegadorGestionPacientesTest.abreCu12DesdeAreaAdministrativa` |
-| `NAV-02` | Mostrar los destinos paciente, médico y administrador. Buscar la acción en su tarjeta visible e intentar disparar el botón del área oculta. | Sus pantallas carecen de acceso y el evento fuera del área administrativa no cambia la tarjeta ni activa CU12. | `NavegadorGestionPacientesTest.impideAccesoDesdeOtrosDestinos` |
-| `NAV-03` | Mostrar el destino administrativo con el proveedor de acceso devolviendo falso. | El botón no abre CU12 ni invoca la entrada. Mostrar una tarjeta por rol y tener una sesión válida son condiciones distintas. | `NavegadorGestionPacientesTest.requiereAccesoAlAbrirCu12` |
-| `NAV-04` | Abrir CU12, cargar una ficha y salir mediante Volver, inicio o cambio a otro rol válido. | Cada salida invoca `desactivar()` una vez, limpia datos y muestra el destino esperado. Una llamada con rol nulo no cambia el destino. | `NavegadorGestionPacientesTest.limpiaAlSalirPorCadaRuta` |
-| `NAV-05` | Abrir CU12, retirar el acceso gráfico y pulsar Volver. | Se muestra el inicio de sesión y se limpia el panel CU12. | `NavegadorGestionPacientesTest.vuelveAlInicioSiYaNoHayAcceso` |
-| `NAV-06` | Intentar registrar CU12 por segunda vez con otra vista. | `IllegalStateException`. El primer panel y su acción permanecen operativos y únicos. | `NavegadorGestionPacientesTest.rechazaRegistroDuplicado` |
-| `NAV-07` | Construir `AplicacionCliente` con el constructor original y componer CU00. Acceder como administrativo. | El flujo CU00 conserva su destino y el área administrativa carece del botón CU12. | `AplicacionClienteCu12Test.conservaComposicionOriginal` |
-| `NAV-08` | Construir con autenticación y contrato inyectados. Autenticar como administrativo y consultar desde CU12. | El mismo login abre el área administrativa. La instancia de contrato inyectada recibe una consulta y su respuesta llega al panel. | `AplicacionClienteCu12Test.inyectaContratoEnLaComposicionComun` |
-| `NAV-09` | Crear la aplicación con autenticación nula, o con contrato nulo en el constructor de dos argumentos. | Se conservan las comprobaciones de dependencias con `NullPointerException`. | `AplicacionClienteCu12Test.rechazaDependenciasNulas` |
+| ID | Preparación y acción | Resultado esperado | Clase y método JUnit previstos | Resultado de ejecución |
+|---|---|---|---|---|
+| `NAV-01` | Registrar CU12 y mostrar área administrativa con permiso gráfico. Pulsar «Gestionar pacientes». | Una sola tarjeta visible, contiene la vista CU12, y la acción de entrada se invoca una vez. | `NavegadorGestionPacientesTest.abreCu12DesdeAreaAdministrativa` | Superado. |
+| `NAV-02` | Mostrar los destinos paciente, médico y administrador. Buscar la acción en su tarjeta visible e intentar disparar el botón del área oculta. | Sus pantallas carecen de acceso y el evento fuera del área administrativa no cambia la tarjeta ni activa CU12. | `NavegadorGestionPacientesTest.impideAccesoDesdeOtrosDestinos` | Superado. |
+| `NAV-03` | Mostrar el destino administrativo con el proveedor de acceso devolviendo falso. | El botón no abre CU12 ni invoca la entrada. Mostrar una tarjeta por rol y tener una sesión válida son condiciones distintas. | `NavegadorGestionPacientesTest.requiereAccesoAlAbrirCu12` | Superado. |
+| `NAV-04` | Abrir CU12, cargar una ficha y salir mediante Volver, inicio o cambio a otro rol válido. | Cada salida invoca `desactivar()` una vez, limpia datos y muestra el destino esperado. Una llamada con rol nulo no cambia el destino. | `NavegadorGestionPacientesTest.limpiaAlSalirPorCadaRuta` | Superado. |
+| `NAV-05` | Abrir CU12, retirar el acceso gráfico y pulsar Volver. | Se muestra el inicio de sesión y se limpia el panel CU12. | `NavegadorGestionPacientesTest.vuelveAlInicioSiYaNoHayAcceso` | Superado. |
+| `NAV-06` | Intentar registrar CU12 por segunda vez con otra vista. | `IllegalStateException`. El primer panel y su acción permanecen operativos y únicos. | `NavegadorGestionPacientesTest.rechazaRegistroDuplicado` | Superado. |
+| `NAV-07` | Construir `AplicacionCliente` con el constructor original y componer CU00. Acceder como administrativo. | El flujo CU00 conserva su destino y el área administrativa carece del botón CU12. | `AplicacionClienteCu12Test.conservaComposicionOriginal` | Pendiente. |
+| `NAV-08` | Construir con autenticación y contrato inyectados. Autenticar como administrativo y consultar desde CU12. | El mismo login abre el área administrativa. La instancia de contrato inyectada recibe una consulta y su respuesta llega al panel. | `AplicacionClienteCu12Test.inyectaContratoEnLaComposicionComun` | Pendiente. |
+| `NAV-09` | Crear la aplicación con autenticación nula, o con contrato nulo en el constructor de dos argumentos. | Se conservan las comprobaciones de dependencias con `NullPointerException`. | `AplicacionClienteCu12Test.rechazaDependenciasNulas` | Pendiente. |
 
 **Adaptación aceptada para la futura implementación de pruebas, previa coordinación con el equipo.** La composición real de `AplicacionCliente` es privada y crea un `JFrame` en el mismo método. Se ha acordado extraer la composición del panel principal a un método de paquete, por ejemplo `crearPanelPrincipal()`, para permitir pruebas headless y conservar el comportamiento y los constructores existentes. Los casos `NAV-07` y `NAV-08` podrían ejercerla en el mismo paquete y en el EDT sin abrir ventanas. La integración en `servidor` puede seguir el patrón actual de CU00 y montar las clases reales por sus APIs existentes. Si se aplaza la extracción, el constructor se prueba en headless y la composición ejecutable se verifica manualmente. No se propone cambiar la visibilidad de métodos privados de negocio o de coordinación para incrementar cobertura.
 
 ## 11. Integración cliente-servidor
 
-Las pruebas futuras residirán en `servidor/src/test/java/es/uclm/esi/iso2/integracion/cu12/GestionPacientesCu12IntegracionTest.java`. La composición conecta `VistaInicioSesion`, `ControladorAutenticacion`, `NavegadorAplicacion`, `VistaGestionPacientes`, `ControladorGestionPacientes`, el contrato `GestionPacientes`, `GestionPacientesAdaptador`, `GestionPacientesAdministrativoImpl` y un `RepositorioPacientes` nuevo. `AutenticacionSSOService` emplea el `ProveedorSSOMock` existente para simular la dependencia hospitalaria. Los casos headless de baja usan la respuesta controlada del diálogo. Los servicios de CU12 son reales.
+Las pruebas residen en `servidor/src/test/java/es/uclm/esi/iso2/integracion/cu12/GestionPacientesCu12IntegracionTest.java`. La composición conecta `VistaInicioSesion`, `ControladorAutenticacion`, `NavegadorAplicacion`, `VistaGestionPacientes`, `ControladorGestionPacientes`, el contrato `GestionPacientes`, `GestionPacientesAdaptador`, `GestionPacientesAdministrativoImpl` y un `RepositorioPacientes` nuevo. `AutenticacionSSOService` emplea el `ProveedorSSOMock` existente para simular la dependencia hospitalaria. Los casos headless de baja usan la respuesta controlada del diálogo. Los servicios de CU12 son reales.
 
-| ID | Preparación y recorrido | Resultado esperado | Método JUnit previsto |
-|---|---|---|---|
-| `INT-01` | Repositorio vacío. Autenticar como administrativo, abrir CU12, consultar `TEST001`, darlo de alta, volver a consultar, modificar los cinco datos, darlo de baja y consultarlo otra vez. | Ausencia inicial, alta activa, ficha recuperada, datos modificados con el mismo DNI, estado de baja y última ficha inactiva con los datos modificados. Los mensajes y controles siguen cada transición. | `recorreConsultaAltaModificacionBajaYConsultaFinal` |
-| `INT-02` | Registrar `TEST001` y parametrizar que esté activo o inactivo. Intentar alta con los mismos DNI y nuevos datos. | Mensaje de rechazo funcional y ficha original intacta. | `rechazaDuplicadosSinSobrescribirPacientes` |
-| `INT-03` | Autenticar por separado como paciente, médico y administrador con el proveedor existente. | Cada rol llega a su destino CU00. CU12 no es accesible desde su pantalla. | `restringeElAccesoGraficoPorRol` |
-| `INT-04` | Cargar un paciente activo y cancelar la confirmación. Consultarlo después. | El paciente sigue activo y conserva sus datos. | `conservaPacienteActivoAlCancelarBaja` |
-| `INT-05` | Cargar una ficha activa. Antes de guardar la modificación, darla de baja con el servicio real como parte de la preparación. | El servidor rechaza la edición de la ficha desactualizada. Una nueva consulta devuelve los datos originales y estado inactivo. | `rechazaEdicionDeFichaDadaDeBajaEnServidor` |
-| `INT-06` | Cargar una ficha, salir al área administrativa y volver a abrir CU12. Repetir pasando por inicio y autenticando otra sesión administrativa. | El panel vuelve vacío en ambos recorridos y solo muestra datos al realizar una nueva consulta. | `limpiaDatosAlNavegarYAlReautenticar` |
+| ID | Preparación y recorrido | Resultado esperado | Método JUnit previsto | Resultado de ejecución |
+|---|---|---|---|---|
+| `INT-01` | Repositorio vacío. Autenticar como administrativo, abrir CU12, consultar `TEST001`, darlo de alta, volver a consultar, modificar los cinco datos, darlo de baja y consultarlo otra vez. | Ausencia inicial, alta activa, ficha recuperada, datos modificados con el mismo DNI, estado de baja y última ficha inactiva con los datos modificados. Los mensajes y controles siguen cada transición. | `recorreConsultaAltaModificacionBajaYConsultaFinal` | Superado. |
+| `INT-02` | Registrar `TEST001` y parametrizar que esté activo o inactivo. Intentar alta con los mismos DNI y nuevos datos. | Mensaje de rechazo funcional y ficha original intacta. | `rechazaDuplicadosSinSobrescribirPacientes` | Superado. |
+| `INT-03` | Autenticar por separado como paciente, médico y administrador con el proveedor existente. | Cada rol llega a su destino CU00. CU12 no es accesible desde su pantalla. | `restringeElAccesoGraficoPorRol` | Superado. |
+| `INT-04` | Cargar un paciente activo y cancelar la confirmación. Consultarlo después. | El paciente sigue activo y conserva sus datos. | `conservaPacienteActivoAlCancelarBaja` | Superado. |
+| `INT-05` | Cargar una ficha activa. Antes de guardar la modificación, darla de baja con el servicio real como parte de la preparación. | El servidor rechaza la edición de la ficha desactualizada. Una nueva consulta devuelve los datos originales y estado inactivo. | `rechazaEdicionDeFichaDadaDeBajaEnServidor` | Superado. |
+| `INT-06` | Cargar una ficha, salir al área administrativa y volver a abrir CU12. Repetir pasando por inicio y autenticando otra sesión administrativa. | El panel vuelve vacío en ambos recorridos y solo muestra datos al realizar una nueva consulta. | `limpiaDatosAlNavegarYAlReautenticar` | Superado. |
 
 Los casos `CTL-15` a `CTL-18` controlan el momento de finalización para reproducir solicitudes obsoletas de forma determinista. La integración comprueba el recorrido con las implementaciones reales. La restricción de rol probada en `INT-03` corresponde a la navegación gráfica. La autorización efectiva deberá verificarse en el servidor cuando el equipo defina el contexto autenticado común.
 
-## 12. Trazabilidad y ejecución prevista con JUnit
+## 12. Trazabilidad y ejecución con JUnit
 
 | Grupo | Clase o método previsto | Ubicación |
 |---|---|---|
@@ -353,25 +353,25 @@ Los casos `CTL-15` a `CTL-18` controlan el momento de finalización para reprodu
 
 ## 13. Regresión
 
-| ID | Alcance | Resultado esperado y trazabilidad |
-|---|---|---|
-| `REG-01` | Ejecutar `GestionPacientesAdministrativoTest`, `PacienteTest` y `RepositorioPacientesTest`. | Se mantienen los 69, 35 y 4 casos existentes del servidor CU12. Incluye modificación sin cambios parciales, baja lógica, consulta de inactivos y matrices binarias originales. |
-| `REG-02` | Ejecutar las 53 pruebas del cliente CU00 y `AutenticacionCu00IntegracionTest`. | Se mantienen el inicio, destinos por rol, credenciales incorrectas, navegación con rol nulo y las 6 integraciones. `CPC46` conserva la corrección del mensaje residual de autenticación. |
-| `REG-03` | Ejecutar la suite completa con los escenarios nuevos. | Cada prueba previa sigue superándose. Registrar por separado el subtotal de las incorporaciones CU12 y explicar cualquier diferencia de recuento. |
-| `REG-04` | Repetir `CTL-07`, `CTL-15` a `CTL-18` e `INT-06` ante cambios en navegación o sesión. | Se preservan el DNI seleccionado, el bloqueo de solicitudes simultáneas y el descarte de respuestas antiguas. |
+| ID | Alcance | Resultado esperado y trazabilidad | Resultado de ejecución |
+|---|---|---|---|
+| `REG-01` | Ejecutar `GestionPacientesAdministrativoTest`, `PacienteTest` y `RepositorioPacientesTest`. | Se mantienen los 69, 35 y 4 casos existentes del servidor CU12. Incluye modificación sin cambios parciales, baja lógica, consulta de inactivos y matrices binarias originales. | Ejecutada y superada. |
+| `REG-02` | Ejecutar las 53 pruebas del cliente CU00 y `AutenticacionCu00IntegracionTest`. | Se mantienen el inicio, destinos por rol, credenciales incorrectas, navegación con rol nulo y las 6 integraciones. `CPC46` conserva la corrección del mensaje residual de autenticación. | Ejecutada y superada. |
+| `REG-03` | Ejecutar la suite completa con los escenarios nuevos. | Cada prueba previa sigue superándose. Registrar por separado el subtotal de las incorporaciones CU12 y explicar cualquier diferencia de recuento. | Ejecutada y superada. |
+| `REG-04` | Repetir `CTL-07`, `CTL-15` a `CTL-18` e `INT-06` ante cambios en navegación o sesión. | Se preservan el DNI seleccionado, el bloqueo de solicitudes simultáneas y el descarte de respuestas antiguas. | Casos asociados ejecutados en esta verificación. Regresión aplicable a cambios futuros. |
 
 ## 14. Demostración gráfica manual
 
-Se prevé usar la aplicación común con el constructor de dos argumentos y una composición de demostración en el entorno de pruebas, siguiendo CU00. Las comprobaciones requieren escritorio y datos ficticios.
+La desarrolladora comunicó que ejecutó la demostración gráfica, comprobó el funcionamiento de CU12 y tomó una captura de pantalla. No se dispone de un registro individual de los pasos manuales. Las comprobaciones de esta tabla requieren escritorio y datos ficticios.
 
-| ID | Comprobación manual | Resultado esperado |
-|---|---|---|
-| `MAN-01` | Iniciar CU00, entrar como administrativo y abrir CU12. | Una sola ventana. El formulario es legible y el regreso al área administrativa es visible. |
-| `MAN-02` | Acceder por separado con los otros tres roles. | Cada usuario ve su área y carece del acceso «Gestionar pacientes». |
-| `MAN-03` | Consultar ausente, dar de alta, modificar, dar de baja y volver a consultar. | Los controles, mensajes y estado corresponden a cada operación. El DNI de la ficha permanece fijo al editar. |
-| `MAN-04` | Abrir el diálogo de baja. Cerrar, repetir con No, y finalmente repetir con Sí. | El diálogo identifica el DNI correcto. Las dos primeras acciones conservan la ficha activa. La última muestra el estado de baja. |
-| `MAN-05` | Mantener pendiente una operación controlada, salir y volver antes de que termine. | Swing sigue respondiendo. La ficha se limpia al salir, las operaciones están bloqueadas al volver y la respuesta antigua no reaparece. Si se usa un depurador, suspender únicamente el hilo del worker. |
-| `MAN-06` | Comprobar textos, navegación por teclado y tamaño mínimo del área. | Etiquetas y mensajes legibles, Enter en búsqueda, acceso a las acciones y campos mediante desplazamiento si hace falta. |
+| ID | Comprobación manual | Resultado esperado | Resultado de ejecución |
+|---|---|---|---|
+| `MAN-01` | Iniciar CU00, entrar como administrativo y abrir CU12. | Una sola ventana. El formulario es legible y el regreso al área administrativa es visible. | Sin evidencia individual en el registro manual disponible. |
+| `MAN-02` | Acceder por separado con los otros tres roles. | Cada usuario ve su área y carece del acceso «Gestionar pacientes». | Sin evidencia individual en el registro manual disponible. |
+| `MAN-03` | Consultar ausente, dar de alta, modificar, dar de baja y volver a consultar. | Los controles, mensajes y estado corresponden a cada operación. El DNI de la ficha permanece fijo al editar. | Sin evidencia individual en el registro manual disponible. |
+| `MAN-04` | Abrir el diálogo de baja. Cerrar, repetir con No, y finalmente repetir con Sí. | El diálogo identifica el DNI correcto. Las dos primeras acciones conservan la ficha activa. La última muestra el estado de baja. | Sin evidencia individual en el registro manual disponible. |
+| `MAN-05` | Mantener pendiente una operación controlada, salir y volver antes de que termine. | Swing sigue respondiendo. La ficha se limpia al salir, las operaciones están bloqueadas al volver y la respuesta antigua no reaparece. Si se usa un depurador, suspender únicamente el hilo del worker. | Sin evidencia individual en el registro manual disponible. |
+| `MAN-06` | Comprobar textos, navegación por teclado y tamaño mínimo del área. | Etiquetas y mensajes legibles, Enter en búsqueda, acceso a las acciones y campos mediante desplazamiento si hace falta. | Sin evidencia individual en el registro manual disponible. |
 
 ## 15. Criterios de aceptación, limitaciones y resultados
 
@@ -392,21 +392,76 @@ Se prevé usar la aplicación común con el constructor de dos argumentos y una 
 ### Limitaciones y decisiones pendientes
 
 - La integración transcurre en una JVM, con repositorio volátil y proveedor SSO simulado. La persistencia permanente, el SSO hospitalario, las comunicaciones entre procesos y la autorización efectiva del servidor quedan fuera de la evidencia de esta etapa.
-- Las pruebas headless de confirmación y composición dependen de las adaptaciones aceptadas para la fase de implementación de pruebas. La extracción de la composición requiere coordinación previa con el equipo. El diálogo real y la ventana se comprueban en la demostración manual.
+- Las pruebas headless de confirmación utilizan la adaptación implementada. La extracción de la composición de `AplicacionCliente` sigue pendiente de coordinación con el equipo. El diálogo real y la ventana se comprueban en el entorno de demostración.
 - CU00 carece de un flujo de cierre de sesión en el alcance revisado. Las pruebas representan salida por navegación y nueva autenticación, y simulan el reemplazo de la sesión en los casos unitarios que necesitan aislar ese evento.
 - Una operación ya delegada puede terminar después de abandonar la pantalla. Los casos de concurrencia verifican el bloqueo del panel y el descarte visual del resultado. Para una escritura, el efecto que ya haya aplicado el servidor se comprueba por consulta.
 - La documentación disponible verifica el requisito y el comportamiento descrito en #76. El contraste con una ficha narrativa formal de CU12 queda pendiente si el equipo dispone de ella. La variante de año ISO extendido caracteriza el código existente y queda abierta a revisión de presentación.
 
 ### Resultados reales
 
-| Evidencia | Resultado |
-|---|---|
-| Línea base comunicada de `mvn clean verify` con Java 21 | 561 pruebas superadas. Cliente: 53. Servidor: 508, incluidas las 108 del servidor CU12 y las 6 de integración CU00. Cero fallos, errores y omisiones. |
-| Cobertura de líneas del cliente en la línea base comunicada | 32 %. |
-| Ejecución de los nuevos casos | Pendiente. |
-| Desglose de Surefire con los nuevos casos | Pendiente. |
-| JaCoCo de líneas y ramas tras implementar los nuevos casos | Pendiente. |
-| Demostración gráfica CU12 | Pendiente. |
-| Revisión y aprobación del diseño | Pendiente. |
+La verificación de referencia corresponde al código guardado hasta `1234f6b`. Se ejecutó `mvn clean verify` desde la raíz con Temurin **Java 21.0.13.1** y Swing en modo headless. El resultado comunicado fue **`BUILD SUCCESS`**. Los XML de Surefire en `cliente/target/surefire-reports` y `servidor/target/surefire-reports` confirman la versión de Java y los recuentos. Esta actualización documental se basa en los informes existentes.
 
-Las matrices Pairwise se verificaron de forma independiente durante la revisión del diseño. La implementación y ejecución de los nuevos casos quedan pendientes.
+| Módulo | Unitarias nuevas CU12 | Integración nueva CU12 | Total de pruebas | Fallos | Errores | Omisiones |
+|---|---:|---:|---:|---:|---:|---:|
+| Contratos | 0 | 0 | 0 | 0 | 0 | 0 |
+| Cliente | 123 | 0 | 176 | 0 | 0 | 0 |
+| Servidor | 140 | 38 | 686 | 0 | 0 | 0 |
+| **Total** | **263** | **38** | **862** | **0** | **0** | **0** |
+
+| Clase nueva | Ejecuciones superadas |
+|---|---:|
+| `EstadoGestionPacientesTest` | 11 |
+| `VistaGestionPacientesTest` | 13 |
+| `ControladorGestionPacientesTest` | 89 |
+| `NavegadorGestionPacientesTest` | 10 |
+| `GestionPacientesAdaptadorTest` | 140 |
+| `GestionPacientesCu12IntegracionTest` | 38 |
+
+Los contadores `LINE` y `BRANCH` se contrastaron con `target/site/jacoco/jacoco.xml` de cada módulo con informe. Los subconjuntos CU12 se calcularon sumando los contadores de las clases indicadas.
+
+| Alcance | Líneas cubiertas | Ramas cubiertas |
+|---|---:|---:|
+| Cliente global | 513/552 · 92,93 % | 150/162 · 92,59 % |
+| Servidor global | 595/651 · 91,40 % | 300/354 · 84,75 % |
+| Cliente CU12, estado, vista y controlador, incluidas sus clases anidadas | 301/306 · 98,37 % | 97/102 · 95,10 % |
+| Servidor CU12, adaptador, servicio, entidad y repositorio | 128/128 · 100 % | 58/58 · 100 % |
+| Contratos | Sin informe | Sin informe |
+
+Cliente y servidor cumplen el mínimo Maven de líneas del **75 %**, el objetivo de líneas **superior al 80 %** y el mínimo de ramas del **65 %**. La suite cumple el criterio de cero fallos y errores. La duplicación inferior al **3 %** queda sin medir. La revisión de los POM, los archivos de configuración versionados y `.github/workflows/maven.yml` no encontró un mecanismo de medición configurado. El flujo de CI ejecuta `mvn -B verify`. La evidencia de esta sección corresponde a la verificación local.
+
+### Trazabilidad de las ejecuciones
+
+Las tablas de diseño indican el estado de cada caso. Para los casos parametrizados, la correspondencia se verificó entre los identificadores y variantes del código JUnit y las invocaciones registradas en Surefire. Un mismo resultado puede cubrir varios identificadores de diseño. Por ejemplo, `CTL-04` cubre las variantes de DNI vacío y blanco de `EU-SW-03`.
+
+| ID | Variantes de integración superadas | Ejecuciones |
+|---|---|---:|
+| `INT-01` | Consulta ausente, alta, nueva consulta, modificación, baja lógica y consulta del inactivo en el mismo recorrido. | 1 |
+| `INT-02` | Alta duplicada con ficha activa y con ficha inactiva. | 2 |
+| `INT-03` | Restricción gráfica para paciente, médico y administrador. | 3 |
+| `INT-04` | Cancelación con No y con cierre del diálogo simulado. | 2 |
+| `INT-05` | Rechazo de edición cuando el servidor dio de baja la ficha después de seleccionarla. | 1 |
+| `INT-06` | Volver al área administrativa con la misma sesión y pasar por el inicio para autenticarse de nuevo. | 2 |
+
+Surefire registró las siguientes invocaciones Pairwise sin fallos, errores ni omisiones. La cobertura de parejas se refiere a las matrices aplicables del diseño.
+
+| Matriz | Filas superadas | Parejas cubiertas |
+|---|---:|---:|
+| `PW-SA` | 27/27 | 219/219 · 100 % |
+| `PW-SM` | 18/18 | 114/114 · 100 % |
+| `PW-CA` | 31/31 | 257/257 · 100 % |
+| `PW-CM` | 31/31 | 257/257 · 100 % |
+
+**Identificadores de las filas ejecutadas**
+
+- **PW-SA:** `PW-SA-01`, `PW-SA-02`, `PW-SA-03`, `PW-SA-04`, `PW-SA-05`, `PW-SA-06`, `PW-SA-07`, `PW-SA-08`, `PW-SA-09`, `PW-SA-10`, `PW-SA-11`, `PW-SA-12`, `PW-SA-13`, `PW-SA-14`, `PW-SA-15`, `PW-SA-16`, `PW-SA-17`, `PW-SA-18`, `PW-SA-19`, `PW-SA-20`, `PW-SA-21`, `PW-SA-22`, `PW-SA-23`, `PW-SA-24`, `PW-SA-25`, `PW-SA-26`, `PW-SA-27`.
+- **PW-SM:** `PW-SM-01`, `PW-SM-02`, `PW-SM-03`, `PW-SM-04`, `PW-SM-05`, `PW-SM-06`, `PW-SM-07`, `PW-SM-08`, `PW-SM-09`, `PW-SM-10`, `PW-SM-11`, `PW-SM-12`, `PW-SM-13`, `PW-SM-14`, `PW-SM-15`, `PW-SM-16`, `PW-SM-17`, `PW-SM-18`.
+- **PW-CA:** `PW-CA-01`, `PW-CA-02`, `PW-CA-03`, `PW-CA-04`, `PW-CA-05`, `PW-CA-06`, `PW-CA-07`, `PW-CA-08`, `PW-CA-09`, `PW-CA-10`, `PW-CA-11`, `PW-CA-12`, `PW-CA-13`, `PW-CA-14`, `PW-CA-15`, `PW-CA-16`, `PW-CA-17`, `PW-CA-18`, `PW-CA-19`, `PW-CA-20`, `PW-CA-21`, `PW-CA-22`, `PW-CA-23`, `PW-CA-24`, `PW-CA-25`, `PW-CA-26`, `PW-CA-27`, `PW-CA-28`, `PW-CA-29`, `PW-CA-30`, `PW-CA-31`.
+- **PW-CM:** `PW-CM-01`, `PW-CM-02`, `PW-CM-03`, `PW-CM-04`, `PW-CM-05`, `PW-CM-06`, `PW-CM-07`, `PW-CM-08`, `PW-CM-09`, `PW-CM-10`, `PW-CM-11`, `PW-CM-12`, `PW-CM-13`, `PW-CM-14`, `PW-CM-15`, `PW-CM-16`, `PW-CM-17`, `PW-CM-18`, `PW-CM-19`, `PW-CM-20`, `PW-CM-21`, `PW-CM-22`, `PW-CM-23`, `PW-CM-24`, `PW-CM-25`, `PW-CM-26`, `PW-CM-27`, `PW-CM-28`, `PW-CM-29`, `PW-CM-30`, `PW-CM-31`.
+
+### Pendientes de cierre
+
+- `NAV-07`, `NAV-08` y `NAV-09`. La prueba previa `CPC45` sigue ejecutándose como regresión de CU00.
+- Autorización efectiva del servidor, pendiente del acuerdo arquitectónico común.
+- Revisión independiente del código.
+- Medición de duplicación inferior al 3 %, sin mecanismo configurado en la revisión del repositorio.
+- Evidencia individual de `MAN-01`, `MAN-02`, `MAN-03`, `MAN-04`, `MAN-05` y `MAN-06`. La desarrolladora comunicó que realizó la demostración general, comprobó el funcionamiento de CU12 y tomó una captura de pantalla. Ese registro general no detalla los pasos verificados de cada caso.
