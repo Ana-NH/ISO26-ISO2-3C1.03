@@ -12,7 +12,7 @@
 - Rama: feature/CU00-cliente.
 - Decisiones arquitectónicas: D-0012 y D-0013.
 - Commit de implementación: 28c42b1.
-- Estado: Diseño de pruebas pendiente de ejecución.
+- Estado: pruebas automatizadas superadas y comprobaciones manuales parcialmente realizadas.
 
 ## 2. Objetivo
 
@@ -40,7 +40,7 @@ entre el cliente y el servidor.
 
 Se utilizarán:
 
-- Pruebas unitarias con JUnit 5.
+- Pruebas unitarias con JUnit Jupiter 6.1.3.
 - Clases de equivalencia.
 - Criterio Each-Use.
 - Criterio Pairwise.
@@ -495,7 +495,11 @@ Comprobar que cada rol accede a su pantalla inicial.
 Comprobar que la interfaz permanece operativa
 mientras se procesa la autenticación.
 
-Estado: pendiente de ejecución.
+La demostración gráfica confirmó la apertura de la ventana (CPM01)
+y el acceso como administrativo (CPM04). Queda pendiente comprobar
+el centrado y los elementos previstos de la ventana en CPM01, la
+navegación visual de los otros tres roles en CPM04 y la ejecución
+de CPM02, CPM03 y CPM05.
 
 ## 15. Implementación de las pruebas
 
@@ -541,23 +545,33 @@ Las pruebas Swing deberán:
 
 ## 17. Resultados de ejecución
 
-Pendiente de implementar y ejecutar las pruebas.
+- Fecha de ejecución: 02/12/2026, 16:55:01.
+- Rama: `feature/CU00-cliente`.
+- Commit verificado: `2775bd0`.
+- Comando: `mvn verify`.
+- Resultado de Maven: `BUILD SUCCESS`.
+- Versión de pruebas: JUnit Jupiter 6.1.3.
 
-- Pruebas ejecutadas: pendiente.
-- Pruebas superadas: pendiente.
-- Fallos: pendiente.
-- Errores: pendiente.
-- Pruebas omitidas: pendiente.
-- Cobertura de líneas: pendiente.
-- Cobertura de ramas: pendiente.
-- Fecha de ejecución: pendiente.
-- Evidencias Surefire: pendiente.
-- Evidencias JaCoCo: pendiente.
-- Defectos detectados: pendiente.
+| Ámbito | Ejecutadas | Superadas | Fallos | Errores | Omitidas |
+|---|---:|---:|---:|---:|---:|
+| Cliente | 53 | 53 | 0 | 0 | 0 |
+| Servidor (432 pruebas previas y 6 de integración CU00) | 438 | 438 | 0 | 0 | 0 |
+| **Total** | **491** | **491** | **0** | **0** | **0** |
 
-Los resultados reales se incorporarán después
-de ejecutar las pruebas y se reflejarán en
-la Wiki, dentro de Informes de pruebas.
+Las seis pruebas de integración CU00 (CPI01–CPI06) se superaron y
+están incluidas en el recuento del servidor.
+
+| Módulo | Cobertura de líneas | Cobertura de ramas |
+|---|---:|---:|
+| Cliente | 88,78 % | 97,50 % |
+| Servidor | 89,59 % | 80,20 % |
+
+El defecto #74 se corrigió en el commit `a85fe71`. La prueba de
+regresión CPC46 confirma que el mensaje de autenticación en curso
+desaparece tras un acceso correcto.
+
+Las evidencias de Surefire y JaCoCo están disponibles en la Wiki,
+en **Informes de pruebas**, apartados **5.4** y **7.1**.
 
 ## 18. Observaciones y limitaciones
 
@@ -577,8 +591,9 @@ y no constituye un mecanismo de autorización.
 Queda pendiente definir la composición ejecutable
 entre cliente y servidor.
 
-Los diagramas correspondientes se actualizarán
-mediante Visual Paradigm antes del cierre de CU00.
+Quedan pendientes la actualización de los diagramas en Visual Paradigm,
+la compilación limpia con JDK 21 y la revisión independiente del código
+y las pruebas.
 
 La trazabilidad con los identificadores de requisitos
 funcionales se completará tras consultar la Wiki.
