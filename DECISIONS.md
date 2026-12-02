@@ -133,3 +133,159 @@ El esfuerzo adicional y las desviaciones derivadas de esta decisión se document
 
 - [Commit anterior a la refactorización](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/commit/7f03df2ff7cfac6c9a6b8d253ceb047baf4d30ca).
 - [Planificación del proyecto](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/wiki/Planificaci%C3%B3n).
+
+## D-0013 — Arquitectura común del cliente y contratos compartidos
+
+- **Fecha:** 02/12/2026.
+- **Iteración:** 1.
+- **Fase:** Elaboración.
+- **Acta:** [Actas de reuniones](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/wiki/Actas-de-reuniones).
+- **Issue:** [#64 - Implementación del cliente de autenticación SSO](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/issues/64).
+
+### Contexto
+
+Tras la refactorización de los servicios del servidor conforme a la decisión D-0012, es necesario establecer una arquitectura común para el desarrollo del módulo cliente de los casos de uso.
+
+Actualmente, el proyecto dispone de dos módulos Maven, servidory cliente. El servidor contiene las funcionalidades implementadas,mientras que el cliente todavía no dispone de una estructura
+de presentación desarrollada.
+
+La implementación de los clientes por diferentes integrantes del equipo requiere establecer una organización común que garantice la coherencia arquitectónica, la reutilización de componentes y la separación de responsabilidades.
+
+Asimismo, es necesario definir un mecanismo que permita compartir los contratos de comunicación entre cliente y servidor sin generar dependencias circulares ni duplicar código.
+
+### Decisión
+
+Se establece la siguiente arquitectura:
+
+- Utilizar Java 21 y Java Swing para implementar las interfaces gráficas del cliente.
+
+- Aplicar el patrón MVC (Modelo-Vista-Controlador), conforme a la decisión D-004.
+
+- Incorporar un módulo Maven denominado `contratos`, destinado a compartir las interfaces y los tipos de intercambio necesarios entre cliente y servidor.
+
+- Establecer dependencias unidireccionales desde los módulos `cliente` y `servidor` hacia el módulo `contratos`.
+
+- Evitar dependencias circulares y el acoplamiento directo entre las implementaciones del cliente y del servidor.
+
+- Aplicar la inyección de dependencias mediante constructor cuando corresponda.
+
+- Mantener la simulación de la comunicación mediante interfaces Java, conforme a D-004.
+
+- Utilizar Mocks exclusivamente cuando sea necesario simular dependencias durante las pruebas.
+
+- Realizar las pruebas unitarias sobre las implementaciones reales mediante JUnit y verificar su cobertura con JaCoCo.
+
+### Organización del módulo cliente
+
+El código fuente del cliente se organizará bajo el paquete `es.uclm.esi.iso2.cliente`, utilizando los siguientes paquetes según las responsabilidades de sus componentes:
+
+- `modelo`: datos y estados necesarios para la presentación y la gestión de la sesión del usuario.
+
+- `vista`: ventanas, paneles y componentes gráficos implementados mediante Java Swing.
+
+- `controlador`: coordinación de las acciones del usuario y comunicación entre las vistas y los componentes necesarios.
+
+- `integracion`: componentes encargados de adaptar la comunicación con el servidor.
+
+- `navegacion`: gestión del acceso y los cambios entre las diferentes pantallas de la aplicación.
+
+- `configuracion`: arranque de la aplicación y composición de sus dependencias.
+
+Los paquetes y las clases se incorporarán progresivament según las necesidades reales de los casos de uso, evitando crear componentes e interfaces innecesarios.
+
+### Separación de los modelos y contratos
+
+Se mantienen los principios de separación de responsabilidades establecidos en D-0012 y se amplían al módulo cliente.
+
+- El modelo del servidor conservará las entidades de dominio, sus comportamientos, estados y validaciones propias.
+
+- Los servicios del servidor coordinarán las operaciones correspondientes a los casos de uso.
+
+- El modelo del cliente contendrá los datos y estados necesarios para la presentación y la sesión.
+
+- El módulo `contratos` contendrá exclusivamente las interfaces, enumerados y objetos de transferencia de datos (DTO) necesarios para la comunicación entre cliente y servidor.
+
+- El módulo `contratos` no contendrá lógica de negocio, persistencia ni componentes gráficos.
+
+- No se trasladarán automáticamente las entidades de dominio del servidor al módulo `contratos`.
+
+- La incorporación de contratos compartidos será progresiva, respetando los casos de uso ya implementados y evitando modificaciones innecesarias.
+
+- La lógica de negocio y la autorización permanecerán bajo responsabilidad del servidor.
+
+### Comunicación entre cliente y servidor
+
+La comunicación se definirá mediante contratos Java compartido entre ambos módulos.
+
+El cliente utilizará dichos contratos para solicitar las operaciones correspondientes, sin acceder directamente a las implementaciones internas de los servicios, repositorios o entidades de dominio del servidor.
+
+Durante la fase de Elaboración, la comunicación podrá verificarse mediante pruebas de integración que conecten los componentes reales del cliente y del servidor en un entorno controlado.
+
+Los Mocks podrán utilizarse para simular dependencias externas cuando resulte necesario, pero no sustituirán la implementación real de la lógica del sistema.
+
+El módulo de contratos establece una frontera común entre ambas aplicaciones, pero no proporciona por sí mismo un mecanismo de comunicación de red.
+
+La composición ejecutable del sistema y el mecanismo de comunicación entre procesos deberán concretarse antes de considerar finalizada la integración del producto.
+
+### Aplicación inicial en CU00
+
+El caso de uso CU00, correspondiente al inicio de sesión mediante autenticación SSO, será el primero en aplicar esta arquitectura y servirá como referencia para el desarrollo de los restantes casos de uso.
+
+Inicialmente, se revisará la incorporación al módulo `contratos` de los siguientes elementos:
+
+- Interfaz `AutenticacionSSO`.
+- Enumerado `Rol`.
+
+Se conservará el comportamiento funcional del servicio de autenticación previamente implementado, evitando
+modificaciones innecesarias de su contrato.
+
+El servicio `AutenticacionSSOService` y la interfaz `ProveedorSSO` permanecerán en el servidor.
+
+El cliente será responsable de gestionar la presentación del formulario de inicio de sesión, solicitar la
+autenticación y mostrar la vista correspondiente al rol devuelto por el servidor.
+
+La sesión del cliente no almacenará contraseñas.
+
+La navegación según el rol no sustituirá los mecanismos de autorización que deberán comprobarse en el servidor.
+
+### Alternativas
+
+- Utilizar JavaFX para desarrollar las interfaces gráficas.
+- Utilizar una interfaz basada exclusivamente en consola.
+- Establecer una dependencia directa del cliente respecto a las implementaciones del servidor.
+- Duplicar las interfaces y los tipos de comunicación en ambos módulos.
+- Implementar directamente una comunicación mediante REST o sockets.
+
+### Justificación
+
+Java Swing permite desarrollar interfaces gráficas utilizando las bibliotecas incluidas en Java 21, evitando incorporar dependencias externas adicionales.
+
+La aplicación del patrón MVC facilita la separación entre la presentación, el estado del cliente y la coordinación de las acciones del usuario, mejorando la mantenibilidad y la capacidad de realizar pruebas independientes.
+
+La creación del módulo `contratos` permite compartir los elementos necesarios para la comunicación entre cliente y servidor, reduciendo el acoplamiento y evitando la duplicación de código.
+
+Esta arquitectura facilita el desarrollo paralelo de los casos de uso por los integrantes del equipo, manteniendo una estructura común y respetando los principios SOLID y las decisiones arquitectónicas previamente adoptadas.
+
+### Consecuencias
+
+- Se amplía la estructura Maven definida en D-002 mediante la incorporación del módulo `contratos`.
+
+- Se concreta la arquitectura cliente-servidor definida en D-004.
+
+- Se mantienen y amplían los principios de separación de responsabilidades establecidos en D-0012.
+
+- Se actualizarán los archivos POM y los diagramas de arquitectura afectados.
+
+- Los integrantes del equipo utilizarán una estructura común para implementar los clientes de sus casos de uso.
+
+- Los contratos compartidos se incorporarán progresivamente según las necesidades del proyecto.
+
+- Se conservarán las entidades, servicios y repositorios del servidor que no requieran modificaciones.
+
+- Se realizarán pruebas de regresión para verificar que los cambios arquitectónicos no afectan negativamente a las funcionalidades existentes.
+
+- Se realizarán pruebas unitarias del cliente y pruebas de integración entre ambos módulos.
+
+- Los cambios arquitectónicos serán revisados y aprobadospor los integrantes del equipo antes de su integración en `develop`.
+
+- El esfuerzo adicional derivado de esta decisión seregistrará en la planificación del proyecto, manteniendo la trazabilidad mediante Issues, commits y Pull Requests.
