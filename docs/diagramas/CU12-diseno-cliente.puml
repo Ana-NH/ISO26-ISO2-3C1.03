@@ -1,0 +1,629 @@
+@startuml CU12-diseno-cliente
+
+title CU12 - Gestión de pacientes (cliente)\nIteración 1 - Elaboración - v0.1.0
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "es.uclm.esi.iso2.cliente.configuracion" {
+    class AplicacionCliente {
+        - autenticacion : AutenticacionSSO {readOnly}
+        - gestionPacientes : GestionPacientes {readOnly}
+
+        + AplicacionCliente(autenticacion : AutenticacionSSO)
+        + AplicacionCliente(autenticacion : AutenticacionSSO, gestionPacientes : GestionPacientes)
+        + iniciar() : void
+        - crearYMostrarVentana() : void
+    }
+}
+
+package "es.uclm.esi.iso2.cliente.navegacion" {
+    class NavegadorAplicacion {
+        - gestorTarjetas : CardLayout {readOnly}
+        - panelPrincipal : JPanel {readOnly}
+        - tarjetaActual : String
+        - alSalirGestionPacientes : Runnable
+
+        + getPanelPrincipal() : JPanel
+        + mostrarInicioSesion() : void
+        + mostrarVistaSegunRol(rol : Rol) : boolean
+        + registrarGestionPacientes(vista : JPanel, accesoAdministrativo : BooleanSupplier, alEntrar : Runnable, alSalir : Runnable) : void
+        - mostrarTarjeta(nombreTarjeta : String) : void
+    }
+}
+
+package "es.uclm.esi.iso2.cliente.controlador" {
+    class ControladorAutenticacion {
+        - sesionActual : SesionUsuario
+
+        + iniciar() : void
+        + getSesionActual() : Optional<SesionUsuario>
+    }
+
+    class ControladorGestionPacientes <<Controlador MVC>> {
+        - vista : VistaGestionPacientes {readOnly}
+        - servicio : GestionPacientes {readOnly}
+        - sesionActual : Supplier<Optional<SesionUsuario>> {readOnly}
+        - estado : EstadoGestionPacientes {readOnly}
+        - iniciado : boolean
+        - sesionDeLaVista : SesionUsuario
+        - contexto : long
+
+        + ControladorGestionPacientes(vista : VistaGestionPacientes, servicio : GestionPacientes, sesionActual : Supplier<Optional<SesionUsuario>>)
+        + iniciar() : void
+        + activar() : void
+        + desactivar() : void
+        - consultar() : void
+        - mostrarConsulta(resultado : Optional<PacienteDto>) : void
+        - prepararAlta() : void
+        - guardar() : void
+        - solicitarBaja() : void
+        - limpiar() : void
+        - mostrarResultado(paciente : PacienteDto, mensaje : String) : void
+        - mostrarFicha(paciente : PacienteDto) : void
+        - ejecutar(llamada : Supplier<T>, alCompletar : Consumer<T>, rechazo : String, errorTecnico : String) : void
+        - puedeActuar() : boolean
+        - tieneAcceso() : boolean
+        - restablecerFormulario() : void
+        - actualizarControles() : void
+    }
+}
+
+package "es.uclm.esi.iso2.cliente.vista" {
+    class VistaGestionPacientes <<Vista MVC>> {
+        - dniBusqueda : JTextField {readOnly}
+        - dni : JTextField {readOnly}
+        - nombre : JTextField {readOnly}
+        - apellidos : JTextField {readOnly}
+        - fechaNacimiento : JTextField {readOnly}
+        - telefono : JTextField {readOnly}
+        - email : JTextField {readOnly}
+        - estadoPaciente : JLabel {readOnly}
+        - mensaje : JTextArea {readOnly}
+        - confirmarBaja : ToIntBiFunction<Component, String> {readOnly}
+
+        + VistaGestionPacientes()
+        + VistaGestionPacientes(confirmarBaja : ToIntBiFunction<Component, String>)
+        + leerDniBusqueda() : String
+        + leerFormulario() : EntradaFormulario
+        + agregarListenerConsulta(listener : ActionListener) : void
+        + agregarListenerPrepararAlta(listener : ActionListener) : void
+        + agregarListenerGuardar(listener : ActionListener) : void
+        + agregarListenerBaja(listener : ActionListener) : void
+        + agregarListenerLimpiar(listener : ActionListener) : void
+        + mostrarPaciente(paciente : PacienteDto) : void
+        + prepararFormularioAlta(dniInicial : String) : void
+        + limpiarFicha() : void
+        + limpiarFormulario() : void
+        + actualizarControles(estado : EstadoGestionPacientes, accesoDisponible : boolean) : void
+        + confirmarBaja(dniPaciente : String) : boolean
+        + mostrarMensaje(texto : String) : void
+        + mostrarError(texto : String) : void
+    }
+
+    class "VistaGestionPacientes.EntradaFormulario" as EntradaFormulario <<record>> {
+        - dni : String {readOnly}
+        - nombre : String {readOnly}
+        - apellidos : String {readOnly}
+        - fechaNacimiento : String {readOnly}
+        - telefono : String {readOnly}
+        - email : String {readOnly}
+    }
+}
+
+package "es.uclm.esi.iso2.cliente.modelo" {
+    class EstadoGestionPacientes <<Modelo MVC>> {
+        - modo : Modo
+        - pacienteSeleccionado : PacienteDto
+        - operacionEnCurso : boolean
+
+        + modo() : Modo
+        + pacienteSeleccionado() : PacienteDto
+        + operacionEnCurso() : boolean
+        + limpiar() : void
+        + prepararAlta() : void
+        + seleccionar(paciente : PacienteDto) : void
+        + establecerOperacionEnCurso(enCurso : boolean) : void
+    }
+
+    enum "EstadoGestionPacientes.Modo" as Modo {
+        VACIO
+        ALTA
+        FICHA
+    }
+
+    class SesionUsuario <<record>> {
+        - rol : Rol {readOnly}
+        + rol() : Rol
+    }
+}
+
+package "es.uclm.esi.iso2.contratos" {
+    interface GestionPacientes {
+        + consultarPaciente(dni : String) : Optional<PacienteDto>
+        + darAltaPaciente(dni : String, datos : DatosPacienteDto) : PacienteDto
+        + modificarPaciente(dni : String, datos : DatosPacienteDto) : PacienteDto
+        + darBajaPaciente(dni : String) : PacienteDto
+    }
+
+    class DatosPacienteDto <<record>> {
+        - nombre : String {readOnly}
+        - apellidos : String {readOnly}
+        - fechaNacimiento : LocalDate {readOnly}
+        - telefono : String {readOnly}
+        - email : String {readOnly}
+    }
+
+    class PacienteDto <<record>> {
+        - dni : String {readOnly}
+        - datos : DatosPacienteDto {readOnly}
+        - activo : boolean {readOnly}
+    }
+
+    interface AutenticacionSSO
+
+    enum Rol {
+        PACIENTE
+        MEDICO
+        ADMINISTRATIVO
+        ADMINISTRADOR
+    }
+}
+
+package "es.uclm.esi.iso2.controlador" {
+    class GestionPacientesAdaptador {
+        - servicio : GestionPacientesAdministrativo {readOnly}
+
+        + GestionPacientesAdaptador(servicio : GestionPacientesAdministrativo)
+        + consultarPaciente(dni : String) : Optional<PacienteDto>
+        + darAltaPaciente(dni : String, datos : DatosPacienteDto) : PacienteDto
+        + modificarPaciente(dni : String, datos : DatosPacienteDto) : PacienteDto
+        + darBajaPaciente(dni : String) : PacienteDto
+        - {static} aDto(paciente : Paciente) : PacienteDto
+    }
+}
+
+package "es.uclm.esi.iso2.servicio" {
+    interface GestionPacientesAdministrativo {
+        + consultarPaciente(dni : String) : Paciente
+        + darAltaPaciente(dni : String, nombre : String, apellidos : String, fechaNacimiento : LocalDate, telefono : String, email : String) : Paciente
+        + modificarPaciente(dni : String, nombre : String, apellidos : String, fechaNacimiento : LocalDate, telefono : String, email : String) : Paciente
+        + darBajaPaciente(dni : String) : Paciente
+    }
+
+    class GestionPacientesAdministrativoImpl {
+        - repositorio : RepositorioPacientes {readOnly}
+        + GestionPacientesAdministrativoImpl(repositorio : RepositorioPacientes)
+    }
+}
+
+package "es.uclm.esi.iso2.modelo" {
+    class Paciente
+}
+
+package "es.uclm.esi.iso2.persistencia" {
+    class RepositorioPacientes
+}
+
+package "javax.swing" {
+    class JPanel
+    abstract class SwingWorker
+}
+
+AplicacionCliente --> AutenticacionSSO : recibe
+AplicacionCliente --> "0..1" GestionPacientes : recibe por constructor
+AplicacionCliente ..> NavegadorAplicacion : crea y registra CU12
+AplicacionCliente ..> ControladorAutenticacion : crea
+AplicacionCliente ..> ControladorGestionPacientes : crea e inyecta dependencias
+AplicacionCliente ..> VistaGestionPacientes : crea
+
+ControladorAutenticacion --> NavegadorAplicacion : muestra destino por rol
+ControladorAutenticacion --> "0..1" SesionUsuario : sesión actual
+SesionUsuario --> Rol : rol
+NavegadorAplicacion ..> VistaGestionPacientes : incluye en la tarjeta CU12
+NavegadorAplicacion ..> ControladorGestionPacientes : callbacks activar y desactivar
+ControladorGestionPacientes ..> ControladorAutenticacion : getSesionActual por referencia de método
+ControladorGestionPacientes --> "0..1" SesionUsuario : sesión de la vista
+
+VistaGestionPacientes --|> JPanel
+VistaGestionPacientes ..> EntradaFormulario : devuelve
+VistaGestionPacientes ..> EstadoGestionPacientes : actualiza controles según estado
+VistaGestionPacientes ..> PacienteDto : presenta
+ControladorGestionPacientes --> "1" VistaGestionPacientes : coordina
+ControladorGestionPacientes *-- "1" EstadoGestionPacientes : mantiene
+ControladorGestionPacientes --> "1" GestionPacientes : invoca
+ControladorGestionPacientes ..> SwingWorker : crea una instancia anónima por operación
+EstadoGestionPacientes --> Modo
+EstadoGestionPacientes --> "0..1" PacienteDto : ficha seleccionada
+GestionPacientes ..> DatosPacienteDto : recibe
+GestionPacientes ..> PacienteDto : devuelve
+PacienteDto --> DatosPacienteDto : datos
+
+GestionPacientesAdaptador ..|> GestionPacientes
+GestionPacientesAdaptador --> "1" GestionPacientesAdministrativo : delega
+GestionPacientesAdaptador ..> Paciente : copia sus valores a DTO
+GestionPacientesAdministrativo ..> Paciente : devuelve
+GestionPacientesAdministrativoImpl ..|> GestionPacientesAdministrativo
+GestionPacientesAdministrativoImpl --> "1" RepositorioPacientes : utiliza
+RepositorioPacientes "1" --> "0..*" Paciente : almacena en memoria
+
+note right of NavegadorAplicacion
+    CU00 utiliza CardLayout. La entrada a CU12 comprueba
+    la tarjeta administrativa y el rol de la sesión.
+    Al salir se llama a desactivar(), que limpia la vista
+    e invalida las respuestas del contexto anterior.
+end note
+
+note bottom of GestionPacientesAdaptador
+    La integración conecta implementaciones Java en una JVM.
+    La autorización efectiva del servidor está pendiente
+    del acuerdo arquitectónico común.
+end note
+
+@enduml
+
+@startuml CU12-cliente-consulta
+
+title CU12 - Consulta por DNI\nIteración 1 - Elaboración - v0.1.0
+
+actor "Personal administrativo" as P
+participant VistaGestionPacientes as V
+participant ControladorGestionPacientes as C
+participant EstadoGestionPacientes as E
+participant "SwingWorker\n<Optional<PacienteDto>, Void>" as W
+participant GestionPacientesAdaptador as A
+participant GestionPacientesAdministrativoImpl as S
+participant RepositorioPacientes as R
+
+note over V, C
+    CU12 abierto desde el área administrativa de CU00.
+    Los listeners se ejecutan en el EDT. El controlador comprueba
+    la sesión de la vista y si hay una operación en curso.
+end note
+
+P -> V : Consultar o pulsar Intro en el DNI de búsqueda
+V -> C : consultar() [listener]
+C -> C : puedeActuar()
+C -> V : leerDniBusqueda()
+C -> E : limpiar()
+C -> V : limpiarFicha()
+alt DNI en blanco
+    C -> V : mostrarError("Introduzca el DNI que desea consultar.")
+    C -> C : actualizarControles()
+    C -> V : actualizarControles(estado, tieneAcceso())
+else DNI informado
+    C -> C : ejecutar(llamada, alCompletar, rechazo, errorTecnico)
+    C -> E : establecerOperacionEnCurso(true)
+    C -> V : mostrarMensaje("Operación en curso…")
+    C -> C : actualizarControles()
+    C -> V : actualizarControles(estado, tieneAcceso())
+    C ->> W : execute()
+
+    group Hilo de trabajo
+        W -> W : doInBackground()
+        W -> A : consultarPaciente(dni) [contrato GestionPacientes]
+        A -> S : consultarPaciente(dni)
+        alt Operación completada
+            S -> R : buscarPorDni(dni)
+            R --> S : Paciente o null
+            S --> A : Paciente o null
+            alt Paciente encontrado
+                A -> A : aDto(paciente)
+                A --> W : Optional con PacienteDto
+            else DNI no registrado
+                A --> W : Optional.empty()
+            end
+        else Rechazo o fallo durante la llamada
+            S --> A : excepción
+            A --> W : excepción
+        end
+    end
+
+    group EDT
+        W -> W : done()
+        alt Contexto cambiado
+            note right of W : Descarta la respuesta.
+        else Sesión distinta o sin acceso gráfico
+            W -> C : desactivar()
+            W -> V : mostrarError(ERROR_ACCESO)
+        else Contexto y sesión vigentes
+            W -> W : get()
+            alt Resultado disponible
+                W -> C : mostrarConsulta(resultado)
+                alt Ficha presente
+                    C -> C : mostrarFicha(paciente)
+                    C -> E : seleccionar(paciente)
+                    C -> V : mostrarPaciente(paciente)
+                    C -> V : mostrarMensaje("Paciente encontrado.")
+                else Optional vacío
+                    C -> V : mostrarMensaje("No se encontró un paciente con ese DNI.")
+                end
+            else Excepción al recuperar el resultado
+                W -> V : mostrarError(rechazo o errorTecnico)
+            end
+        end
+        W -> E : establecerOperacionEnCurso(false)
+        W -> C : actualizarControles()
+        C -> V : actualizarControles(estado, tieneAcceso())
+    end
+end
+
+@enduml
+
+@startuml CU12-cliente-alta
+
+title CU12 - Alta de paciente\nIteración 1 - Elaboración - v0.1.0
+
+actor "Personal administrativo" as P
+participant VistaGestionPacientes as V
+participant ControladorGestionPacientes as C
+participant EstadoGestionPacientes as E
+participant LocalDate as Fecha
+participant "SwingWorker\n<PacienteDto, Void>" as W
+participant GestionPacientesAdaptador as A
+participant GestionPacientesAdministrativoImpl as S
+participant RepositorioPacientes as R
+
+note over V, C
+    CU12 abierto desde el área administrativa de CU00.
+    Los listeners se ejecutan en el EDT. El controlador comprueba
+    la sesión de la vista y si hay una operación en curso.
+end note
+
+P -> V : Nueva alta
+V -> C : prepararAlta() [listener]
+C -> C : puedeActuar()
+C -> E : prepararAlta()
+C -> V : leerDniBusqueda()
+C -> V : prepararFormularioAlta(dniInicial)
+C -> V : mostrarMensaje("")
+C -> C : actualizarControles()
+C -> V : actualizarControles(estado, tieneAcceso())
+P -> V : Rellenar datos y pulsar Guardar alta
+V -> C : guardar() [listener]
+C -> C : puedeActuar()
+C -> E : modo()
+C -> E : pacienteSeleccionado()
+C -> V : leerFormulario()
+note right of C : En modo ALTA se usa el DNI introducido.
+alt Campos obligatorios en blanco
+    C -> V : mostrarError("Rellene todos los campos del formulario.")
+else Campos informados
+    C -> Fecha : parse(entrada.fechaNacimiento())
+    alt Fecha no convertible
+        C -> V : mostrarError("Introduzca una fecha válida con formato AAAA-MM-DD.")
+    else Fecha convertible
+        note right of C : Construye DatosPacienteDto con los datos editables.
+
+        C -> C : ejecutar(llamada, alCompletar, rechazo, errorTecnico)
+        C -> E : establecerOperacionEnCurso(true)
+        C -> V : mostrarMensaje("Operación en curso…")
+        C -> C : actualizarControles()
+        C -> V : actualizarControles(estado, tieneAcceso())
+        C ->> W : execute()
+
+        group Hilo de trabajo
+            W -> W : doInBackground()
+            W -> A : darAltaPaciente(dni, datos) [contrato GestionPacientes]
+            A -> S : darAltaPaciente(dni, nombre, apellidos, fechaNacimiento, telefono, email)
+            alt Operación completada
+                S -> R : existePorDni(dni)
+                R --> S : false
+                S -> R : guardar(paciente)
+                S --> A : Paciente activo
+                A -> A : aDto(paciente)
+                A --> W : PacienteDto activo
+            else Rechazo o fallo durante la llamada
+                S --> A : excepción
+                A --> W : excepción
+            end
+        end
+
+        group EDT
+            W -> W : done()
+            alt Contexto cambiado
+                note right of W : Descarta la respuesta.
+            else Sesión distinta o sin acceso gráfico
+                W -> C : desactivar()
+                W -> V : mostrarError(ERROR_ACCESO)
+            else Contexto y sesión vigentes
+                W -> W : get()
+                alt Resultado disponible
+                    W -> C : mostrarResultado(paciente, "Paciente dado de alta.")
+                    C -> C : mostrarFicha(paciente)
+                    C -> E : seleccionar(paciente)
+                    C -> V : mostrarPaciente(paciente)
+                    C -> V : mostrarMensaje("Paciente dado de alta.")
+                else Excepción al recuperar el resultado
+                    W -> V : mostrarError(rechazo o errorTecnico)
+                end
+            end
+            W -> E : establecerOperacionEnCurso(false)
+            W -> C : actualizarControles()
+            C -> V : actualizarControles(estado, tieneAcceso())
+        end
+    end
+end
+
+@enduml
+
+@startuml CU12-cliente-modificacion
+
+title CU12 - Modificación de paciente\nIteración 1 - Elaboración - v0.1.0
+
+actor "Personal administrativo" as P
+participant VistaGestionPacientes as V
+participant ControladorGestionPacientes as C
+participant EstadoGestionPacientes as E
+participant LocalDate as Fecha
+participant "SwingWorker\n<PacienteDto, Void>" as W
+participant GestionPacientesAdaptador as A
+participant GestionPacientesAdministrativoImpl as S
+participant RepositorioPacientes as R
+
+note over V, C
+    CU12 abierto desde el área administrativa de CU00.
+    Los listeners se ejecutan en el EDT. El controlador comprueba
+    la sesión de la vista y si hay una operación en curso.
+end note
+
+P -> V : Editar datos y pulsar Guardar cambios
+V -> C : guardar() [listener]
+C -> C : puedeActuar()
+C -> E : modo()
+C -> E : pacienteSeleccionado()
+note right of C : Requiere una ficha activa. Se usa el DNI de esa ficha.
+C -> V : leerFormulario()
+alt Campos obligatorios en blanco
+    C -> V : mostrarError("Rellene todos los campos del formulario.")
+else Campos informados
+    C -> Fecha : parse(entrada.fechaNacimiento())
+    alt Fecha no convertible
+        C -> V : mostrarError("Introduzca una fecha válida con formato AAAA-MM-DD.")
+    else Fecha convertible
+        note right of C : Construye DatosPacienteDto con los datos editables.
+
+        C -> C : ejecutar(llamada, alCompletar, rechazo, errorTecnico)
+        C -> E : establecerOperacionEnCurso(true)
+        C -> V : mostrarMensaje("Operación en curso…")
+        C -> C : actualizarControles()
+        C -> V : actualizarControles(estado, tieneAcceso())
+        C ->> W : execute()
+
+        group Hilo de trabajo
+            W -> W : doInBackground()
+            W -> A : modificarPaciente(dni, datos) [contrato GestionPacientes]
+            A -> S : modificarPaciente(dni, nombre, apellidos, fechaNacimiento, telefono, email)
+            alt Operación completada
+                S -> S : buscarPacienteExistente(dni)
+                S -> R : buscarPorDni(dni)
+                R --> S : Paciente activo
+                note right of S : Cambia los cinco atributos editables de la entidad.
+                S --> A : Paciente actualizado
+                A -> A : aDto(paciente)
+                A --> W : PacienteDto actualizado
+            else Rechazo o fallo durante la llamada
+                S --> A : excepción
+                A --> W : excepción
+            end
+        end
+
+        group EDT
+            W -> W : done()
+            alt Contexto cambiado
+                note right of W : Descarta la respuesta.
+            else Sesión distinta o sin acceso gráfico
+                W -> C : desactivar()
+                W -> V : mostrarError(ERROR_ACCESO)
+            else Contexto y sesión vigentes
+                W -> W : get()
+                alt Resultado disponible
+                    W -> C : mostrarResultado(paciente, "Cambios guardados.")
+                    C -> C : mostrarFicha(paciente)
+                    C -> E : seleccionar(paciente)
+                    C -> V : mostrarPaciente(paciente)
+                    C -> V : mostrarMensaje("Cambios guardados.")
+                else Excepción al recuperar el resultado
+                    W -> V : mostrarError(rechazo o errorTecnico)
+                end
+            end
+            W -> E : establecerOperacionEnCurso(false)
+            W -> C : actualizarControles()
+            C -> V : actualizarControles(estado, tieneAcceso())
+        end
+    end
+end
+
+@enduml
+
+@startuml CU12-cliente-baja
+
+title CU12 - Baja lógica de paciente\nIteración 1 - Elaboración - v0.1.0
+
+actor "Personal administrativo" as P
+participant VistaGestionPacientes as V
+participant ControladorGestionPacientes as C
+participant EstadoGestionPacientes as E
+participant JOptionPane as J
+participant "SwingWorker\n<PacienteDto, Void>" as W
+participant GestionPacientesAdaptador as A
+participant GestionPacientesAdministrativoImpl as S
+participant RepositorioPacientes as R
+participant Paciente as Pcte
+
+note over V, C
+    CU12 abierto desde el área administrativa de CU00.
+    Los listeners se ejecutan en el EDT. El controlador comprueba
+    la sesión de la vista y si hay una operación en curso.
+end note
+
+P -> V : Dar de baja
+V -> C : solicitarBaja() [listener]
+C -> C : puedeActuar()
+C -> E : pacienteSeleccionado()
+note right of C : Requiere una ficha activa y conserva el contexto de la confirmación.
+C -> V : confirmarBaja(paciente.dni())
+V -> J : showConfirmDialog(...) [constructor original]
+J -> P : Solicitar confirmación del DNI
+P --> J : Sí, No o cierre
+J --> V : YES_OPTION, NO_OPTION o CLOSED_OPTION
+V --> C : true solo para YES_OPTION
+alt Cancelación o contexto o ficha cambiados
+    note right of C : Termina sin invocar el servicio.
+else Confirmación afirmativa con contexto y ficha vigentes
+    C -> C : puedeActuar()
+    alt Acción ya no disponible
+        note right of C : Termina sin invocar el servicio.
+    else Acción disponible
+        C -> C : ejecutar(llamada, alCompletar, rechazo, errorTecnico)
+        C -> E : establecerOperacionEnCurso(true)
+        C -> V : mostrarMensaje("Operación en curso…")
+        C -> C : actualizarControles()
+        C -> V : actualizarControles(estado, tieneAcceso())
+        C ->> W : execute()
+
+        group Hilo de trabajo
+            W -> W : doInBackground()
+            W -> A : darBajaPaciente(dni) [contrato GestionPacientes]
+            A -> S : darBajaPaciente(dni)
+            alt Operación completada
+                S -> S : buscarPacienteExistente(dni)
+                S -> R : buscarPorDni(dni)
+                R --> S : Paciente activo
+                S -> Pcte : darDeBaja()
+                S --> A : Paciente inactivo
+                A -> A : aDto(paciente)
+                A --> W : PacienteDto inactivo
+            else Rechazo o fallo durante la llamada
+                S --> A : excepción
+                A --> W : excepción
+            end
+        end
+
+        group EDT
+            W -> W : done()
+            alt Contexto cambiado
+                note right of W : Descarta la respuesta.
+            else Sesión distinta o sin acceso gráfico
+                W -> C : desactivar()
+                W -> V : mostrarError(ERROR_ACCESO)
+            else Contexto y sesión vigentes
+                W -> W : get()
+                alt Resultado disponible
+                    W -> C : mostrarResultado(paciente, "Paciente dado de baja.")
+                    C -> C : mostrarFicha(paciente)
+                    C -> E : seleccionar(paciente)
+                    C -> V : mostrarPaciente(paciente)
+                    C -> V : mostrarMensaje("Paciente dado de baja.")
+                else Excepción al recuperar el resultado
+                    W -> V : mostrarError(rechazo o errorTecnico)
+                end
+            end
+            W -> E : establecerOperacionEnCurso(false)
+            W -> C : actualizarControles()
+            C -> V : actualizarControles(estado, tieneAcceso())
+        end
+    end
+end
+
+@enduml
