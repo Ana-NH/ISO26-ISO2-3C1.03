@@ -21,6 +21,7 @@ import es.uclm.esi.iso2.modelo.ConfiguracionIntegracion;
 import es.uclm.esi.iso2.modelo.EstandarInteroperabilidad;
 import es.uclm.esi.iso2.modelo.EstadoIntegracion;
 import es.uclm.esi.iso2.modelo.ResultadoIntegracion;
+import es.uclm.esi.iso2.modelo.Rol;
 import es.uclm.esi.iso2.modelo.TipoSistemaHospitalario;
 
 class ServicioIntegracionHospitalariaTest {
@@ -41,14 +42,14 @@ class ServicioIntegracionHospitalariaTest {
                 "INT-SSO-01", TipoSistemaHospitalario.SSO, EstandarInteroperabilidad.OIDC_SAML);
 
         // Ejecutar
-        ConfiguracionIntegracion registrada = servicio.registrarIntegracion("ADMINISTRADOR", entrada);
+        ConfiguracionIntegracion registrada = servicio.registrarIntegracion(Rol.ADMINISTRADOR, entrada);
 
         // Comprobar
         assertEquals(EstadoIntegracion.PENDIENTE, registrada.getEstado());
         assertNotSame(entrada, registrada);
         registrada.setEstado(EstadoIntegracion.DESHABILITADA);
         assertEquals(EstadoIntegracion.PENDIENTE,
-                servicio.consultarIntegraciones("ADMINISTRADOR").getFirst().getEstado());
+                servicio.consultarIntegraciones(Rol.ADMINISTRADOR).getFirst().getEstado());
     }
 
     @Test
@@ -58,7 +59,7 @@ class ServicioIntegracionHospitalariaTest {
                 "INT-HCE-01", TipoSistemaHospitalario.HCE, EstandarInteroperabilidad.FHIR);
 
         // Ejecutar
-        ConfiguracionIntegracion registrada = servicio.registrarIntegracion("ADMINISTRADOR", entrada);
+        ConfiguracionIntegracion registrada = servicio.registrarIntegracion(Rol.ADMINISTRADOR, entrada);
 
         // Comprobar
         assertEquals("INT-HCE-01", registrada.getIdIntegracion());
@@ -72,20 +73,20 @@ class ServicioIntegracionHospitalariaTest {
         // Preparar
         ConfiguracionIntegracion config = configuracion(
                 "INT-HCE-01", TipoSistemaHospitalario.HCE, EstandarInteroperabilidad.FHIR);
-        servicio.registrarIntegracion("ADMINISTRADOR", config);
+        servicio.registrarIntegracion(Rol.ADMINISTRADOR, config);
 
         // Ejecutar y comprobar
         assertThrows(IllegalArgumentException.class,
-                () -> servicio.registrarIntegracion("ADMINISTRADOR", config));
-        assertEquals(1, servicio.consultarIntegraciones("ADMINISTRADOR").size());
+                () -> servicio.registrarIntegracion(Rol.ADMINISTRADOR, config));
+        assertEquals(1, servicio.consultarIntegraciones(Rol.ADMINISTRADOR).size());
     }
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = {"", "   ", "MEDICO", "ADMINISTRATIVO", "PACIENTE", "administrador"})
-    void cp04_rechazaRolesNoAdministradoresEnTodasLasOperaciones(String rol) {
+    @EnumSource(value = Rol.class, mode = EnumSource.Mode.EXCLUDE, names = "ADMINISTRADOR")
+    void cp04_rechazaRolesNoAdministradoresEnTodasLasOperaciones(Rol rol) {
         // Preparar
-        servicio.registrarIntegracion("ADMINISTRADOR", configuracion(
+        servicio.registrarIntegracion(Rol.ADMINISTRADOR, configuracion(
                 "INT-HCE-01", TipoSistemaHospitalario.HCE, EstandarInteroperabilidad.FHIR));
         ConfiguracionIntegracion otra = configuracion(
                 "INT-RIS-01", TipoSistemaHospitalario.RIS_PACS, EstandarInteroperabilidad.DICOM);
@@ -99,7 +100,7 @@ class ServicioIntegracionHospitalariaTest {
 
         // Comprobar
         assertEquals(EstadoIntegracion.PENDIENTE,
-                servicio.consultarIntegraciones("ADMINISTRADOR").getFirst().getEstado());
+                servicio.consultarIntegraciones(Rol.ADMINISTRADOR).getFirst().getEstado());
         assertEquals(0, integracionExterna.getVerificaciones());
         assertEquals(0, integracionExterna.getSincronizaciones());
     }
@@ -134,25 +135,25 @@ class ServicioIntegracionHospitalariaTest {
                 () -> new ConfiguracionIntegracion(
                         "INT-HCE-01", TipoSistemaHospitalario.HCE, null, "https://hce.local"));
         assertThrows(NullPointerException.class,
-                () -> servicio.registrarIntegracion("ADMINISTRADOR", null));
+                () -> servicio.registrarIntegracion(Rol.ADMINISTRADOR, null));
     }
 
     @Test
     void cp06_activaRisPacsCuandoLaVerificacionTieneExito() {
         // Preparar
-        servicio.registrarIntegracion("ADMINISTRADOR", configuracion(
+        servicio.registrarIntegracion(Rol.ADMINISTRADOR, configuracion(
                 "INT-RIS-01", TipoSistemaHospitalario.RIS_PACS, EstandarInteroperabilidad.DICOM));
         integracionExterna.configurarResultadoVerificacion(
                 new ResultadoIntegracion(true, EstadoIntegracion.ACTIVA, "Conexión disponible"));
 
         // Ejecutar
-        ResultadoIntegracion resultado = servicio.activarYVerificar("ADMINISTRADOR", "INT-RIS-01");
+        ResultadoIntegracion resultado = servicio.activarYVerificar(Rol.ADMINISTRADOR, "INT-RIS-01");
 
         // Comprobar
         assertTrue(resultado.isExito());
         assertEquals(EstadoIntegracion.ACTIVA, resultado.getEstado());
         assertEquals(EstadoIntegracion.ACTIVA,
-                servicio.consultarIntegraciones("ADMINISTRADOR").getFirst().getEstado());
+                servicio.consultarIntegraciones(Rol.ADMINISTRADOR).getFirst().getEstado());
         assertEquals(1, integracionExterna.getVerificaciones());
         assertEquals(EstandarInteroperabilidad.DICOM,
                 integracionExterna.getUltimaConfiguracionVerificada().getEstandar());
@@ -161,19 +162,19 @@ class ServicioIntegracionHospitalariaTest {
     @Test
     void cp07_marcaErrorCuandoFallaLaVerificacionDeAdmision() {
         // Preparar
-        servicio.registrarIntegracion("ADMINISTRADOR", configuracion(
+        servicio.registrarIntegracion(Rol.ADMINISTRADOR, configuracion(
                 "INT-ADM-01", TipoSistemaHospitalario.ADMISION, EstandarInteroperabilidad.HL7));
         integracionExterna.configurarResultadoVerificacion(
                 new ResultadoIntegracion(false, EstadoIntegracion.ERROR_CONEXION, "No disponible"));
 
         // Ejecutar
-        ResultadoIntegracion resultado = servicio.activarYVerificar("ADMINISTRADOR", "INT-ADM-01");
+        ResultadoIntegracion resultado = servicio.activarYVerificar(Rol.ADMINISTRADOR, "INT-ADM-01");
 
         // Comprobar
         assertEquals(false, resultado.isExito());
         assertEquals(EstadoIntegracion.ERROR_CONEXION, resultado.getEstado());
         assertEquals(EstadoIntegracion.ERROR_CONEXION,
-                servicio.consultarIntegraciones("ADMINISTRADOR").getFirst().getEstado());
+                servicio.consultarIntegraciones(Rol.ADMINISTRADOR).getFirst().getEstado());
         assertEquals(EstandarInteroperabilidad.HL7,
                 integracionExterna.getUltimaConfiguracionVerificada().getEstandar());
     }
@@ -186,16 +187,16 @@ class ServicioIntegracionHospitalariaTest {
     @MethodSource("idsInvalidos")
     void cp08_rechazaIdsInvalidosAlActivarSincronizarYDeshabilitar(String id) {
         // Preparar
-        servicio.registrarIntegracion("ADMINISTRADOR", configuracion(
+        servicio.registrarIntegracion(Rol.ADMINISTRADOR, configuracion(
                 "INT-HCE-01", TipoSistemaHospitalario.HCE, EstandarInteroperabilidad.FHIR));
 
         // Ejecutar y comprobar
         assertThrows(IllegalArgumentException.class,
-                () -> servicio.activarYVerificar("ADMINISTRADOR", id));
+                () -> servicio.activarYVerificar(Rol.ADMINISTRADOR, id));
         assertThrows(IllegalArgumentException.class,
-                () -> servicio.sincronizar("ADMINISTRADOR", id, "REF-01"));
+                () -> servicio.sincronizar(Rol.ADMINISTRADOR, id, "REF-01"));
         assertThrows(IllegalArgumentException.class,
-                () -> servicio.deshabilitarIntegracion("ADMINISTRADOR", id));
+                () -> servicio.deshabilitarIntegracion(Rol.ADMINISTRADOR, id));
         assertEquals(0, integracionExterna.getVerificaciones());
         assertEquals(0, integracionExterna.getSincronizaciones());
     }
@@ -210,13 +211,13 @@ class ServicioIntegracionHospitalariaTest {
 
         // Ejecutar
         ResultadoIntegracion resultado = servicio.sincronizar(
-                "ADMINISTRADOR", "INT-HCE-01", "REF-FHIR-001");
+                Rol.ADMINISTRADOR, "INT-HCE-01", "REF-FHIR-001");
 
         // Comprobar
         assertTrue(resultado.isExito());
         assertEquals(EstadoIntegracion.ACTIVA, resultado.getEstado());
         assertEquals(EstadoIntegracion.ACTIVA,
-                servicio.consultarIntegraciones("ADMINISTRADOR").getFirst().getEstado());
+                servicio.consultarIntegraciones(Rol.ADMINISTRADOR).getFirst().getEstado());
         assertEquals(1, integracionExterna.getSincronizaciones());
         assertEquals("REF-FHIR-001", integracionExterna.getUltimaReferenciaDatos());
     }
@@ -231,13 +232,13 @@ class ServicioIntegracionHospitalariaTest {
 
         // Ejecutar
         ResultadoIntegracion resultado = servicio.sincronizar(
-                "ADMINISTRADOR", "INT-RIS-02", "REF-ESTUDIO-02");
+                Rol.ADMINISTRADOR, "INT-RIS-02", "REF-ESTUDIO-02");
 
         // Comprobar
         assertEquals(false, resultado.isExito());
         assertEquals(EstadoIntegracion.ERROR_CONEXION, resultado.getEstado());
         assertEquals(EstadoIntegracion.ERROR_CONEXION,
-                servicio.consultarIntegraciones("ADMINISTRADOR").getFirst().getEstado());
+                servicio.consultarIntegraciones(Rol.ADMINISTRADOR).getFirst().getEstado());
         assertEquals(EstandarInteroperabilidad.FHIR,
                 integracionExterna.getUltimaConfiguracionSincronizada().getEstandar());
     }
@@ -246,20 +247,20 @@ class ServicioIntegracionHospitalariaTest {
     @EnumSource(value = EstadoIntegracion.class, names = {"PENDIENTE", "ERROR_CONEXION", "DESHABILITADA"})
     void cp11_noSincronizaSiLaIntegracionNoEstaActiva(EstadoIntegracion estado) {
         // Preparar
-        servicio.registrarIntegracion("ADMINISTRADOR", configuracion(
+        servicio.registrarIntegracion(Rol.ADMINISTRADOR, configuracion(
                 "INT-HCE-01", TipoSistemaHospitalario.HCE, EstandarInteroperabilidad.FHIR));
         if (estado == EstadoIntegracion.ERROR_CONEXION) {
             integracionExterna.configurarResultadoVerificacion(
                     new ResultadoIntegracion(false, EstadoIntegracion.ERROR_CONEXION, "No disponible"));
-            servicio.activarYVerificar("ADMINISTRADOR", "INT-HCE-01");
+            servicio.activarYVerificar(Rol.ADMINISTRADOR, "INT-HCE-01");
         } else if (estado == EstadoIntegracion.DESHABILITADA) {
-            servicio.deshabilitarIntegracion("ADMINISTRADOR", "INT-HCE-01");
+            servicio.deshabilitarIntegracion(Rol.ADMINISTRADOR, "INT-HCE-01");
         }
         integracionExterna.reiniciarInteracciones();
 
         // Ejecutar
         ResultadoIntegracion resultado = servicio.sincronizar(
-                "ADMINISTRADOR", "INT-HCE-01", "REF-01");
+                Rol.ADMINISTRADOR, "INT-HCE-01", "REF-01");
 
         // Comprobar
         assertEquals(false, resultado.isExito());
@@ -279,7 +280,7 @@ class ServicioIntegracionHospitalariaTest {
 
         // Ejecutar y comprobar
         assertThrows(IllegalArgumentException.class,
-                () -> servicio.sincronizar("ADMINISTRADOR", "INT-HCE-01", referencia));
+                () -> servicio.sincronizar(Rol.ADMINISTRADOR, "INT-HCE-01", referencia));
         assertEquals(0, integracionExterna.getSincronizaciones());
     }
 
@@ -290,46 +291,46 @@ class ServicioIntegracionHospitalariaTest {
                 "INT-HCE-01", TipoSistemaHospitalario.HCE, EstandarInteroperabilidad.FHIR);
 
         // Ejecutar
-        EstadoIntegracion estado = servicio.deshabilitarIntegracion("ADMINISTRADOR", "INT-HCE-01");
+        EstadoIntegracion estado = servicio.deshabilitarIntegracion(Rol.ADMINISTRADOR, "INT-HCE-01");
 
         // Comprobar
         assertEquals(EstadoIntegracion.DESHABILITADA, estado);
         assertEquals(EstadoIntegracion.DESHABILITADA,
-                servicio.consultarIntegraciones("ADMINISTRADOR").getFirst().getEstado());
+                servicio.consultarIntegraciones(Rol.ADMINISTRADOR).getFirst().getEstado());
     }
 
     @Test
     void cp14_devuelveListaInmutableDeCopiasIndependientes() {
         // Preparar
-        servicio.registrarIntegracion("ADMINISTRADOR", configuracion(
+        servicio.registrarIntegracion(Rol.ADMINISTRADOR, configuracion(
                 "INT-HCE-01", TipoSistemaHospitalario.HCE, EstandarInteroperabilidad.FHIR));
-        servicio.registrarIntegracion("ADMINISTRADOR", configuracion(
+        servicio.registrarIntegracion(Rol.ADMINISTRADOR, configuracion(
                 "INT-RIS-01", TipoSistemaHospitalario.RIS_PACS, EstandarInteroperabilidad.DICOM));
 
         // Ejecutar
-        List<ConfiguracionIntegracion> resultado = servicio.consultarIntegraciones("ADMINISTRADOR");
+        List<ConfiguracionIntegracion> resultado = servicio.consultarIntegraciones(Rol.ADMINISTRADOR);
         resultado.getFirst().setEstado(EstadoIntegracion.DESHABILITADA);
 
         // Comprobar
         assertEquals(2, resultado.size());
         assertThrows(UnsupportedOperationException.class, resultado::clear);
         assertEquals(EstadoIntegracion.PENDIENTE,
-                servicio.consultarIntegraciones("ADMINISTRADOR").getFirst().getEstado());
+                servicio.consultarIntegraciones(Rol.ADMINISTRADOR).getFirst().getEstado());
     }
 
     @Test
     void cp15_rechazaDependenciaNulaYResultadosExternosNulos() {
         // Preparar
         assertThrows(NullPointerException.class, () -> new ServicioIntegracionHospitalaria(null));
-        servicio.registrarIntegracion("ADMINISTRADOR", configuracion(
+        servicio.registrarIntegracion(Rol.ADMINISTRADOR, configuracion(
                 "INT-HCE-01", TipoSistemaHospitalario.HCE, EstandarInteroperabilidad.FHIR));
         integracionExterna.configurarResultadoVerificacion(null);
 
         // Ejecutar y comprobar
         assertThrows(NullPointerException.class,
-                () -> servicio.activarYVerificar("ADMINISTRADOR", "INT-HCE-01"));
+                () -> servicio.activarYVerificar(Rol.ADMINISTRADOR, "INT-HCE-01"));
         assertEquals(EstadoIntegracion.PENDIENTE,
-                servicio.consultarIntegraciones("ADMINISTRADOR").getFirst().getEstado());
+                servicio.consultarIntegraciones(Rol.ADMINISTRADOR).getFirst().getEstado());
 
         // Preparar la sincronización con otra integración ya activa
         integracionExterna.configurarResultadoVerificacion(
@@ -340,17 +341,17 @@ class ServicioIntegracionHospitalariaTest {
 
         // Ejecutar y comprobar
         assertThrows(NullPointerException.class,
-                () -> servicio.sincronizar("ADMINISTRADOR", "INT-RIS-01", "REF-01"));
+                () -> servicio.sincronizar(Rol.ADMINISTRADOR, "INT-RIS-01", "REF-01"));
         assertEquals(EstadoIntegracion.ACTIVA,
-                servicio.consultarIntegraciones("ADMINISTRADOR").get(1).getEstado());
+                servicio.consultarIntegraciones(Rol.ADMINISTRADOR).get(1).getEstado());
     }
 
     private void prepararIntegracionActiva(
             String id,
             TipoSistemaHospitalario tipo,
             EstandarInteroperabilidad estandar) {
-        servicio.registrarIntegracion("ADMINISTRADOR", configuracion(id, tipo, estandar));
-        servicio.activarYVerificar("ADMINISTRADOR", id);
+        servicio.registrarIntegracion(Rol.ADMINISTRADOR, configuracion(id, tipo, estandar));
+        servicio.activarYVerificar(Rol.ADMINISTRADOR, id);
     }
 
     private static ConfiguracionIntegracion configuracion(
