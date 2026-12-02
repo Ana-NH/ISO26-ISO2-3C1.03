@@ -277,6 +277,19 @@ class ControladorAutenticacionTest {
         });
     }
 
+    @Test
+    void cpc46LimpiaElMensajeTrasAutenticacionCorrecta() throws Exception {
+        Rol rol = Rol.PACIENTE;
+        Formulario formulario = iniciar((dni, clave) -> rol, DNI, CLAVE);
+
+        formulario.esperarFin();
+        enEdt(() -> {
+            formulario.comprobarSesionYDestino(rol);
+            assertEquals("", formulario.mensaje.getText(),
+                    "El formulario debe quedar sin mensaje tras una autenticación correcta");
+        });
+    }
+
     private static Formulario iniciar(AutenticacionSSO respuesta, String dni, String clave) throws Exception {
         return enEdt(() -> {
             var formulario = new Formulario(respuesta);

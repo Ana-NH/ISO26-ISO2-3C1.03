@@ -269,6 +269,17 @@ String requerida por el contrato vigente.
   - Se crea la sesión correspondiente al rol.
   - Se realizan dos invocaciones al contrato en total.
 
+### CPC46 — Limpieza del mensaje tras una autenticación correcta
+
+Prueba de regresión del defecto #74.
+
+- Introducir un DNI y una contraseña admisibles (D4 y C4).
+- Configurar el doble de `AutenticacionSSO` para devolver `PACIENTE`.
+- Solicitar la autenticación y esperar a que finalice.
+- Comprobar que se crea una sesión `PACIENTE` y se muestra su pantalla inicial.
+- Comprobar que el área de mensajes del formulario queda vacía y ya no
+  contiene «Validando credenciales...».
+
 ## 9. Pruebas del modelo
 
 ### CPC30 — Creación de una sesión válida
@@ -523,7 +534,7 @@ la Wiki, dentro de Informes de pruebas.
 
 ## 18. Observaciones y limitaciones
 
-El diseño contempla 45 casos de prueba unitarios
+El diseño contempla 46 casos de prueba unitarios
 y de componentes, 6 casos de integración y
 5 comprobaciones visuales manuales.
 

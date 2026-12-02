@@ -115,6 +115,7 @@ public class ControladorAutenticacion {
         }
 
         sesionActual = new SesionUsuario(rol);
+        vista.limpiarMensaje();
     }
 
     private void finalizarAutenticacion() {
