@@ -10,7 +10,7 @@
 | Módulo bajo prueba | Cliente Swing y adaptador del servidor |
 | Arquitectura | Java 21, MVC, contratos compartidos, JUnit y JaCoCo |
 | Decisiones | D-0012 y D-0013 |
-| Estado | Diseño propuesto. Pruebas y resultados pendientes de implementación y ejecución. |
+| Estado | Diseño implementado y resultados de ejecución documentados en la sección 10. |
 
 Verificar las responsabilidades de presentación y coordinación del cliente, la traducción del contrato al servicio real y la colaboración de vista, controlador, adaptador y servicio. Las pruebas deben comprobar el comportamiento observable sin duplicar reglas de negocio del servidor ni acoplar el cliente a sus implementaciones.
 
@@ -25,7 +25,7 @@ El diseño toma como referencia las pruebas de CU00 y CU12, las pruebas existent
 | Controlador y ciclo de vida | `ControladorGestionIntegracionesTest` | `cliente/src/test/java/es/uclm/esi/iso2/cliente/controlador/` |
 | Adaptador | `GestionIntegracionesAdaptadorTest` | `servidor/src/test/java/es/uclm/esi/iso2/controlador/` |
 | Integración cliente-servidor | `GestionIntegracionesCu20IntegracionTest` | `servidor/src/test/java/es/uclm/esi/iso2/integracion/cu20/` |
-| Navegación común | `NavegadorGestionIntegracionesTest` | `cliente/src/test/java/es/uclm/esi/iso2/cliente/navegacion/`; pendiente de coordinación con CU17 y CU06 |
+| Navegación común | `NavegadorGestionIntegracionesTest` | `cliente/src/test/java/es/uclm/esi/iso2/cliente/navegacion/`; integración con CU17 y CU06 implementada |
 
 Las unitarias del controlador pueden usar un doble pequeño de `GestionIntegraciones` para controlar resultados, excepciones y concurrencia de la frontera que el controlador consume. Las pruebas de integración usarán el adaptador y `ServicioIntegracionHospitalaria` reales; solo se simulará la dependencia externa `IntegracionHospitalaria`. La sesión será un objeto `SesionUsuario` de prueba, sin contraseñas ni autenticación duplicada.
 
@@ -154,15 +154,15 @@ Los 38 casos se agrupan por clase de prueba. En cada fila se indican objetivo, p
 | INT-04 | Distinguir fallo técnico de resultado negativo. | Doble externo programado para lanzar excepción o devolver resultado nulo. | Verificar una integración PENDIENTE. | Mensaje técnico genérico; no se filtran detalles; estado no se presenta como verificado. | Each-Use de ramas técnicas del servicio/controlador. | `GestionIntegracionesCu20IntegracionTest` |
 | INT-05 | Verificar concurrencia con servicio real y reentrada. | Verificación detenida en un doble externo mediante latch. | Salir y reentrar antes de liberar el latch; luego completar verificación. | EDT sigue respondiendo; no se inicia una segunda operación durante la pendiente; resultado antiguo no aparece y, si el acceso sigue válido, se consulta y muestra el estado actual. | Concurrencia dirigida; latch y timeout. | `GestionIntegracionesCu20IntegracionTest` |
 
-### 6.6 Navegación común — pendiente de coordinación
+### 6.6 Navegación común
 
-Estas pruebas dependen de la integración de navegación compartida con CU17 y CU06. Su inclusión se identifica como pendiente de coordinación; no se afirma que exista un acuerdo de aplazamiento confirmado.
+Estas pruebas verifican la navegación compartida con CU17 y CU06 y sus opciones de navegación.
 
 | ID | Objetivo | Precondiciones | Entradas | Resultado esperado | Técnica | Clase JUnit |
 |---|---|---|---|---|---|---|
-| NAV-01 | Permitir entrada a CU20 solo desde ADMINISTRADOR con sesión válida. | Navegador común con vista y callbacks registrados. | ADMINISTRADOR válido; sesión ausente y cada otro rol. | Solo ADMINISTRADOR accede y activa; los demás no cambian de tarjeta ni llaman al controlador. | Each-Use de roles y clases de acceso. | `NavegadorGestionIntegracionesTest` — pendiente |
-| NAV-02 | Comprobar activación, retorno y salida por navegación. | CU20 registrada; callbacks observables. | Entrar; volver; abandonar también mediante inicio u otro destino. | `activar()` al entrar y `desactivar()` al salir; vuelve al área ADMINISTRADOR si conserva acceso y al inicio si lo pierde. | Each-Use de rutas de salida. | `NavegadorGestionIntegracionesTest` — pendiente |
-| NAV-03 | Comprobar coexistencia con CU17 y CU06. | Navegación de CU17, CU06 y CU20 integrada. | Usar las opciones y transitar entre sus tarjetas. | Las opciones permanecen disponibles en sus áreas; ninguna reemplaza botones o callbacks de las demás. | Pairwise dirigido sobre tarjetas y rutas aplicables una vez confirmadas sus áreas. | `NavegadorGestionIntegracionesTest` — pendiente |
+| NAV-01 | Permitir entrada a CU20 solo desde ADMINISTRADOR con sesión válida. | Navegador común con vista y callbacks registrados. | ADMINISTRADOR válido; sesión ausente y cada otro rol. | Solo ADMINISTRADOR accede y activa; los demás no cambian de tarjeta ni llaman al controlador. | Each-Use de roles y clases de acceso. | `NavegadorGestionIntegracionesTest` |
+| NAV-02 | Comprobar activación, retorno y salida por navegación. | CU20 registrada; callbacks observables. | Entrar; volver; abandonar también mediante inicio u otro destino. | `activar()` al entrar y `desactivar()` al salir; vuelve al área ADMINISTRADOR si conserva acceso y al inicio si lo pierde. | Each-Use de rutas de salida. | `NavegadorGestionIntegracionesTest` |
+| NAV-03 | Comprobar coexistencia con CU17 y CU06. | Navegación de CU17, CU06 y CU20 integrada. | Usar las opciones y transitar entre sus tarjetas. | Las opciones permanecen disponibles en sus áreas; ninguna reemplaza botones o callbacks de las demás. | Pairwise dirigido sobre ambos órdenes de registro de CU17/CU20 y las rutas de navegación verificadas. | `NavegadorGestionIntegracionesTest` |
 
 ## 7. Justificación de técnicas no aplicables
 
@@ -187,7 +187,7 @@ Los casos `CTL-11` a `CTL-14` y `INT-05` son las pruebas de concurrencia y desca
 
 Las pruebas de regresión deben ejecutar las suites existentes de CU00, CU12 y servidor CU20. En particular, deben conservar el inicio y las sesiones por rol de CU00, los patrones Swing/EDT de CU12 y los resultados del servicio: registro PENDIENTE, verificación a ACTIVA o ERROR_CONEXION, deshabilitación y autorización exclusiva para ADMINISTRADOR. La operación `sincronizar` existente en servidor queda fuera de las pruebas del cliente; no se modifica ni se expone.
 
-Las pruebas de navegación `NAV-*` se ejecutarán cuando la integración común esté disponible, coordinando los cambios compartidos con CU17 y CU06. Hasta entonces son pendientes, no resultados ejecutados.
+Las pruebas de navegación `NAV-*` se ejecutaron después de integrar CU20 con la navegación común de CU17 y CU06; sus métodos JUnit y resultados se detallan en la sección 10.
 
 ## 9. Criterios de cobertura y calidad
 
@@ -199,8 +199,96 @@ Las pruebas de navegación `NAV-*` se ejecutarán cuando la integración común 
 - La configuración Maven actual contiene un mínimo de líneas del 75 %; ese umbral no sustituye al objetivo superior al 80 %.
 - La duplicación debe medirse con el mecanismo que acuerde el equipo; no se declara una medición si no existe evidencia.
 
-Las ramas de mayor interés son autorización, validación local, selección presente/ausente, errores del contrato, resultado positivo/negativo de verificación, fallo de consulta posterior y contexto/sesión obsoletos. Los resultados de cobertura, duplicación, compilación y ejecución permanecen **pendientes** hasta implementar y ejecutar las pruebas.
+Las ramas de mayor interés son autorización, validación local, selección presente/ausente, errores del contrato, resultado positivo/negativo de verificación, fallo de consulta posterior y contexto/sesión obsoletos. Los resultados reales de ejecución y cobertura se registran en la sección 10. La duplicación sigue pendiente de medición; no se declara verificado su objetivo.
 
 ## 10. Resultados de ejecución
 
-No se han implementado ni ejecutado las pruebas de este diseño. No hay resultados de Surefire, JaCoCo ni medición de duplicación que documentar en esta etapa. Los objetivos de calidad anteriores son criterios pendientes de verificación, no porcentajes obtenidos.
+**Fecha de ejecución: 03/12/2026.**
+
+### 10.1 Correspondencia entre los casos diseñados y las pruebas implementadas
+
+Los 38 identificadores de diseño tienen correspondencia en las clases JUnit previstas. Los casos con parametrización producen más de una invocación en Surefire; por ello, el número de casos de diseño no coincide con el número de pruebas ejecutadas.
+
+| Casos diseñados | Correspondencia implementada |
+|---|---|
+| MOD-01–MOD-05 | `EstadoGestionIntegracionesTest`; cada caso se identifica con `@DisplayName` por su ID. |
+| VIS-01–VIS-05 | `VistaGestionIntegracionesTest`; cada caso se identifica con `@DisplayName` por su ID. |
+| CTL-01–CTL-15 | `ControladorGestionIntegracionesTest`; cada caso se identifica con `@DisplayName` por su ID. |
+| ADP-01–ADP-05 | `GestionIntegracionesAdaptadorTest`; `ADP-01` ejecuta las 16 combinaciones tipo-estándar de la matriz Pairwise y `ADP-02`–`ADP-05` cubren los casos restantes. |
+| INT-01–INT-05 | `GestionIntegracionesCu20IntegracionTest`; cada caso se identifica con `@DisplayName` por su ID. |
+| NAV-01 | `NavegadorGestionIntegracionesTest`: `entraDesdeElAreaAdministradorYVuelveUnaVez`, `rechazaLaEntradaSinSesion`, `rechazaLaEntradaConCualquierOtroRol` e `impideEntrarDesdeOtroDestinoAunqueLaSesionSeaDeAdministrador`. |
+| NAV-02 | `NavegadorGestionIntegracionesTest`: `entraDesdeElAreaAdministradorYVuelveUnaVez`, `vuelveAlInicioYDesactivaCuandoSePierdeElAcceso` y `desactivaUnaVezAlSalirPorOtraRuta`. |
+| NAV-03 | `NavegadorGestionIntegracionesTest`: `conservaLasOpcionesDeCu17YCu20EnAmbosOrdenesYNoAfectaCu12NiCu06`; se complementa con `AplicacionClienteTest.componeCu20DeFormaIndividual`, `componeCu20JuntoConCu12Cu17YCu06` y `lasFabricasDeCu20RechazanDependenciasNulas`. |
+
+### 10.2 Resultados de Surefire
+
+| Alcance | Pruebas ejecutadas | Fallos | Errores | Omitidas |
+|---|---:|---:|---:|---:|
+| Cliente | 298 | 0 | 0 | 0 |
+| Servidor | 743 | 0 | 0 | 0 |
+| **Total** | **1041** | **0** | **0** | **0** |
+
+Las 298 ejecuciones del módulo cliente incluyen 41 invocaciones nuevas de CU20: 38 en las clases de modelo, vista, controlador y navegador, más tres pruebas de composición en `AplicacionClienteTest`. Las 743 ejecuciones del servidor incluyen 56 pruebas de CU20: 25 invocaciones nuevas (20 del adaptador, contando las 16 variantes Pairwise, y cinco de integración) y 31 pruebas preexistentes de `ServicioIntegracionHospitalariaTest`. Estas últimas son pruebas anteriores del servicio servidor, no pruebas nuevas del cliente. El recuento incluye la regresión de las demás suites; no hubo fallos, errores ni omisiones.
+
+### 10.3 Cobertura global
+
+Los porcentajes se calcularon con los contadores missed/covered de los informes JaCoCo por módulo; no se promediaron porcentajes. La cobertura global es una suma ponderada de dichos contadores, no un informe único generado por JaCoCo.
+
+| Alcance del informe | Líneas cubiertas / totales | Cobertura de líneas | Ramas cubiertas / totales | Cobertura de ramas |
+|---|---:|---:|---:|---:|
+| Cliente | 1562 / 1628 | 95,95 % | 422 / 498 | 84,74 % |
+| Servidor | 681 / 737 | 92,40 % | 331 / 384 | 86,20 % |
+| Contratos (informe agregado) | 32 / 32 | 100 % | Sin contador de ramas | No aplica |
+| **Global ponderada** | **2275 / 2397** | **94,91 %** | **753 / 882** | **85,37 %** |
+
+### 10.4 Cobertura específica de CU20
+
+La cobertura conjunta se calculó sumando los contadores de las clases de CU20 en cliente y servidor y las líneas de sus contratos; no se promediaron porcentajes.
+
+| Alcance CU20 | Líneas cubiertas / totales | Cobertura de líneas | Ramas cubiertas / totales | Cobertura de ramas |
+|---|---:|---:|---:|---:|
+| Cliente | 414 / 444 | 93,24 % | 117 / 154 | 75,97 % |
+| Servidor | 161 / 161 | 100 % | 50 / 50 | 100 % |
+| Contratos CU20 | 18 / 18 | 100 % | Sin contador de ramas | No aplica |
+| **CU20 combinada** | **593 / 623** | **95,18 %** | **167 / 204** | **81,86 %** |
+
+#### Contadores por clase de producción CU20
+
+`—` indica que JaCoCo no registró ramas para esa clase.
+
+| Módulo | Clase | Líneas cubiertas / totales | Cobertura de líneas | Ramas cubiertas / totales | Cobertura de ramas |
+|---|---|---:|---:|---:|---:|
+| Cliente | `EstadoGestionIntegraciones` | 29 / 29 | 100 % | 2 / 2 | 100 % |
+| Cliente | `ControladorGestionIntegraciones` | 193 / 213 | 90,61 % | 73 / 100 | 73 % |
+| Cliente | `ControladorGestionIntegraciones$1` | 20 / 24 | 83,33 % | 12 / 16 | 75 % |
+| Cliente | `ControladorGestionIntegraciones$ResultadoEscritura` | 1 / 1 | 100 % | — | No aplica |
+| Cliente | `VistaGestionIntegraciones` | 151 / 152 | 99,34 % | 24 / 26 | 92,31 % |
+| Cliente | `VistaGestionIntegraciones$ModeloTablaIntegraciones` | 19 / 24 | 79,17 % | 6 / 10 | 60 % |
+| Cliente | `VistaGestionIntegraciones$EntradaFormulario` | 1 / 1 | 100 % | — | No aplica |
+| Servidor | `ServicioIntegracionHospitalaria` | 65 / 65 | 100 % | 22 / 22 | 100 % |
+| Servidor | `GestionIntegracionesAdaptador` | 56 / 56 | 100 % | 24 / 24 | 100 % |
+| Servidor | `ConfiguracionIntegracion` | 17 / 17 | 100 % | 4 / 4 | 100 % |
+| Servidor | `EstadoIntegracion` | 5 / 5 | 100 % | — | No aplica |
+| Servidor | `ResultadoIntegracion` | 8 / 8 | 100 % | — | No aplica |
+| Servidor | `TipoSistemaHospitalario` | 5 / 5 | 100 % | — | No aplica |
+| Servidor | `EstandarInteroperabilidad` | 5 / 5 | 100 % | — | No aplica |
+| Contratos | `IntegracionDto` | 1 / 1 | 100 % | — | No aplica |
+| Contratos | `ResultadoIntegracionDto` | 1 / 1 | 100 % | — | No aplica |
+| Contratos | `EstadoIntegracionDto` | 5 / 5 | 100 % | — | No aplica |
+| Contratos | `ConfiguracionIntegracionDto` | 1 / 1 | 100 % | — | No aplica |
+| Contratos | `EstandarInteroperabilidadDto` | 5 / 5 | 100 % | — | No aplica |
+| Contratos | `TipoSistemaHospitalarioDto` | 5 / 5 | 100 % | — | No aplica |
+
+Los objetivos de líneas y ramas se cumplen para CU20 en conjunto. `VistaGestionIntegraciones$ModeloTablaIntegraciones` queda por debajo de ambos objetivos si se interpretan como umbrales individuales por clase; los porcentajes conjuntos no ocultan ese resultado.
+
+### 10.5 Incidencia de JaCoCo y duplicación
+
+En la ejecución estándar de `mvn clean verify`, JaCoCo no encontró el archivo de ejecución `jacoco.exec` y omitió la generación de informes y la comprobación correspondiente; el build terminó, pero esa ejecución no proporcionó cobertura utilizable. Para obtener los contadores anteriores se repitió la verificación pasando explícitamente por `-DargLine` el agente JaCoCo existente (`org.jacoco.agent-0.8.16-runtime.jar`) y un destino de ejecución por módulo. No se modificaron los POM ni los umbrales. Con la instrumentación adicional se generaron los informes y la comprobación configurada terminó correctamente.
+
+La duplicación permanece **pendiente de medición**: no se obtuvo un porcentaje ni se declara verificado el objetivo inferior al 3 %. Su seguimiento está relacionado con la Issue #61.
+
+### 10.6 Demostración y versión
+
+En la demostración gráfica se comprobaron manualmente el acceso con administrador, el registro de una integración, su activación simulada mediante la dependencia externa de prueba y su deshabilitación. Se utilizaron datos ficticios; no se realizaron conexiones hospitalarias reales.
+
+La versión del cliente es `1.5.0-SNAPSHOT`, coordinada con el equipo para CU20.
