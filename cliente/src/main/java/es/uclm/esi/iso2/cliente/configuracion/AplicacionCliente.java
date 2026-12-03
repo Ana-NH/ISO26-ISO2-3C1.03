@@ -8,28 +8,75 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 import es.uclm.esi.iso2.cliente.controlador.ControladorAutenticacion;
+import es.uclm.esi.iso2.cliente.controlador.ControladorConfiguracionParametros;
 import es.uclm.esi.iso2.cliente.controlador.ControladorGestionPacientes;
+import es.uclm.esi.iso2.cliente.controlador.ControladorSolicitudesMedico;
 import es.uclm.esi.iso2.cliente.modelo.SesionUsuario;
 import es.uclm.esi.iso2.cliente.navegacion.NavegadorAplicacion;
+import es.uclm.esi.iso2.cliente.vista.VistaConfiguracionParametros;
 import es.uclm.esi.iso2.cliente.vista.VistaGestionPacientes;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
+import es.uclm.esi.iso2.cliente.vista.VistaSolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.contratos.AutenticacionSSO;
 import es.uclm.esi.iso2.contratos.GestionPacientes;
+import es.uclm.esi.iso2.contratos.GestionParametrosSistema;
 import es.uclm.esi.iso2.contratos.Rol;
+import es.uclm.esi.iso2.contratos.SolicitudPruebaDiagnostica;
 
 public class AplicacionCliente {
 
     private final AutenticacionSSO autenticacion;
     private final GestionPacientes gestionPacientes;
+    private final GestionParametrosSistema gestionParametros;
+    private final SolicitudPruebaDiagnostica solicitudes;
 
     public AplicacionCliente(AutenticacionSSO autenticacion) {
-        this.autenticacion = Objects.requireNonNull(autenticacion, "autenticacion no puede ser nula");
-        this.gestionPacientes = null;
+        this(exigirAutenticacion(autenticacion), null, null, null);
     }
 
     public AplicacionCliente(AutenticacionSSO autenticacion, GestionPacientes gestionPacientes) {
-        this.autenticacion = Objects.requireNonNull(autenticacion, "autenticacion no puede ser nula");
-        this.gestionPacientes = Objects.requireNonNull(gestionPacientes, "gestionPacientes no puede ser nula");
+        this(exigirAutenticacion(autenticacion),
+                Objects.requireNonNull(gestionPacientes, "gestionPacientes no puede ser nula"), null, null);
+    }
+
+    public AplicacionCliente(AutenticacionSSO autenticacion, GestionParametrosSistema gestionParametros) {
+        this(exigirAutenticacion(autenticacion), null,
+                Objects.requireNonNull(gestionParametros, "gestionParametros no puede ser nula"), null);
+    }
+
+    public AplicacionCliente(
+            AutenticacionSSO autenticacion,
+            GestionPacientes gestionPacientes,
+            GestionParametrosSistema gestionParametros) {
+        this(exigirAutenticacion(autenticacion),
+                Objects.requireNonNull(gestionPacientes, "gestionPacientes no puede ser nula"),
+                Objects.requireNonNull(gestionParametros, "gestionParametros no puede ser nula"), null);
+    }
+
+    private AplicacionCliente(AutenticacionSSO autenticacion, GestionPacientes gestionPacientes,
+            GestionParametrosSistema gestionParametros, SolicitudPruebaDiagnostica solicitudes) {
+        this.autenticacion = autenticacion;
+        this.gestionPacientes = gestionPacientes;
+        this.gestionParametros = gestionParametros;
+        this.solicitudes = solicitudes;
+    }
+
+    public static AplicacionCliente conSolicitudesMedico(
+            AutenticacionSSO autenticacion, SolicitudPruebaDiagnostica solicitudes) {
+        return new AplicacionCliente(exigirAutenticacion(autenticacion), null, null,
+                Objects.requireNonNull(solicitudes, "solicitudes no puede ser nula"));
+    }
+
+    public static AplicacionCliente conSolicitudesMedico(AutenticacionSSO autenticacion,
+            GestionPacientes pacientes, GestionParametrosSistema parametros, SolicitudPruebaDiagnostica solicitudes) {
+        return new AplicacionCliente(exigirAutenticacion(autenticacion),
+                Objects.requireNonNull(pacientes, "gestionPacientes no puede ser nula"),
+                Objects.requireNonNull(parametros, "gestionParametros no puede ser nula"),
+                Objects.requireNonNull(solicitudes, "solicitudes no puede ser nula"));
+    }
+
+    private static AutenticacionSSO exigirAutenticacion(AutenticacionSSO autenticacion) {
+        return Objects.requireNonNull(autenticacion, "autenticacion no puede ser nula");
     }
 
     public void iniciar() {
@@ -37,6 +84,18 @@ public class AplicacionCliente {
     }
 
     private void crearYMostrarVentana() {
+        NavegadorAplicacion navegador = crearNavegador();
+        JFrame ventana = new JFrame("Sistema de Radiodiagnóstico");
+        ventana.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        ventana.setContentPane(navegador.getPanelPrincipal());
+        ventana.setMinimumSize(new Dimension(520, 390));
+        ventana.pack();
+        ventana.setLocationRelativeTo(null);
+        ventana.setVisible(true);
+    }
+
+    /** Compone e inicializa las pantallas en el EDT. */
+    NavegadorAplicacion crearNavegador() {
         VistaInicioSesion vistaInicioSesion = new VistaInicioSesion();
         NavegadorAplicacion navegador = new NavegadorAplicacion(vistaInicioSesion);
         ControladorAutenticacion controlador =
@@ -49,15 +108,26 @@ public class AplicacionCliente {
                     () -> controlador.getSesionActual().map(SesionUsuario::rol).orElse(null) == Rol.ADMINISTRATIVO,
                     controladorPacientes::activar, controladorPacientes::desactivar);
         }
+        if (gestionParametros != null) {
+            VistaConfiguracionParametros vistaParametros = new VistaConfiguracionParametros();
+            ControladorConfiguracionParametros controladorParametros =
+                    new ControladorConfiguracionParametros(
+                            vistaParametros, gestionParametros, controlador::getSesionActual);
+            navegador.registrarConfiguracionParametros(vistaParametros,
+                    () -> controlador.getSesionActual().map(SesionUsuario::rol).orElse(null) == Rol.ADMINISTRADOR,
+                    controladorParametros::activar, controladorParametros::desactivar);
+        }
 
-        JFrame ventana = new JFrame("Sistema de Radiodiagnóstico");
-        ventana.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-        ventana.setContentPane(navegador.getPanelPrincipal());
-        ventana.setMinimumSize(new Dimension(520, 390));
-
+        if (solicitudes != null) {
+            VistaSolicitudPruebaDiagnostica vistaSolicitudes = new VistaSolicitudPruebaDiagnostica();
+            ControladorSolicitudesMedico controladorSolicitudes =
+                    new ControladorSolicitudesMedico(vistaSolicitudes, solicitudes, controlador::getSesionActual);
+            controladorSolicitudes.iniciar();
+            navegador.registrarSolicitudPruebaDiagnostica(vistaSolicitudes,
+                    () -> controlador.getSesionActual().map(SesionUsuario::rol).orElse(null) == Rol.MEDICO,
+                    controladorSolicitudes::activar, controladorSolicitudes::desactivar);
+        }
         controlador.iniciar();
-        ventana.pack();
-        ventana.setLocationRelativeTo(null);
-        ventana.setVisible(true);
+        return navegador;
     }
 }

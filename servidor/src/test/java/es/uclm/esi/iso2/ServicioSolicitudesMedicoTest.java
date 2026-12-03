@@ -4,6 +4,7 @@ import es.uclm.esi.iso2.modelo.Prioridad;
 import es.uclm.esi.iso2.modelo.SolicitudPrueba;
 import es.uclm.esi.iso2.persistencia.RepositorioSolicitudesMock;
 import es.uclm.esi.iso2.servicio.ServicioSolicitudesMedico;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +16,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -47,8 +49,7 @@ class ServicioSolicitudesMedicoTest {
             String medico,
             String codigo,
             Prioridad prioridad) {
-        // Preparar
-        // Ejecutar
+        int cantidadInicial = repositorio.consultarPorMedico(medico).size();
         SolicitudPrueba solicitud = servicio.solicitarPruebaDiagnostica(
                 dni, medico, codigo, "Indicación válida",
                 "Justificación válida", prioridad);
@@ -59,9 +60,15 @@ class ServicioSolicitudesMedicoTest {
         assertEquals(dni, solicitud.getDniPaciente());
         assertEquals(medico, solicitud.getIdMedico());
         assertEquals(codigo, solicitud.getCodigoTipoPrueba());
+        assertEquals("Indicación válida", solicitud.getIndicacionClinica());
+        assertEquals("Justificación válida", solicitud.getJustificacion());
         assertEquals(prioridad, solicitud.getPrioridad());
         assertEquals("PENDIENTE_CITACION", solicitud.getEstado());
         assertNotNull(solicitud.getFechaSolicitud());
+        var guardadas = repositorio.consultarPorMedico(medico);
+        assertEquals(cantidadInicial + 1, guardadas.size());
+        assertTrue(guardadas.stream()
+                .anyMatch(guardada -> solicitud.getIdSolicitud().equals(guardada.getIdSolicitud())));
     }
 
     @ParameterizedTest
@@ -149,8 +156,7 @@ class ServicioSolicitudesMedicoTest {
 
         // Comprobar
         assertEquals(cantidadEsperada, solicitudes.size());
-        assertEquals(idMedico,
-                solicitudes.stream().findFirst().orElseThrow().getIdMedico());
+        assertTrue(solicitudes.stream().allMatch(solicitud -> idMedico.equals(solicitud.getIdMedico())));
     }
 
     @ParameterizedTest
@@ -180,17 +186,53 @@ class ServicioSolicitudesMedicoTest {
 
     @Test
     void operacionesAnteFalloDeRepositorioLanzanExcepcionControlada() {
-        // Preparar
+        var solicitudesIniciales = repositorio.consultarPorMedico("MED-001");
         repositorio.setSimularFallo(true);
 
-        // Ejecutar
-        // Comprobar
-        assertThrows(IllegalStateException.class,
+        var falloAlta = assertThrows(IllegalStateException.class,
                 () -> servicio.solicitarPruebaDiagnostica(
                         "12345678A", "MED-001", "RX-TORAX",
                         "Indicación", "Justificación", Prioridad.ORDINARIO));
-        assertThrows(IllegalStateException.class,
+        var falloConsulta = assertThrows(IllegalStateException.class,
                 () -> servicio.consultarSolicitudesPorMedico("MED-001"));
+        assertEquals("No fue posible registrar la solicitud de prueba.", falloAlta.getMessage());
+        assertEquals("No fue posible consultar las solicitudes del médico.", falloConsulta.getMessage());
+        assertNotNull(falloAlta.getCause());
+        assertNotNull(falloConsulta.getCause());
+
+        repositorio.setSimularFallo(false);
+        assertEquals(solicitudesIniciales, servicio.consultarSolicitudesPorMedico("MED-001"));
+        var registrada = servicio.solicitarPruebaDiagnostica(
+                "12345678A", "MED-001", "RX-TORAX", "Indicación", "Justificación", Prioridad.ORDINARIO);
+        assertEquals(solicitudesIniciales.size() + 1, servicio.consultarSolicitudesPorMedico("MED-001").size());
+        assertTrue(repositorio.existeSolicitud(registrada.getIdSolicitud()));
+    }
+
+    @Test
+    void generaOtroIdentificadorCuandoElRepositorioIndicaUnaColision() {
+        List<String> candidatos = new ArrayList<>();
+        var repositorioConColision = new RepositorioSolicitudesMock() {
+            @Override
+            public boolean existeSolicitud(String idSolicitud) {
+                candidatos.add(idSolicitud);
+                return candidatos.size() == 1 || super.existeSolicitud(idSolicitud);
+            }
+        };
+        var servicioConColision = new ServicioSolicitudesMedico(repositorioConColision);
+        var iniciales = repositorioConColision.consultarPorMedico("MED-001");
+
+        var registrada = servicioConColision.solicitarPruebaDiagnostica(
+                "12345678A", "MED-001", "RX-TORAX", "Indicación", "Justificación", Prioridad.ORDINARIO);
+
+        var guardadas = repositorioConColision.consultarPorMedico("MED-001");
+        assertEquals(2, candidatos.size());
+        assertNotEquals(candidatos.getFirst(), registrada.getIdSolicitud());
+        assertEquals(candidatos.getLast(), registrada.getIdSolicitud());
+        assertEquals(iniciales.size() + 1, guardadas.size());
+        assertFalse(guardadas.stream()
+                .anyMatch(solicitud -> candidatos.getFirst().equals(solicitud.getIdSolicitud())));
+        assertTrue(guardadas.stream()
+                .anyMatch(solicitud -> registrada.getIdSolicitud().equals(solicitud.getIdSolicitud())));
     }
 
     private static Stream<Arguments> datosValidosPrioridades() {
@@ -200,6 +242,12 @@ class ServicioSolicitudesMedicoTest {
                 Arguments.of("87654321B", "MED-002", "TAC-CRANEAL",
                         Prioridad.PREFERENTE),
                 Arguments.of("12345678A", "MED-001", "TAC-CRANEAL",
+                        Prioridad.ORDINARIO),
+                Arguments.of("87654321B", "MED-002", "TAC-CRANEAL",
+                        Prioridad.URGENTE),
+                Arguments.of("12345678A", "MED-001", "RX-TORAX",
+                        Prioridad.PREFERENTE),
+                Arguments.of("87654321B", "MED-002", "RX-TORAX",
                         Prioridad.ORDINARIO));
     }
 
