@@ -465,3 +465,59 @@ Surefire registró las siguientes invocaciones Pairwise sin fallos, errores ni o
 - Revisión independiente del código.
 - Medición de duplicación inferior al 3 %, sin mecanismo configurado en la revisión del repositorio.
 - Evidencia individual de `MAN-01`, `MAN-02`, `MAN-03`, `MAN-04`, `MAN-05` y `MAN-06`. La desarrolladora comunicó que realizó la demostración general, comprobó el funcionamiento de CU12 y tomó una captura de pantalla. Ese registro general no detalla los pasos verificados de cada caso.
+## 16. Actualización de resultados — 03/12/2026
+
+Tras la incorporación de la corrección del CU20 mediante
+el PR #80, se ha repetido la verificación completa del proyecto.
+
+- Rama: `feature/CU12-cliente`.
+- Commit verificado: `a0ddf76`.
+- Versión cliente: `1.2.0-SNAPSHOT`.
+- Versión servidor: `1.0.0-SNAPSHOT`.
+- Comando: `mvn clean verify`.
+- Resultado: BUILD SUCCESS.
+- Tiempo de ejecución: 23,907 s.
+
+### Resultados de Surefire
+
+| Alcance | Ejecutadas | Superadas | Fallos | Errores | Omitidas |
+|---|---:|---:|---:|---:|---:|
+| Cliente global | 176 | 176 | 0 | 0 | 0 |
+| Servidor global | 683 | 683 | 0 | 0 | 0 |
+| Total proyecto | 859 | 859 | 0 | 0 | 0 |
+| Total CU12 | 409 | 409 | 0 | 0 | 0 |
+
+Las 409 pruebas asociadas al CU12 mantienen sus
+resultados satisfactorios.
+
+### Resultados de JaCoCo
+
+| Alcance | Líneas | Ramas |
+|---|---:|---:|
+| Cliente global | 513/552 (92,93 %) | 150/162 (92,59 %) |
+| Servidor global | 595/651 (91,40 %) | 300/354 (84,75 %) |
+| Cliente CU12, sin clases internas | 283/285 (99,30 %) | 91/96 (94,79 %) |
+| Servidor CU12 y adaptador | 128/128 (100 %) | 58/58 (100 %) |
+
+Se superan los umbrales de cobertura de líneas y ramas
+establecidos.
+
+La cobertura específica del cliente se ha calculado
+sobre las tres clases principales, sin incluir sus
+clases anidadas. Por tanto, su alcance difiere del
+registrado en el apartado 15.
+
+Los resultados anteriores se conservan como evidencia
+histórica. La incidencia de compilación del CU20
+queda resuelta mediante el PR #80.
+
+### Pendientes de cierre
+
+- Casos NAV-07, NAV-08 y NAV-09.
+- Evidencias individuales de las comprobaciones manuales.
+- Medición de duplicación de código.
+- Autorización efectiva del servidor.
+- Actualización de Visual Paradigm.
+- Validación del renderizado de PlantUML.
+- Revisión humana independiente.
+- Verificación de la integración continua.
