@@ -10,7 +10,7 @@ import es.uclm.esi.iso2.integracion.IntegracionHospitalaria;
 import es.uclm.esi.iso2.modelo.ConfiguracionIntegracion;
 import es.uclm.esi.iso2.modelo.EstadoIntegracion;
 import es.uclm.esi.iso2.modelo.ResultadoIntegracion;
-import es.uclm.esi.iso2.modelo.Rol;
+import es.uclm.esi.iso2.contratos.Rol;
 
 public class ServicioIntegracionHospitalaria {
 

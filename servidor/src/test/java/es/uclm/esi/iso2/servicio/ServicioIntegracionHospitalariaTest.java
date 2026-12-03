@@ -21,7 +21,7 @@ import es.uclm.esi.iso2.modelo.ConfiguracionIntegracion;
 import es.uclm.esi.iso2.modelo.EstandarInteroperabilidad;
 import es.uclm.esi.iso2.modelo.EstadoIntegracion;
 import es.uclm.esi.iso2.modelo.ResultadoIntegracion;
-import es.uclm.esi.iso2.modelo.Rol;
+import es.uclm.esi.iso2.contratos.Rol;
 import es.uclm.esi.iso2.modelo.TipoSistemaHospitalario;
 
 class ServicioIntegracionHospitalariaTest {
