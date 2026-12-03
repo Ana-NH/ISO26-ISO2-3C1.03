@@ -23,14 +23,22 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import es.uclm.esi.iso2.cliente.navegacion.NavegadorAplicacion;
+import es.uclm.esi.iso2.cliente.vista.VistaConfiguracionParametros;
+import es.uclm.esi.iso2.cliente.vista.VistaGestionIntegraciones;
+import es.uclm.esi.iso2.cliente.vista.VistaGestionPacientes;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
 import es.uclm.esi.iso2.cliente.vista.VistaSolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.contratos.AutenticacionSSO;
+import es.uclm.esi.iso2.contratos.ConfiguracionIntegracionDto;
 import es.uclm.esi.iso2.contratos.DatosPacienteDto;
+import es.uclm.esi.iso2.contratos.EstadoIntegracionDto;
+import es.uclm.esi.iso2.contratos.GestionIntegraciones;
 import es.uclm.esi.iso2.contratos.GestionPacientes;
 import es.uclm.esi.iso2.contratos.GestionParametrosSistema;
+import es.uclm.esi.iso2.contratos.IntegracionDto;
 import es.uclm.esi.iso2.contratos.PacienteDto;
 import es.uclm.esi.iso2.contratos.ParametroSistemaDto;
+import es.uclm.esi.iso2.contratos.ResultadoIntegracionDto;
 import es.uclm.esi.iso2.contratos.Rol;
 import es.uclm.esi.iso2.contratos.SolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.contratos.SolicitudPruebaDto;
@@ -38,7 +46,10 @@ import es.uclm.esi.iso2.contratos.SolicitudPruebaDto;
 class AplicacionClienteTest {
 
     private static final String ABRIR_CU06 = "Solicitar prueba diagnóstica";
+    private static final String ABRIR_CU20 = "Gestionar integraciones";
     private static final AutenticacionSSO AUTENTICACION = (dni, clave) -> Rol.MEDICO;
+    private static final AutenticacionSSO AUTENTICACION_ADMINISTRADOR =
+            (dni, clave) -> Rol.ADMINISTRADOR;
     private static final SolicitudPruebaDiagnostica SOLICITUDES =
             datos -> fail("La composición del navegador no debe registrar solicitudes");
 
@@ -83,6 +94,28 @@ class AplicacionClienteTest {
         @Override
         public boolean eliminarParametro(String clave) {
             return fail("Eliminación inesperada");
+        }
+    };
+
+    private static final GestionIntegraciones INTEGRACIONES = new GestionIntegraciones() {
+        @Override
+        public IntegracionDto registrarIntegracion(Rol rolActor, ConfiguracionIntegracionDto configuracion) {
+            return fail("Registro inesperado");
+        }
+
+        @Override
+        public ResultadoIntegracionDto activarYVerificar(Rol rolActor, String idIntegracion) {
+            return fail("Verificación inesperada");
+        }
+
+        @Override
+        public EstadoIntegracionDto deshabilitarIntegracion(Rol rolActor, String idIntegracion) {
+            return fail("Deshabilitación inesperada");
+        }
+
+        @Override
+        public List<IntegracionDto> consultarIntegraciones(Rol rolActor) {
+            return List.of();
         }
     };
 
@@ -205,6 +238,67 @@ class AplicacionClienteTest {
         esperarEnEdt(() -> componentes(vista).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
                 .anyMatch(area -> !area.isEditable() && area.getText().contains(resultado.idSolicitud())));
         assertEquals(1, llamadas.get());
+    }
+
+    @Test
+    void componeCu20DeFormaIndividual() throws Exception {
+        var aplicacion = AplicacionCliente.conGestionIntegraciones(AUTENTICACION_ADMINISTRADOR, INTEGRACIONES);
+        var navegador = enEdt(aplicacion::crearNavegador);
+
+        enEdt(() -> {
+            assertEquals(1, componentes(navegador.getPanelPrincipal())
+                    .filter(VistaGestionIntegraciones.class::isInstance).count());
+            comprobarOpcion(navegador, Rol.ADMINISTRADOR, ABRIR_CU20, true);
+            comprobarOpcion(navegador, Rol.ADMINISTRADOR, "Configurar parámetros", false);
+            comprobarOpcion(navegador, Rol.ADMINISTRATIVO, "Gestionar pacientes", false);
+            comprobarOpcion(navegador, Rol.MEDICO, ABRIR_CU06, false);
+        });
+    }
+
+    @Test
+    void componeCu20JuntoConCu12Cu17YCu06() throws Exception {
+        var aplicacion = AplicacionCliente.conGestionIntegraciones(
+                AUTENTICACION_ADMINISTRADOR, PACIENTES, PARAMETROS, SOLICITUDES, INTEGRACIONES);
+        var navegador = enEdt(aplicacion::crearNavegador);
+
+        enEdt(() -> {
+            assertEquals(1, componentes(navegador.getPanelPrincipal())
+                    .filter(VistaGestionPacientes.class::isInstance).count());
+            assertEquals(1, componentes(navegador.getPanelPrincipal())
+                    .filter(VistaConfiguracionParametros.class::isInstance).count());
+            assertEquals(1, componentes(navegador.getPanelPrincipal())
+                    .filter(VistaSolicitudPruebaDiagnostica.class::isInstance).count());
+            assertEquals(1, componentes(navegador.getPanelPrincipal())
+                    .filter(VistaGestionIntegraciones.class::isInstance).count());
+            comprobarOpcion(navegador, Rol.ADMINISTRATIVO, "Gestionar pacientes", true);
+            comprobarOpcion(navegador, Rol.ADMINISTRADOR, "Configurar parámetros", true);
+            comprobarOpcion(navegador, Rol.ADMINISTRADOR, ABRIR_CU20, true);
+            comprobarOpcion(navegador, Rol.MEDICO, ABRIR_CU06, true);
+        });
+    }
+
+    @Test
+    void lasFabricasDeCu20RechazanDependenciasNulas() {
+        assertAll(
+                () -> assertThrows(NullPointerException.class,
+                        () -> AplicacionCliente.conGestionIntegraciones(null, INTEGRACIONES)),
+                () -> assertThrows(NullPointerException.class,
+                        () -> AplicacionCliente.conGestionIntegraciones(AUTENTICACION_ADMINISTRADOR, null)),
+                () -> assertThrows(NullPointerException.class,
+                        () -> AplicacionCliente.conGestionIntegraciones(
+                                null, PACIENTES, PARAMETROS, SOLICITUDES, INTEGRACIONES)),
+                () -> assertThrows(NullPointerException.class,
+                        () -> AplicacionCliente.conGestionIntegraciones(
+                                AUTENTICACION_ADMINISTRADOR, null, PARAMETROS, SOLICITUDES, INTEGRACIONES)),
+                () -> assertThrows(NullPointerException.class,
+                        () -> AplicacionCliente.conGestionIntegraciones(
+                                AUTENTICACION_ADMINISTRADOR, PACIENTES, null, SOLICITUDES, INTEGRACIONES)),
+                () -> assertThrows(NullPointerException.class,
+                        () -> AplicacionCliente.conGestionIntegraciones(
+                                AUTENTICACION_ADMINISTRADOR, PACIENTES, PARAMETROS, null, INTEGRACIONES)),
+                () -> assertThrows(NullPointerException.class,
+                        () -> AplicacionCliente.conGestionIntegraciones(
+                                AUTENTICACION_ADMINISTRADOR, PACIENTES, PARAMETROS, SOLICITUDES, null)));
     }
 
     private static Stream<Arguments> configuraciones() {
