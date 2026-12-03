@@ -22,6 +22,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_INICIO_SESION = "inicio-sesion";
     private static final String TARJETA_GESTION_PACIENTES = "gestion-pacientes";
     private static final String TARJETA_CONFIGURACION_PARAMETROS = "configuracion-parametros";
+    private static final String TARJETA_GESTION_INTEGRACIONES = "gestion-integraciones";
     private static final String TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA = "solicitud-prueba-diagnostica";
 
     private final CardLayout gestorTarjetas;
@@ -29,10 +30,12 @@ public class NavegadorAplicacion {
     private final Map<Rol, String> tarjetasPorRol;
     private final JPanel areaAdministrativa;
     private final JPanel areaAdministrador;
+    private final JPanel accionesAdministrador = new JPanel();
     private final JPanel areaMedica;
     private String tarjetaActual;
     private Runnable alSalirGestionPacientes;
     private Runnable alSalirConfiguracionParametros;
+    private Runnable alSalirGestionIntegraciones;
     private Runnable alSalirSolicitudPruebaDiagnostica;
 
     public NavegadorAplicacion(VistaInicioSesion vistaInicioSesion) {
@@ -42,6 +45,8 @@ public class NavegadorAplicacion {
         panelPrincipal.add(vistaInicioSesion, TARJETA_INICIO_SESION);
         areaAdministrativa = crearDestinoInicial(Rol.ADMINISTRATIVO);
         areaAdministrador = crearDestinoInicial(Rol.ADMINISTRADOR);
+        accionesAdministrador.setOpaque(false);
+        areaAdministrador.add(accionesAdministrador, BorderLayout.SOUTH);
         areaMedica = crearDestinoInicial(Rol.MEDICO);
 
         for (Rol rol : Rol.values()) {
@@ -141,10 +146,7 @@ public class NavegadorAplicacion {
                 mostrarTarjeta(TARJETA_CONFIGURACION_PARAMETROS);
             }
         });
-        JPanel acciones = new JPanel();
-        acciones.setOpaque(false);
-        acciones.add(configurarParametros);
-        areaAdministrador.add(acciones, BorderLayout.SOUTH);
+        accionesAdministrador.add(configurarParametros);
 
         JButton volver = new JButton("Volver al área de administrador");
         volver.addActionListener(evento -> {
@@ -164,6 +166,49 @@ public class NavegadorAplicacion {
         tarjeta.add(cabecera, BorderLayout.NORTH);
         tarjeta.add(vista, BorderLayout.CENTER);
         panelPrincipal.add(tarjeta, TARJETA_CONFIGURACION_PARAMETROS);
+    }
+
+    /** Registra en el EDT la pantalla CU20 y sus acciones de entrada y salida. */
+    public void registrarGestionIntegraciones(
+            JPanel vista, BooleanSupplier accesoAdministrador, Runnable alEntrar, Runnable alSalir) {
+        if (alSalirGestionIntegraciones != null) {
+            throw new IllegalStateException("La gestión de integraciones ya está registrada");
+        }
+        Objects.requireNonNull(vista, "vista no puede ser nula");
+        Objects.requireNonNull(accesoAdministrador, "accesoAdministrador no puede ser nulo");
+        Objects.requireNonNull(alEntrar, "alEntrar no puede ser nulo");
+        Runnable accionSalida = Objects.requireNonNull(alSalir, "alSalir no puede ser nulo");
+
+        JButton gestionarIntegraciones = new JButton("Gestionar integraciones");
+        gestionarIntegraciones.addActionListener(evento -> {
+            if (tarjetasPorRol.get(Rol.ADMINISTRADOR).equals(tarjetaActual)
+                    && accesoAdministrador.getAsBoolean()) {
+                alEntrar.run();
+                mostrarTarjeta(TARJETA_GESTION_INTEGRACIONES);
+            }
+        });
+        accionesAdministrador.add(gestionarIntegraciones);
+
+        JButton volver = new JButton("Volver al área de administrador");
+        volver.addActionListener(evento -> {
+            if (TARJETA_GESTION_INTEGRACIONES.equals(tarjetaActual)) {
+                if (accesoAdministrador.getAsBoolean()) {
+                    mostrarVistaSegunRol(Rol.ADMINISTRADOR);
+                } else {
+                    mostrarInicioSesion();
+                }
+            }
+        });
+        JPanel cabecera = new JPanel();
+        cabecera.setOpaque(false);
+        cabecera.add(volver);
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.setBackground(Color.WHITE);
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+
+        alSalirGestionIntegraciones = accionSalida;
+        panelPrincipal.add(tarjeta, TARJETA_GESTION_INTEGRACIONES);
     }
 
     /** Registra en el EDT la pantalla CU06 y sus acciones de entrada y salida. */
@@ -218,6 +263,10 @@ public class NavegadorAplicacion {
         if (TARJETA_CONFIGURACION_PARAMETROS.equals(tarjetaActual)
                 && !TARJETA_CONFIGURACION_PARAMETROS.equals(nombreTarjeta)) {
             alSalirConfiguracionParametros.run();
+        }
+        if (TARJETA_GESTION_INTEGRACIONES.equals(tarjetaActual)
+                && !TARJETA_GESTION_INTEGRACIONES.equals(nombreTarjeta)) {
+            alSalirGestionIntegraciones.run();
         }
         gestorTarjetas.show(panelPrincipal, nombreTarjeta);
         tarjetaActual = nombreTarjeta;
