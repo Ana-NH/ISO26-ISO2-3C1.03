@@ -69,10 +69,15 @@
 | **CP-IN-02** | Flujo integrado con rol distinto a `ADMINISTRADOR` | Intentar guardar un parámetro con sesión de `PACIENTE` | El controlador bloquea la acción y el repositorio permanece vacío | Integración / Seguridad |
 
 ## 4. Trazabilidad y resultados reales
+- **Fecha de ejecución:** 03/12/2026
+- **Commit verificado:** `b34d19f`
+- **Comando:** `mvn clean verify` → **BUILD SUCCESS** (0 fallos, 0 errores, 0 omitidos).
+- **Cobertura JaCoCo (clases propias CU17):** líneas **272/275 (98,91 %)**, ramas **59/72 (81,94 %)**.
+
 | Caso(s) de prueba | Clase de test JUnit 6 | Resultado |
 |---|---|---|
-| CP-AD-01 .. CP-AD-04 | `GestionParametrosSistemaAdaptadorTest` | Pendiente de ejecución |
-| CP-VI-01 .. CP-VI-04 | `VistaConfiguracionParametrosTest` | Pendiente de ejecución |
-| CP-CO-01 .. CP-CO-10 | `ControladorConfiguracionParametrosTest` | Pendiente de ejecución |
-| CP-NA-01 .. CP-NA-03 | `NavegadorConfiguracionParametrosTest` | Pendiente de ejecución |
-| CP-IN-01 .. CP-IN-02 | `ConfiguracionParametrosCu17IntegracionTest` | Pendiente de ejecución |
+| CP-AD-01 .. CP-AD-04 | `GestionParametrosSistemaAdaptadorTest` | Superado (0 fallos, 0 errores) |
+| CP-VI-01 .. CP-VI-04 | `VistaConfiguracionParametrosTest` | Superado (0 fallos, 0 errores) |
+| CP-CO-01 .. CP-CO-10 | `ControladorConfiguracionParametrosTest` | Superado (0 fallos, 0 errores) |
+| CP-NA-01 .. CP-NA-03 | `NavegadorConfiguracionParametrosTest` | Superado (0 fallos, 0 errores) |
+| CP-IN-01 .. CP-IN-02 | `ConfiguracionParametrosCu17IntegracionTest` | Superado (0 fallos, 0 errores) |
