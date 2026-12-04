@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Function;
 
 import javax.swing.SwingWorker;
 
@@ -11,6 +12,8 @@ import es.uclm.esi.iso2.cliente.modelo.SesionUsuario;
 import es.uclm.esi.iso2.cliente.navegacion.NavegadorAplicacion;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
 import es.uclm.esi.iso2.contratos.AutenticacionSSO;
+import es.uclm.esi.iso2.contratos.CitasPaciente;
+import es.uclm.esi.iso2.contratos.GestionSesiones;
 import es.uclm.esi.iso2.contratos.Rol;
 
 public class ControladorAutenticacion {
@@ -21,20 +24,39 @@ public class ControladorAutenticacion {
             "No se ha podido iniciar sesión. Compruebe sus credenciales.";
     private static final String ERROR_TECNICO =
             "No se ha podido completar el inicio de sesión. Inténtelo más tarde.";
+    private static final String ERROR_REVOCACION =
+            "Se cerró el acceso local. No se pudo confirmar la revocación en el servidor.";
 
     private final AutenticacionSSO autenticacion;
+    private final GestionSesiones sesiones;
+    private final Function<String, CitasPaciente> vincularCitas;
     private final VistaInicioSesion vista;
     private final NavegadorAplicacion navegador;
 
     private boolean autenticacionEnCurso;
     private boolean iniciado;
-    private SesionUsuario sesionActual;
+    private Acceso acceso;
+    private long intento;
+    private int revocaciones;
+    private Runnable salidaPendiente;
 
     public ControladorAutenticacion(
             AutenticacionSSO autenticacion,
             VistaInicioSesion vista,
             NavegadorAplicacion navegador) {
-        this.autenticacion = Objects.requireNonNull(autenticacion, "autenticacion no puede ser nula");
+        this(Objects.requireNonNull(autenticacion, "autenticacion no puede ser nula"), null, null, vista, navegador);
+    }
+
+    public ControladorAutenticacion(GestionSesiones sesiones, Function<String, CitasPaciente> vincularCitas,
+            VistaInicioSesion vista, NavegadorAplicacion navegador) {
+        this(null, Objects.requireNonNull(sesiones), Objects.requireNonNull(vincularCitas), vista, navegador);
+    }
+
+    private ControladorAutenticacion(AutenticacionSSO autenticacion, GestionSesiones sesiones,
+            Function<String, CitasPaciente> vincularCitas, VistaInicioSesion vista, NavegadorAplicacion navegador) {
+        this.autenticacion = autenticacion;
+        this.sesiones = sesiones;
+        this.vincularCitas = vincularCitas;
         this.vista = Objects.requireNonNull(vista, "vista no puede ser nula");
         this.navegador = Objects.requireNonNull(navegador, "navegador no puede ser nulo");
     }
@@ -45,15 +67,103 @@ public class ControladorAutenticacion {
         }
         iniciado = true;
         vista.agregarListenerInicioSesion(evento -> solicitarAutenticacion());
+        if (sesiones != null) {
+            navegador.registrarCierreSesion(this::cerrarSesion);
+        }
         navegador.mostrarInicioSesion();
     }
 
     public Optional<SesionUsuario> getSesionActual() {
-        return Optional.ofNullable(sesionActual);
+        return Optional.ofNullable(acceso).map(Acceso::usuario);
+    }
+
+    public Optional<CitasPaciente> citasDe(SesionUsuario usuario) {
+        return acceso != null && acceso.usuario() == usuario ? Optional.ofNullable(acceso.citas()) : Optional.empty();
+    }
+
+    public void cerrarSesion() {
+        cerrarAcceso(null);
+    }
+
+    public void accesoCitasTerminado(SesionUsuario usuario, boolean operacionCompletada) {
+        if (acceso != null && acceso.usuario() == usuario) {
+            cerrarAcceso(operacionCompletada
+                    ? "La operación se completó. Vuelva a iniciar sesión para consultar el resultado."
+                    : "La sesión ha finalizado. Vuelva a iniciar sesión.");
+        }
+    }
+
+    public void cerrarAplicacion(Runnable salir) {
+        if (salidaPendiente == null) {
+            salidaPendiente = Objects.requireNonNull(salir);
+            cerrarAcceso(null);
+            completarSalida();
+        }
+    }
+
+    private void cerrarAcceso(String aviso) {
+        Acceso anterior = acceso;
+        acceso = null;
+        intento++;
+        navegador.mostrarInicioSesion();
+        vista.limpiarContrasena();
+        vista.limpiarMensaje();
+        if (aviso != null) {
+            vista.mostrarErrorAutenticacion(aviso);
+        }
+        revocar(anterior);
+    }
+
+    private void revocar(Acceso anterior) {
+        if (anterior == null || anterior.referencia() == null) {
+            return;
+        }
+        long contexto = intento;
+        revocaciones++;
+        actualizarDisponibilidadEntrada();
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() {
+                sesiones.cerrarSesion(anterior.referencia());
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                } catch (InterruptedException fallo) {
+                    Thread.currentThread().interrupt();
+                    informarRevocacionFallida(contexto);
+                } catch (ExecutionException fallo) {
+                    informarRevocacionFallida(contexto);
+                } finally {
+                    revocaciones--;
+                    actualizarDisponibilidadEntrada();
+                    completarSalida();
+                }
+            }
+        }.execute();
+    }
+
+    private void informarRevocacionFallida(long contexto) {
+        boolean cerrando = salidaPendiente != null;
+        salidaPendiente = null;
+        if (cerrando || contexto == intento && acceso == null) {
+            vista.mostrarErrorTecnico(ERROR_REVOCACION);
+        }
+    }
+
+    private void completarSalida() {
+        if (salidaPendiente != null && !autenticacionEnCurso && revocaciones == 0) {
+            Runnable salir = salidaPendiente;
+            salidaPendiente = null;
+            salir.run();
+        }
     }
 
     private void solicitarAutenticacion() {
-        if (autenticacionEnCurso) {
+        if (autenticacionEnCurso || revocaciones > 0 || salidaPendiente != null) {
             vista.limpiarContrasena();
             return;
         }
@@ -72,11 +182,12 @@ public class ControladorAutenticacion {
         vista.establecerAutenticacionEnCurso(true);
         autenticacionEnCurso = true;
 
-        new SwingWorker<Rol, Void>() {
+        long contexto = ++intento;
+        new SwingWorker<Acceso, Void>() {
             @Override
-            protected Rol doInBackground() {
+            protected Acceso doInBackground() {
                 try {
-                    return autenticacion.autenticar(dni, new String(contrasena));
+                    return autenticar(dni, new String(contrasena));
                 } finally {
                     Arrays.fill(contrasena, '\0');
                 }
@@ -85,42 +196,83 @@ public class ControladorAutenticacion {
             @Override
             protected void done() {
                 try {
-                    procesarResultado(get());
+                    Acceso resultado = get();
+                    if (contexto == intento) {
+                        procesarResultado(resultado);
+                    } else {
+                        revocar(resultado);
+                    }
                 } catch (InterruptedException excepcion) {
                     Thread.currentThread().interrupt();
-                    vista.mostrarErrorTecnico(ERROR_TECNICO);
+                    if (contexto == intento) {
+                        vista.mostrarErrorTecnico(ERROR_TECNICO);
+                    }
                 } catch (ExecutionException excepcion) {
-                    if (excepcion.getCause() instanceof IllegalArgumentException) {
+                    if (excepcion.getCause() instanceof RevocacionFallida) {
+                        informarRevocacionFallida(contexto);
+                    } else if (contexto != intento) {
+                        return;
+                    } else if (excepcion.getCause() instanceof IllegalArgumentException) {
                         vista.mostrarErrorValidacion(ERROR_CAMPOS_OBLIGATORIOS);
                     } else {
                         vista.mostrarErrorTecnico(ERROR_TECNICO);
                     }
                 } finally {
                     finalizarAutenticacion();
+                    completarSalida();
                 }
             }
         }.execute();
     }
 
-    private void procesarResultado(Rol rol) {
-        if (rol == null) {
+    private Acceso autenticar(String dni, String contrasena) {
+        if (sesiones == null) {
+            Rol rol = autenticacion.autenticar(dni, contrasena);
+            return rol == null ? null : new Acceso(new SesionUsuario(rol), null, null);
+        }
+        var emitida = sesiones.abrirSesion(dni, contrasena).orElse(null);
+        if (emitida == null) {
+            return null;
+        }
+        try {
+            CitasPaciente citas = emitida.rol() == Rol.PACIENTE
+                    ? Objects.requireNonNull(vincularCitas.apply(emitida.referencia())) : null;
+            return new Acceso(new SesionUsuario(emitida.rol()), emitida.referencia(), citas);
+        } catch (RuntimeException fallo) {
+            try {
+                sesiones.cerrarSesion(emitida.referencia());
+            } catch (RuntimeException falloRevocacion) {
+                throw new RevocacionFallida();
+            }
+            throw fallo;
+        }
+    }
+
+    private void procesarResultado(Acceso resultado) {
+        if (resultado == null) {
             vista.mostrarErrorAutenticacion(ERROR_CREDENCIALES);
             return;
         }
 
-        if (!navegador.mostrarVistaSegunRol(rol)) {
+        acceso = resultado;
+        if (!navegador.mostrarVistaSegunRol(resultado.usuario().rol())) {
+            acceso = null;
+            revocar(resultado);
             vista.mostrarErrorTecnico(ERROR_TECNICO);
             navegador.mostrarInicioSesion();
             return;
         }
 
-        sesionActual = new SesionUsuario(rol);
         vista.limpiarMensaje();
     }
 
     private void finalizarAutenticacion() {
         autenticacionEnCurso = false;
-        vista.establecerAutenticacionEnCurso(false);
+        actualizarDisponibilidadEntrada();
+    }
+
+    private void actualizarDisponibilidadEntrada() {
+        vista.habilitarEntrada(!autenticacionEnCurso && revocaciones == 0 && salidaPendiente == null);
     }
 
     private static boolean esBlanca(char[] valor) {
@@ -140,4 +292,7 @@ public class ControladorAutenticacion {
             Arrays.fill(valor, '\0');
         }
     }
+
+    private record Acceso(SesionUsuario usuario, String referencia, CitasPaciente citas) { }
+    private static final class RevocacionFallida extends RuntimeException { }
 }
