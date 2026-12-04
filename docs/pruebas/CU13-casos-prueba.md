@@ -3,6 +3,8 @@
 **Caso:** CU13 — Asignar, reprogramar y cancelar citas · RF13 · Issue #90  
 **Implementación de referencia:** `f618b72` · **Rama:** `feature/CU13-servidor` · **Fase:** Construcción · **Iteración:** 2 · **Release:** `v0.2.0`
 
+**Versión del servidor:** `1.1.0-SNAPSHOT`. La ejecución anterior se realizó con `1.0.0-SNAPSHOT`.
+
 El diseño verifica las operaciones administrativas sobre citas de pruebas solicitadas por médicos. Sigue la estructura de CU12 y CU14 para particiones, Each-Use, Pairwise y trazabilidad JUnit. Añade comprobaciones de consistencia entre repositorios, restauración ante fallos y concurrencia entre los servicios que comparten monitores.
 
 La **línea base de regresión** anterior a las pruebas específicas de CU13 fue de 417 pruebas del cliente y 772 del servidor, 1.189 en total, con `BUILD SUCCESS` y cero fallos, errores u omisiones. El apartado 9 recoge la ejecución que incorpora las pruebas de CU13.
@@ -203,6 +205,8 @@ Diseño aprobado por la desarrolladora y ejecutado sobre la implementación de r
 
 ## 9. Resultados de ejecución
 
+### Verificación anterior del servidor `1.0.0-SNAPSHOT`
+
 `mvn clean verify` se ejecutó desde la raíz con Temurin JDK 21.0.13.1. Resultado **BUILD SUCCESS**.
 
 | Módulo | Pruebas ejecutadas | Nuevas de CU13 | Fallos | Errores | Omisiones |
@@ -271,3 +275,17 @@ Se reprodujo el procedimiento de CU14 con `mvn org.apache.maven.plugins:maven-pm
 | Servidor | 0/2194 | 0,00 % |
 
 Los tres módulos cumplen el objetivo de duplicación inferior al 3 %. Los casos ejecutados no revelaron defectos de producción. Se mantienen las limitaciones del apartado 8.
+
+### Verificación del servidor `1.1.0-SNAPSHOT`
+
+El 04/12/2026 se ejecutó `mvn clean verify` desde la raíz con Temurin JDK 21.0.13.1. El reactor compiló el servidor como `1.1.0-SNAPSHOT` y terminó con **BUILD SUCCESS**. La release objetivo del proyecto es `v0.2.0`.
+
+Surefire registró **1.291 pruebas superadas**: 417 del cliente y 874 del servidor, incluidas las 102 específicas de CU13. Se registraron cero fallos, errores u omisiones. Los contadores de JaCoCo de esta ejecución coinciden con los de la verificación anterior en los ámbitos comparados.
+
+| Alcance | Líneas cubiertas | Ramas cubiertas |
+|---|---:|---:|
+| Cliente global | 1953/2040 · 95,74 % | 527/622 · 84,73 % |
+| Servidor global | 890/942 · 94,48 % | 422/477 · 88,47 % |
+| Clases CU13 nuevas y adaptadas | 324/335 · 96,72 % | 182/200 · 91,00 % |
+
+La medición de duplicación corresponde a la verificación anterior. Esta ejecución volvió a medir las pruebas y la cobertura.
