@@ -126,7 +126,7 @@ Cero fallos, errores u omisiones. Líneas al menos 75 %, con objetivo superior a
 
 ## 10. Resultados de ejecución
 
-Verificación local del 04/12/2026 con Java 21.0.13.1 y Maven 3.9.16. `mvn -Djava.awt.headless=true clean verify` terminó con `BUILD SUCCESS`. Los XML de Surefire registran los siguientes resultados.
+Verificación de cierre del 04/12/2026 con Java 21.0.13.1 y Maven 3.9.16. Se verificaron el cliente `1.6.0-SNAPSHOT`, el servidor `1.1.0-SNAPSHOT` y los contratos `0.1.0-SNAPSHOT`. El cliente `1.7.0-SNAPSHOT` sigue pendiente de coordinación según la issue #92. `mvn -Djava.awt.headless=true clean verify` terminó con `BUILD SUCCESS`. Los XML de Surefire registran los siguientes resultados.
 
 | Módulo | Pruebas nuevas | Total | Fallos | Errores | Omisiones |
 |---|---:|---:|---:|---:|---:|
@@ -174,7 +174,7 @@ El módulo contratos no generó un informe JaCoCo propio. Los informes disponibl
 
 ### PMD CPD
 
-La medición previa de este mismo código de producción ejecutó `mvn org.apache.maven.plugins:maven-pmd-plugin:3.26.0:cpd` con `BUILD SUCCESS`. Como en CU14, se contaron las líneas físicas únicas de los intervalos duplicados de cada `target/cpd.xml` y se dividieron por las líneas no vacías de Java de producción del módulo.
+La medición de cierre ejecutó `mvn org.apache.maven.plugins:maven-pmd-plugin:3.26.0:cpd` con `BUILD SUCCESS`. Como en CU14, se contaron las líneas físicas únicas de los intervalos duplicados de cada `target/cpd.xml` y se dividieron por las líneas no vacías de Java de producción del módulo.
 
 | Módulo | Duplicadas/total | Duplicación |
 |---|---:|---:|
