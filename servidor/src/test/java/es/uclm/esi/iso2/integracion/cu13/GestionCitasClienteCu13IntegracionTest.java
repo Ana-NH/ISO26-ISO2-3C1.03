@@ -24,14 +24,17 @@ import es.uclm.esi.iso2.cliente.vista.VistaGestionCitasAdministrativas;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
 import es.uclm.esi.iso2.configuracion.ComposicionCitasAdministrativas;
 import es.uclm.esi.iso2.contratos.*;
-import es.uclm.esi.iso2.integracion.IdentidadPaciente.Principal;
+import es.uclm.esi.iso2.integracion.ProveedorSSOMock;
+import es.uclm.esi.iso2.servicio.AutenticacionSSOService;
+import es.uclm.esi.iso2.servicio.ServicioSesiones;
 
 class GestionCitasClienteCu13IntegracionTest {
-    private static final String DNI = "12345678Z";
+    private static final String DNI = "12345678A";
     private static final String MEDICO = "M";
     private static final LocalDate FECHA = LocalDate.of(2028, 2, 29);
     private final ComposicionCitasAdministrativas.ConCitasPaciente composicion =
-            ComposicionCitasAdministrativas.enMemoriaConCitasPaciente(() -> Optional.of("SOLICITANTE"), "RX"::equals);
+            ComposicionCitasAdministrativas.enMemoriaConCitasPaciente(() -> Optional.of("SOLICITANTE"), "RX"::equals,
+                    new ServicioSesiones(new AutenticacionSSOService(new ProveedorSSOMock())));
     private final ComposicionCitasAdministrativas servidor = composicion.administrativa();
     private VistaGestionCitasAdministrativas vista;
     private JButton buscarPaciente;
@@ -176,7 +179,8 @@ class GestionCitasClienteCu13IntegracionTest {
     @Test
     void reflejaElCambioYLaCancelacionDelPacienteEnElClienteExistente() throws Exception {
         asignarEnSwing();
-        var paciente = composicion.citasPaciente(() -> Optional.of(new Principal(DNI, Rol.PACIENTE)));
+        var sesion = composicion.sesiones().abrirSesion(DNI, "paciente123").orElseThrow();
+        var paciente = composicion.citasPaciente(sesion.referencia());
         String id = paciente.consultarCitas().getFirst().idCita();
         assertTrue(paciente.solicitarCambioCita(id, "Preferencia privada"));
         edt(() -> buscarPaciente.doClick(0));

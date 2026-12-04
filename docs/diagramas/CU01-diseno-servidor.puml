@@ -15,6 +15,17 @@ package contratos {
     estado : EstadoCitaDto
   }
   enum EstadoCitaDto
+  interface GestionSesiones {
+    +abrirSesion(dni : String, contrasena : String) : Optional<SesionAutenticadaDto>
+    +cerrarSesion(referencia : String) : void
+  }
+  class SesionAutenticadaDto <<record>> {
+    referencia : String
+    rol : Rol
+  }
+  interface AutenticacionSSO {
+    +autenticar(dni : String, contrasena : String) : Rol
+  }
   interface GestionCitasAdministrativas
 }
 package servidor {
@@ -67,28 +78,38 @@ package servidor {
     +pacientes() : GestionPacientes
     +agendas() : GestionAgendas
     +{static} enMemoria(identidadMedico : IdentidadMedico, catalogoTiposPrueba : Predicate<String>) : ComposicionCitasAdministrativas
-    +{static} enMemoriaConCitasPaciente(identidadMedico : IdentidadMedico, catalogoTiposPrueba : Predicate<String>) : ConCitasPaciente
+    +{static} enMemoriaConCitasPaciente(identidadMedico : IdentidadMedico, catalogoTiposPrueba : Predicate<String>, sesiones : ServicioSesiones) : ConCitasPaciente
   }
-  class "ComposicionCitasAdministrativas.ConCitasPaciente" as ComposicionConjunta <<record>> {
+  class "ComposicionCitasAdministrativas.ConCitasPaciente" as ComposicionConjunta {
     +administrativa() : ComposicionCitasAdministrativas
-    +crearContratoPaciente() : Function<IdentidadPaciente, CitasPaciente>
-    +citasPaciente(identidad : IdentidadPaciente) : CitasPaciente
+    +sesiones() : GestionSesiones
+    +citasPaciente(referencia : String) : CitasPaciente
   }
   class "Servicios de CU06, CU12 y CU14" as Colaboradores
-}
-package "Autenticación efectiva propuesta (pendiente)" {
-  class "Identidad de sesión de servidor" as IdentidadSesion <<pendiente>>
-  class "Registro de sesiones de servidor" as Sesiones <<pendiente>>
+  class ServicioSesiones {
+    +admitirPaciente(referencia : String) : Optional<Principal>
+  }
+  class "ServicioSesiones.Sesion" as Sesion <<record>> {
+    principal : Principal
+    creada : Instant
+    ultimaActividad : Instant
+  }
+  class AutenticacionSSOService
+  interface ProveedorSSO
 }
 CitasPacienteAdaptador ..|> CitasPaciente
 CitasPacienteAdaptador --> IdentidadPaciente
 CitasPacienteAdaptador --> GestionCitasPaciente
 CitasPacienteAdaptador ..> CitaPacienteDto
 CitaPacienteDto --> EstadoCitaDto
-IdentidadSesion ..|> IdentidadPaciente
-IdentidadSesion --> Sesiones
 IdentidadPaciente +-- Principal : tipo anidado
-Sesiones ..> Principal
+GestionSesiones ..> SesionAutenticadaDto
+ServicioSesiones ..|> GestionSesiones
+ServicioSesiones --> AutenticacionSSO : reutiliza CU00
+ServicioSesiones *-- Sesion : índice en memoria por huella
+Sesion --> Principal
+AutenticacionSSOService ..|> AutenticacionSSO
+AutenticacionSSOService --> ProveedorSSO
 GestionCitasPacienteService ..|> GestionCitasPaciente
 GestionCitasPacienteService ..> RepositorioCitas : consulta vía OperacionesCitas
 GestionCitasPacienteService --> OperacionesCitas
@@ -110,7 +131,9 @@ ComposicionCitasAdministrativas ..> OperacionesCitas : instancia compartida
 ComposicionCitasAdministrativas ..> GestionCitasPacienteService : ensambla
 ComposicionCitasAdministrativas ..> ComposicionConjunta : fábrica adicional
 ComposicionConjunta --> ComposicionCitasAdministrativas : composición administrativa
-ComposicionConjunta ..> CitasPacienteAdaptador : crea con el proveedor recibido
+ComposicionConjunta --> ServicioSesiones
+ComposicionConjunta ..> CitasPacienteAdaptador : crea con identidad ligada a referencia
+ComposicionConjunta ..> IdentidadPaciente : suministra el puerto en el servidor
 ComposicionCitasAdministrativas ..> Colaboradores : ensambla
 Colaboradores --> RepositorioSolicitudesEnMemoria : CU06
 Colaboradores --> RepositorioPacientes : CU12 y CU06
@@ -121,11 +144,12 @@ note bottom of ComposicionCitasAdministrativas
   las mismas instancias de citas, solicitudes, agendas y pacientes.
   CU06, CU12 y CU14 conservan sus contratos.
 end note
-note right of IdentidadSesion
-  Diseño transversal por acordar. Después de verificar credenciales,
-  el servidor vincula el DNI verificado y el rol devuelto por SSO
-  a una sesión con referencia opaca. Se valida en cada llamada.
-  Un doble de IdentidadPaciente sirve solo para pruebas.
+note right of ServicioSesiones
+  Integración en una JVM. El DNI y el rol
+  proceden del login validado por CU00.
+  La admisión comprueba vigencia y rol.
+  Inactividad de 30 min y vida absoluta de 8 h
+  configurables, pendientes de ratificación.
 end note
 note bottom of OperacionesCitas
   La coordinación de escrituras cruzadas usa
@@ -133,6 +157,52 @@ note bottom of OperacionesCitas
   y la petición de cambio toman solo citas.
   La reprogramación CU13 conserva el ID y retira
   el motivo dentro de la escritura coordinada.
+end note
+@enduml
+
+@startuml CU01-sesion
+title CU01 - Apertura, admisión y revocación en una JVM
+actor Paciente
+participant "ServicioSesiones" as Sesiones
+participant "AutenticacionSSOService" as SSO
+participant "ProveedorSSO" as Proveedor
+participant "Composición conjunta" as Composicion
+participant "CitasPacienteAdaptador" as Adaptador
+participant "IdentidadPaciente ligada a la referencia" as Identidad
+participant "GestionCitasPacienteService" as Citas
+Paciente -> Sesiones : abrirSesion(dni, contrasena)
+Sesiones -> SSO : autenticar(dni, contrasena)
+SSO -> Proveedor : autenticar(dni, contrasena)
+Proveedor --> SSO : Rol o null
+SSO --> Sesiones : Rol o null
+alt Credenciales rechazadas
+  Sesiones --> Paciente : Optional.empty()
+else Credenciales válidas
+  Sesiones -> Sesiones : generar referencia y guardar huella con principal
+  Sesiones --> Paciente : SesionAutenticadaDto en Optional
+  Paciente -> Composicion : citasPaciente(referencia)
+  Composicion --> Paciente : CitasPaciente ligado a la referencia
+  Paciente -> Adaptador : consultarCitas()
+  Adaptador -> Identidad : identidadActual()
+  Identidad -> Sesiones : admitirPaciente(referencia)
+  critical Monitor del registro
+    Sesiones -> Sesiones : validar vigencia y rol, actualizar actividad si admite
+  end
+  Sesiones --> Identidad : Optional<Principal>
+  Identidad --> Adaptador : Optional<Principal>
+  alt Referencia rechazada
+    Adaptador --> Paciente : SecurityException
+  else Operación admitida
+    Adaptador -> Citas : consultarCitas(dni autenticado)
+    Citas --> Adaptador : citas propias
+    Adaptador --> Paciente : instantáneas de citas
+  end
+  Paciente -> Sesiones : cerrarSesion(referencia)
+  Sesiones -> Sesiones : eliminar de forma atómica
+end
+note over Sesiones,Citas
+  Las peticiones posteriores a la revocación se deniegan.
+  Las ya admitidas pueden terminar sin tomar el monitor de sesiones.
 end note
 @enduml
 

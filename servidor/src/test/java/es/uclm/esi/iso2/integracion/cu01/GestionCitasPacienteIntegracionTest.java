@@ -19,16 +19,19 @@ import es.uclm.esi.iso2.contratos.EstadoCitaDto;
 import es.uclm.esi.iso2.contratos.EstadoHuecoDto;
 import es.uclm.esi.iso2.contratos.PrioridadDto;
 import es.uclm.esi.iso2.contratos.Rol;
-import es.uclm.esi.iso2.integracion.IdentidadPaciente.Principal;
+import es.uclm.esi.iso2.integracion.ProveedorSSOMock;
+import es.uclm.esi.iso2.servicio.AutenticacionSSOService;
+import es.uclm.esi.iso2.servicio.ServicioSesiones;
 
 class GestionCitasPacienteIntegracionTest {
 
-    private static final String DNI = "12345678Z";
+    private static final String DNI = "12345678A";
+    private static final String OTRO_DNI = "99999999R";
+    private static final String CLAVE = "paciente123";
     private static final String MEDICO = "M";
     private static final LocalDate FECHA = LocalDate.of(2028, 2, 29);
 
-    private final ComposicionCitasAdministrativas.ConCitasPaciente composicion =
-            ComposicionCitasAdministrativas.enMemoriaConCitasPaciente(() -> Optional.of(MEDICO), "RX"::equals);
+    private final ComposicionCitasAdministrativas.ConCitasPaciente composicion = crearComposicion();
     private final ComposicionCitasAdministrativas administrativo = composicion.administrativa();
     private final CitasPaciente paciente = contrato(composicion, DNI);
 
@@ -99,10 +102,15 @@ class GestionCitasPacienteIntegracionTest {
     void aislaLosContratosPorIdentidadYLasComposicionesPorAlmacen() {
         var datos = preparar();
         var asignada = administrativo.citas().asignarCita(datos.solicitud(), datos.origen());
-        var otro = contrato(composicion, "otro DNI");
-        var independiente = ComposicionCitasAdministrativas.enMemoriaConCitasPaciente(
-                () -> Optional.of(MEDICO), "RX"::equals);
-        assertTrue(otro.consultarCitas().isEmpty());
+        var otro = contrato(composicion, OTRO_DNI);
+        var independiente = crearComposicion();
+        administrativo.pacientes().darAltaPaciente(OTRO_DNI,
+                new DatosPacienteDto("Eva", "Ruiz", LocalDate.of(1990, 1, 1), "600000001", "eva@example.test"));
+        String solicitudAjena = administrativo.solicitudes().solicitarPruebaDiagnostica(new DatosSolicitudPruebaDto(
+                OTRO_DNI, "RX", "Indicación", "Justificación", PrioridadDto.ORDINARIO)).idSolicitud();
+        var citaAjena = administrativo.citas().asignarCita(solicitudAjena, datos.destino());
+        assertEquals(List.of(citaAjena.idCita()), otro.consultarCitas().stream().map(c -> c.idCita()).toList());
+        assertEquals(List.of(asignada.idCita()), paciente.consultarCitas().stream().map(c -> c.idCita()).toList());
         assertFalse(otro.confirmarCita(asignada.idCita()));
         assertFalse(otro.solicitarCambioCita(asignada.idCita(), "Motivo"));
         assertFalse(otro.cancelarCita(asignada.idCita()));
@@ -143,7 +151,17 @@ class GestionCitasPacienteIntegracionTest {
     }
 
     private static CitasPaciente contrato(ComposicionCitasAdministrativas.ConCitasPaciente composicion, String dni) {
-        return composicion.citasPaciente(() -> Optional.of(new Principal(dni, Rol.PACIENTE)));
+        var sesion = composicion.sesiones().abrirSesion(dni, CLAVE).orElseThrow();
+        assertEquals(Rol.PACIENTE, sesion.rol());
+        return composicion.citasPaciente(sesion.referencia());
+    }
+
+    private static ComposicionCitasAdministrativas.ConCitasPaciente crearComposicion() {
+        var proveedor = new ProveedorSSOMock();
+        var autenticacion = new AutenticacionSSOService((dni, contrasena) ->
+                OTRO_DNI.equals(dni) && CLAVE.equals(contrasena) ? Rol.PACIENTE : proveedor.autenticar(dni, contrasena));
+        return ComposicionCitasAdministrativas.enMemoriaConCitasPaciente(
+                () -> Optional.of(MEDICO), "RX"::equals, new ServicioSesiones(autenticacion));
     }
 
     private record Datos(String solicitud, String origen, String destino) {

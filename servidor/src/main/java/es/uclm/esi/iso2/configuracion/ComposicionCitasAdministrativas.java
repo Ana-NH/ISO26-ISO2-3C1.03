@@ -1,13 +1,13 @@
 package es.uclm.esi.iso2.configuracion;
 
 import java.util.Objects;
-import java.util.function.Function;
 import java.util.function.Predicate;
 
 import es.uclm.esi.iso2.contratos.CitasPaciente;
 import es.uclm.esi.iso2.contratos.GestionAgendas;
 import es.uclm.esi.iso2.contratos.GestionCitasAdministrativas;
 import es.uclm.esi.iso2.contratos.GestionPacientes;
+import es.uclm.esi.iso2.contratos.GestionSesiones;
 import es.uclm.esi.iso2.contratos.SolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.controlador.CitasPacienteAdaptador;
 import es.uclm.esi.iso2.controlador.GestionAgendasAdaptador;
@@ -15,7 +15,6 @@ import es.uclm.esi.iso2.controlador.GestionCitasAdministrativasAdaptador;
 import es.uclm.esi.iso2.controlador.GestionPacientesAdaptador;
 import es.uclm.esi.iso2.controlador.SolicitudPruebaDiagnosticaAdaptador;
 import es.uclm.esi.iso2.integracion.IdentidadMedico;
-import es.uclm.esi.iso2.integracion.IdentidadPaciente;
 import es.uclm.esi.iso2.persistencia.RepositorioAgendasMedicos;
 import es.uclm.esi.iso2.persistencia.RepositorioCitas;
 import es.uclm.esi.iso2.persistencia.RepositorioPacientes;
@@ -25,6 +24,7 @@ import es.uclm.esi.iso2.servicio.GestionCitasAdministrativoImpl;
 import es.uclm.esi.iso2.servicio.GestionCitasPacienteService;
 import es.uclm.esi.iso2.servicio.GestionPacientesAdministrativoImpl;
 import es.uclm.esi.iso2.servicio.OperacionesCitas;
+import es.uclm.esi.iso2.servicio.ServicioSesiones;
 import es.uclm.esi.iso2.servicio.ServicioSolicitudesMedico;
 
 /** Contratos del flujo de citación respaldados por un conjunto común de repositorios. */
@@ -33,15 +33,16 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
 
     public static ComposicionCitasAdministrativas enMemoria(
             IdentidadMedico identidadMedico, Predicate<String> catalogoTiposPrueba) {
-        return enMemoriaConCitasPaciente(identidadMedico, catalogoTiposPrueba).administrativa();
+        return crearFlujo(identidadMedico, catalogoTiposPrueba).administrativa();
     }
 
-    /**
-     * Comparte los almacenes de citación. El proveedor de cada contrato de paciente
-     * debe pertenecer al contexto de servidor de su sesión.
-     */
+    /** Ensamblaje de servidor de los contratos de citación y de sesión en una JVM. */
     public static ConCitasPaciente enMemoriaConCitasPaciente(
-            IdentidadMedico identidadMedico, Predicate<String> catalogoTiposPrueba) {
+            IdentidadMedico identidadMedico, Predicate<String> catalogoTiposPrueba, ServicioSesiones sesiones) {
+        return new ConCitasPaciente(crearFlujo(identidadMedico, catalogoTiposPrueba), sesiones);
+    }
+
+    private static Flujo crearFlujo(IdentidadMedico identidadMedico, Predicate<String> catalogoTiposPrueba) {
         Objects.requireNonNull(identidadMedico);
         var pacientes = new RepositorioPacientes();
         var agendas = new RepositorioAgendasMedicos();
@@ -55,14 +56,31 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
                 new GestionPacientesAdaptador(new GestionPacientesAdministrativoImpl(pacientes)),
                 new GestionAgendasAdaptador(new GestionAgendasMedicosImpl(agendas)));
         var servicioPaciente = new GestionCitasPacienteService(operaciones);
-        return new ConCitasPaciente(administrativa, identidad -> new CitasPacienteAdaptador(servicioPaciente, identidad));
+        return new Flujo(administrativa, servicioPaciente);
     }
 
-    public record ConCitasPaciente(ComposicionCitasAdministrativas administrativa,
-            Function<IdentidadPaciente, CitasPaciente> crearContratoPaciente) {
+    private record Flujo(ComposicionCitasAdministrativas administrativa, GestionCitasPacienteService paciente) {
+    }
 
-        public CitasPaciente citasPaciente(IdentidadPaciente identidad) {
-            return crearContratoPaciente.apply(identidad);
+    public static final class ConCitasPaciente {
+        private final Flujo flujo;
+        private final ServicioSesiones sesiones;
+
+        private ConCitasPaciente(Flujo flujo, ServicioSesiones sesiones) {
+            this.flujo = flujo;
+            this.sesiones = Objects.requireNonNull(sesiones);
+        }
+
+        public ComposicionCitasAdministrativas administrativa() {
+            return flujo.administrativa();
+        }
+
+        public GestionSesiones sesiones() {
+            return sesiones;
+        }
+
+        public CitasPaciente citasPaciente(String referencia) {
+            return new CitasPacienteAdaptador(flujo.paciente(), () -> sesiones.admitirPaciente(referencia));
         }
     }
 }
