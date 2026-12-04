@@ -21,7 +21,7 @@
 - Commit de implementación: `ca2726f`.
 - Commit de pruebas unitarias: `23853b8`.
 - Commit de pruebas de integración: `773bfbf`.
-- Commit de verificación definitiva: pendiente de registrar.
+- Commit de verificación definitiva: `aeedd3f`.
 - Estado: implementación y pruebas específicas realizadas, pendiente de verificación definitiva, revisión independiente e integración en develop.
 
 ## 2. Objetivo
@@ -921,8 +921,11 @@ Los porcentajes se han calculado a partir del número de líneas y ramas cubiert
 
 | Módulo | Líneas cubiertas | Líneas totales | Cobertura de líneas | Ramas cubiertas | Ramas totales | Cobertura de ramas |
 |---|---:|---:|---:|---:|---:|---:|
-| Cliente | 1953 | 2040 | 95,74 % | 527 | 622 | 84,73 % |
+| Cliente | 1959 | 2046 | 95,75 % | 527 | 622 | 84,73 % |
 | Servidor | 701 | 757 | 92,60 % | 334 | 387 | 86,30 % |
+Los resultados globales de cobertura se han obtenido a partir de los informes JaCoCo generados mediante la ejecución limpia de `mvn clean verify` con Java 21.
+
+Ambos módulos cumplen los umbrales establecidos en el Plan de Gestión de la Calidad: cobertura de líneas superior al 80 % y cobertura de ramas igual o superior al 65 %.
 
 #### Cobertura específica de las nuevas clases del CU14
 
@@ -979,68 +982,54 @@ El análisis de duplicación se recoge en el apartado 18.6.
 
 La revisión humana independiente permanece pendiente.
 
-### 18.4. Resultados de la verificación global
+### 18.4. Verificación definitiva del proyecto
 
-Tras finalizar la implementación y las pruebas específicas del CU14, se ha ejecutado `mvn verify` desde la raíz del proyecto para comprobar la integración con los demás casos de uso.
+Una vez finalizada la implementación del CU14, actualizada la versión del cliente e incorporados los cambios disponibles de `develop`, se ha realizado una verificación completa del proyecto.
 
-Datos de ejecución:
-
-- Fecha: 04/12/2026, 01:46:40.
+- Fecha: 04/12/2026.
 - Rama: `feature/CU14-cliente`.
-- Commit base: `c65f32e`.
-- Estado: cambios locales de CU14 sin commit.
-- Versión del cliente durante la ejecución: 1.5.0-SNAPSHOT.
-- Comando: `mvn verify`.
-- Tiempo total: 57,850 segundos.
-- Resultado: BUILD SUCCESS.
+- Commit verificado: `aeedd3f`.
+- Versión del cliente: `1.6.0-SNAPSHOT`.
+- Versión del servidor: `1.0.0-SNAPSHOT`.
+- Versión de contratos: `0.1.0-SNAPSHOT`.
+- Java: 21.0.4.
+- Maven: 3.9.16.
+- Comando ejecutado: `mvn clean verify`.
+- Resultado: `BUILD SUCCESS`.
 
-| Módulo | Pruebas ejecutadas | Superadas | Fallos | Errores | Omitidas |
-|---|---:|---:|---:|---:|---:|
-| Cliente | 417 | 417 | 0 | 0 | 0 |
-| Servidor | 772 | 772 | 0 | 0 | 0 |
-| **Total** | **1189** | **1189** | **0** | **0** | **0** |
+| Módulo | Pruebas ejecutadas | Fallos | Errores | Omitidas |
+|---|---:|---:|---:|---:|
+| Cliente | 417 | 0 | 0 | 0 |
+| Servidor | 772 | 0 | 0 | 0 |
+| **Total** | **1189** | **0** | **0** | **0** |
 
-La ejecución conjunta no ha detectado regresiones en las pruebas automatizadas existentes.
+Las 148 nuevas pruebas asociadas a la implementación del cliente CU14 se han superado satisfactoriamente. Asimismo, se han superado las pruebas de regresión del resto del sistema y los controles de cobertura configurados en Maven.
 
-El número total de pruebas ha aumentado de 1041 a 1189 tras incorporar las 148 pruebas específicas del cliente CU14.
+La verificación limpia ha permitido recompilar los módulos y generar nuevamente los informes de pruebas y cobertura, sin reutilizar los resultados de ejecuciones anteriores.
+
+#### Informes de ejecución
 
 Los informes de ejecución de las pruebas se encuentran en:
 
 - `cliente/target/surefire-reports/`
 - `servidor/target/surefire-reports/`
 
-#### Incidencia durante la ejecución de Maven
-
-Durante el intento de ejecución de `mvn clean verify` se produjo un error en la fase de limpieza debido a la imposibilidad de eliminar el directorio `contratos/target/test-classes`.
-
-El error se produjo antes de la compilación y ejecución de las pruebas.
-
-Como alternativa temporal, se ejecutó `mvn verify`, obteniendo resultados satisfactorios.
-
-No se ha determinado de manera definitiva la causa del problema de eliminación del directorio.
-
-La ejecución definitiva de `mvn clean verify` queda pendiente de repetición antes de la integración de la rama.
-
-Tras la actualización de la versión del cliente a 1.6.0-SNAPSHOT también será necesario comprobar nuevamente la compilación y las pruebas.
-
 #### Evaluación de los criterios de calidad
 
 | Criterio de calidad | Resultado |
 |---|---|
-| Compilación correcta | Cumplido en la ejecución registrada |
+| Compilación correcta | Cumplido |
 | Ausencia de fallos y errores en las pruebas | Cumplido |
-| Superación de las pruebas específicas de CU14 | Cumplido |
+| Superación de las pruebas específicas del CU14 | Cumplido |
 | Superación de las pruebas de integración | Cumplido |
 | Superación de las pruebas de regresión | Cumplido |
 | Cobertura de líneas superior al 80 % | Cumplido |
 | Cobertura de ramas igual o superior al 65 % | Cumplido |
 | Duplicación de código inferior al 3 % | Cumplido según la medición local mediante PMD CPD |
-| Verificación mediante mvn clean verify | Pendiente |
-| Verificación de la versión 1.6.0-SNAPSHOT | Pendiente |
+| Verificación mediante `mvn clean verify` | Cumplido |
+| Verificación de la versión `1.6.0-SNAPSHOT` | Cumplido |
 | Revisión humana independiente | Pendiente |
 | Integración continua en GitHub | Pendiente |
-
-Los resultados obtenidos permiten comprobar el funcionamiento del cliente CU14 y su compatibilidad con las funcionalidades existentes.
 
 La aceptación definitiva queda condicionada a la superación de las comprobaciones pendientes.
 
@@ -1109,38 +1098,26 @@ La deshabilitación de controles durante operaciones pendientes se ha comprobado
 
 ### 18.6. Análisis de duplicación de código
 
-- Fecha de ejecución: 04/12/2026.
-- Herramienta: PMD Copy/Paste Detector (CPD).
-- Maven PMD Plugin: 3.26.0.
-- Versión de PMD: 7.7.0.
-- Rama: `feature/CU14-cliente`.
-- Versión del cliente durante la ejecución: 1.5.0-SNAPSHOT.
-- Resultado: BUILD SUCCESS.
-- Tiempo total: 20,878 segundos.
-
-Comando ejecutado:
+Se ha realizado un análisis de duplicación de código mediante PMD CPD, utilizando el siguiente comando:
 
 `mvn org.apache.maven.plugins:maven-pmd-plugin:3.26.0:cpd`
 
-#### Resultados obtenidos
+- Fecha: 04/12/2026.
+- Versión de Maven PMD Plugin: 3.26.0.
+- Resultado: `BUILD SUCCESS`.
+- Ámbito: código fuente de producción de los módulos cliente, servidor y contratos.
 
-| Módulo | Líneas totales | Líneas duplicadas | Porcentaje de duplicación | Resultado |
+| Módulo | Líneas de código contabilizadas | Líneas duplicadas | Porcentaje de duplicación | Cumplimiento |
 |---|---:|---:|---:|---|
-| Cliente | 3943 | 38 | 0,96 % | Cumple |
-| Servidor | 2204 | 0 | 0,00 % | Cumple |
-| Contratos | 321 | 0 | 0,00 % | Cumple |
+| Cliente | 3295 | 38 | 1,15 % | Sí |
+| Servidor | 1842 | 0 | 0,00 % | Sí |
+| Contratos | 276 | 0 | 0,00 % | Sí |
 
-El porcentaje se ha calculado a partir de las líneas físicas duplicadas detectadas por CPD respecto al total de líneas de los archivos Java de producción de cada módulo.
+El porcentaje se ha calculado a partir de las líneas duplicadas identificadas en los informes `cpd.xml` de cada módulo y el número de líneas no vacías de sus archivos Java de producción, evitando contabilizar varias veces una misma línea duplicada.
 
-Para obtener el número de líneas duplicadas se han procesado los informes XML generados por CPD, evitando contabilizar varias veces las líneas coincidentes dentro de un mismo archivo.
+Los tres módulos cumplen el requisito de duplicación inferior al 3 % establecido en el Plan de Gestión de la Calidad.
 
-La fórmula utilizada es:
-
-Porcentaje de duplicación = (Líneas duplicadas / Líneas totales) × 100.
-
-El análisis se ha realizado de forma independiente para cada módulo y sobre el código Java de producción ubicado en src/main/java.
-
-No se incluyen los archivos de pruebas ni se realiza una comparación de duplicación entre módulos.
+Este análisis se ha realizado de manera local e independiente para cada módulo.
 
 #### Informes generados
 
@@ -1148,15 +1125,11 @@ No se incluyen los archivos de pruebas ni se realiza una comparación de duplica
 - `servidor/target/cpd.xml`
 - `contratos/target/cpd.xml`
 
-#### Evaluación de los resultados
+La medición no incluye los archivos de pruebas ni realiza comparaciones de duplicación entre módulos.
 
-Los tres módulos cumplen el umbral de duplicación inferior al 3 % establecido en el Plan de Gestión de la Calidad, según la métrica local utilizada.
+La métrica local obtenida mediante CPD no implica una equivalencia directa con las métricas de duplicación de otras herramientas de análisis estático.
 
-Esta comprobación complementa los resultados de las pruebas automatizadas y los informes de cobertura de JaCoCo.
-
-La métrica obtenida mediante CPD no implica una equivalencia directa con las métricas de duplicación de otras herramientas de análisis estático.
-
-La revisión humana independiente continúa siendo necesaria para comprobar la calidad del código, la ausencia de duplicaciones innecesarias y el cumplimiento de las decisiones arquitectónicas.
+La revisión humana independiente continúa siendo necesaria para comprobar la calidad del código y el cumplimiento de las decisiones arquitectónicas.
 
 ### 18.7. Gestión de incidencias y defectos
 
@@ -1177,6 +1150,8 @@ Las observaciones de usabilidad deberán valorarse durante la revisión independ
 Si se identifica un defecto reproducible, se registrará en la issue correspondiente, indicando el comportamiento esperado, el comportamiento obtenido, los pasos necesarios para reproducirlo y las pruebas asociadas.
 
 Las correcciones realizadas deberán acompañarse de las correspondientes pruebas de regresión y de una nueva ejecución de las comprobaciones de calidad.
+
+La incidencia relacionada con la eliminación de los directorios `target` ha quedado resuelta en la ejecución definitiva del 04/12/2026. Se ha ejecutado correctamente `mvn clean verify` utilizando Java 21.0.4, obteniendo `BUILD SUCCESS` y un total de 1189 pruebas superadas, sin fallos, errores ni pruebas omitidas.
 
 ## 19. Observaciones y limitaciones
 
