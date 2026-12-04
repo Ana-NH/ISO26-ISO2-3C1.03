@@ -1,0 +1,266 @@
+# CU01 · RF01 · Diseño de pruebas del servidor
+
+Issue #82 · Construcción · Iteración 2 · Release objetivo `v0.2.0`  
+Base `760bda9` · Wiki `b544812` · [Diseño del servidor](../diagramas/CU01-diseno-servidor.puml)
+
+Todos los casos de CU01 descritos aquí son diseños pendientes de ejecución. Las referencias de regresión corresponden a ejecuciones anteriores documentadas.
+
+## 1. Contrato y preparación
+
+El contrato `CitasPaciente` consulta las citas propias y recibe únicamente el ID de cita y, al solicitar un cambio, el motivo. El adaptador obtiene el DNI de una identidad de servidor con rol `PACIENTE`. La interfaz interna `GestionCitasPaciente` conserva el DNI como argumento para el servicio real. El DTO contiene ID de cita, fecha, tipo de prueba y `EstadoCitaDto`. La propuesta incluye el histórico en la consulta y deja el orden sin compromiso contractual. Se comprueba el contenido por ID y campos.
+
+Una sesión ausente, inválida, revocada o con otro rol produce denegación de acceso antes de consultar el repositorio. Con identidad válida, el servicio rechaza argumentos obligatorios nulos o blancos mediante `IllegalArgumentException`. Para una entrada válida, una cita ajena, ausente o con transición prohibida devuelve `false` sin escrituras. La incoherencia interna y los fallos de escritura producen `IllegalStateException`. El detalle del fallo interno queda en el servidor.
+
+Usar repositorios nuevos por caso, pacientes P1 y P2, solicitud S en `CITADA` y hueco H en `OCUPADO` asociado a la cita. Las citas heredadas carecen de ambos vínculos. Preparar datos fijos mediante operaciones reales o fixtures explícitas para casos incoherentes. Capturar copias de todos los campos, incluyendo fecha, vínculos y motivo. Comparar campos individualmente, porque `Cita.equals()` compara el ID. Usar una cita testigo y contadores de escritura para distinguir ausencia de efectos y restauración.
+
+## 2. Particiones, valores límite y Each-Use
+
+| Factor | Particiones | Casos que las ejercitan |
+|---|---|---|
+| DNI interno | Válido, nulo, vacío, solo blancos | CON-01, VAL-01 a VAL-06 |
+| ID de cita | Válido, nulo, vacío, solo blancos | OWN-01, VAL-07 a VAL-09 |
+| Motivo | Válido, nulo, vacío, solo blancos | MOT-01, VAL-10 a VAL-12 |
+| Operación | Consulta, confirmación, solicitud de cambio, cancelación | CON-01, TR-01 a TR-03 |
+| Identidad | Paciente válido, ausente, referencia inválida, revocada, otro rol | AUT-01 a AUT-05 |
+| Titularidad | Propia, ajena, ausente | OWN-01 a OWN-03 |
+| Estado | Los cinco estados del dominio | TR-01 a TR-15 |
+| Vínculos | Válidos, ambos ausentes, incoherentes | INT-01, INT-05, FAL-06 y FAL-07 |
+| Consulta | Propias con resultados, sin resultados | CON-01, CON-03 |
+| Punto de fallo en cancelación vinculada | Guardar cita, actualizar solicitud, guardar hueco | FAL-01 a FAL-03 |
+| Momento del fallo | Antes de escribir, después de escribir | FAL-01 a FAL-05, FAL-08 |
+| Motivo pendiente | Ausente antes de solicitar, presente tras solicitar, retirado tras resolver | MOT-01, MOT-04, INT-02 e INT-03 |
+
+**Each-Use:** 42/42 niveles de diseño en doce factores. Los 34 niveles de entrada y contexto se complementan con ocho de fallo y ciclo de vida del motivo. También se ejecutarán las 15 combinaciones de estado y operación. Los valores límite de texto son longitud cero, un blanco y un carácter válido. Se mantienen los requisitos de entrada existentes, sin añadir longitud máxima, formato DNI ni ventana temporal. `null` constituye una clase separada.
+
+| ID | Entrada y ejecución | Oráculo |
+|---|---|---|
+| CON-01 | P1 con citas propias en los cinco estados y una de P2. Incluir una cita con motivo pendiente | Solo las de P1, con su ID, fecha, tipo y estado; quedan fuera DNI, motivo e identificadores internos de solicitud y hueco |
+| CON-02 | P2 con una cita propia y varias de P1 | Solo la de P2 |
+| CON-03 | P3 sin citas y repositorio con citas de P1 | Lista vacía |
+| CON-04 | Identificadores y motivo válidos de un carácter en consulta y mutaciones elegibles, con cita pasada en fixture | Se aplican las mismas reglas de estado y titularidad |
+| VAL-01 | Consultar con DNI interno nulo | Entrada inválida |
+| VAL-02 | Consultar con DNI interno vacío | Entrada inválida |
+| VAL-03 | Consultar con DNI interno de un blanco | Entrada inválida |
+| VAL-04 | Mutación con DNI interno nulo y demás argumentos válidos | Entrada inválida |
+| VAL-05 | Mutación con DNI interno vacío y demás argumentos válidos | Entrada inválida |
+| VAL-06 | Mutación con DNI interno de un blanco y demás argumentos válidos | Entrada inválida |
+| VAL-07 | Mutación con ID nulo y demás argumentos válidos | Entrada inválida |
+| VAL-08 | Mutación con ID vacío y demás argumentos válidos | Entrada inválida |
+| VAL-09 | Mutación con ID de un blanco y demás argumentos válidos | Entrada inválida |
+| VAL-10 | Solicitar cambio con motivo nulo | Entrada inválida |
+| VAL-11 | Solicitar cambio con motivo vacío | Entrada inválida |
+| VAL-12 | Solicitar cambio con motivo de un blanco | Entrada inválida |
+| VAL-13 | Confirmar con DNI nulo e ID vacío | Entrada inválida |
+| VAL-14 | Solicitar cambio con DNI nulo, ID vacío y motivo nulo | Entrada inválida |
+| VAL-15 | Cancelar con DNI nulo e ID vacío | Entrada inválida |
+
+En VAL-04 a VAL-09 probar por separado las tres mutaciones. En todos los VAL comprobar cero escrituras y ningún mensaje de error con datos clínicos. Para CON-04 preparar una cita por operación para aislar las transiciones.
+
+## 3. Transiciones y titularidad
+
+Cada fila parte de una cita propia con entrada válida. Si hay motivo pendiente, conservarlo en todo rechazo. Para cancelación vinculada aplicar además el oráculo de INT-03.
+
+| ID | Estado inicial | Operación | Oráculo |
+|---|---|---|---|
+| TR-01 | PROGRAMADA | Confirmar | `true`, CONFIRMADA |
+| TR-02 | PROGRAMADA | Solicitar cambio | `true`, CAMBIO_SOLICITADO y motivo guardado |
+| TR-03 | PROGRAMADA | Cancelar | `true`, CANCELADA y motivo pendiente retirado |
+| TR-04 | CONFIRMADA | Confirmar | `false`, instantánea intacta |
+| TR-05 | CONFIRMADA | Solicitar cambio | `true`, CAMBIO_SOLICITADO y motivo guardado |
+| TR-06 | CONFIRMADA | Cancelar | `true`, CANCELADA y motivo pendiente retirado |
+| TR-07 | CAMBIO_SOLICITADO | Confirmar | `false`, instantánea intacta |
+| TR-08 | CAMBIO_SOLICITADO | Solicitar cambio | `false`, instantánea intacta |
+| TR-09 | CAMBIO_SOLICITADO | Cancelar | `true`, CANCELADA y motivo pendiente retirado |
+| TR-10 | CANCELADA | Confirmar | `false`, instantánea intacta |
+| TR-11 | CANCELADA | Solicitar cambio | `false`, instantánea intacta |
+| TR-12 | CANCELADA | Cancelar | `false`, instantánea intacta |
+| TR-13 | REALIZADA | Confirmar | `false`, instantánea intacta |
+| TR-14 | REALIZADA | Solicitar cambio | `false`, instantánea intacta |
+| TR-15 | REALIZADA | Cancelar | `false`, instantánea intacta |
+
+| ID | Operación | Fixture | Oráculo |
+|---|---|---|---|
+| OWN-01 | Confirmar | Cita propia de P2 | `true`, CONFIRMADA |
+| OWN-02 | Confirmar | ID ausente | `false` |
+| OWN-03 | Confirmar | Cita de P2 desde P1 | `false` |
+| OWN-04 | Solicitar cambio | Cita propia de P2 | `true`, conserva motivo |
+| OWN-05 | Solicitar cambio | ID ausente | `false` |
+| OWN-06 | Solicitar cambio | Cita de P2 desde P1 | `false` |
+| OWN-07 | Cancelar | Cita propia de P2 | `true`, CANCELADA |
+| OWN-08 | Cancelar | ID ausente | `false` |
+| OWN-09 | Cancelar | Cita de P2 desde P1 | `false` |
+
+Para la cita propia de P1 se usan TR-01, TR-02 y TR-03. Para citas ajenas y ausentes comparar públicamente el mismo resultado y verificar cero escrituras. Ejecutar dos veces, en orden, la misma confirmación, solicitud y cancelación para comprobar TR-04, TR-08 y TR-12 sobre el resultado real de la primera operación.
+
+## 4. Pairwise
+Matriz de mutaciones con identidad de paciente válida y argumentos válidos. Una cita existente puede ser propia o ajena, estar en cualquiera de los cinco estados y ser vinculada o heredada. Para un ID ausente, estado y vínculo son `No aplica`. Las filas TR reutilizan los casos de transición con el tipo de vínculo indicado. Se comprueba ausencia de escrituras sobre la cita ajena y sobre una cita testigo en los casos de ID ausente.
+
+| Caso | Operación | Titularidad | Estado inicial | Vínculo de la cita objetivo | Oráculo |
+|---|---|---|---|---|---|
+| TR-01 | Confirmar | Propia | PROGRAMADA | Vinculada | Oráculo de la transición |
+| TR-02 | Solicitar cambio | Propia | PROGRAMADA | Heredada | Oráculo de la transición |
+| TR-03 | Cancelar | Propia | PROGRAMADA | Vinculada | Oráculo de la transición |
+| TR-04 | Confirmar | Propia | CONFIRMADA | Heredada | Oráculo de la transición |
+| TR-05 | Solicitar cambio | Propia | CONFIRMADA | Vinculada | Oráculo de la transición |
+| TR-06 | Cancelar | Propia | CONFIRMADA | Heredada | Oráculo de la transición |
+| TR-07 | Confirmar | Propia | CAMBIO_SOLICITADO | Vinculada | Oráculo de la transición |
+| TR-08 | Solicitar cambio | Propia | CAMBIO_SOLICITADO | Heredada | Oráculo de la transición |
+| TR-09 | Cancelar | Propia | CAMBIO_SOLICITADO | Vinculada | Oráculo de la transición |
+| TR-10 | Confirmar | Propia | CANCELADA | Heredada | Oráculo de la transición |
+| TR-11 | Solicitar cambio | Propia | CANCELADA | Vinculada | Oráculo de la transición |
+| TR-12 | Cancelar | Propia | CANCELADA | Heredada | Oráculo de la transición |
+| TR-13 | Confirmar | Propia | REALIZADA | Vinculada | Oráculo de la transición |
+| TR-14 | Solicitar cambio | Propia | REALIZADA | Heredada | Oráculo de la transición |
+| TR-15 | Cancelar | Propia | REALIZADA | Vinculada | Oráculo de la transición |
+| PW-01 | Confirmar | Ajena | PROGRAMADA | Vinculada | `false`, sin escrituras |
+| PW-02 | Solicitar cambio | Ajena | CONFIRMADA | Heredada | `false`, sin escrituras |
+| PW-03 | Cancelar | Ajena | CAMBIO_SOLICITADO | Vinculada | `false`, sin escrituras |
+| PW-04 | Confirmar | Ajena | CANCELADA | Heredada | `false`, sin escrituras |
+| PW-05 | Solicitar cambio | Ajena | REALIZADA | Vinculada | `false`, sin escrituras |
+| PW-06 | Confirmar | Ausente | No aplica | No aplica | `false`, sin escrituras |
+| PW-07 | Solicitar cambio | Ausente | No aplica | No aplica | `false`, sin escrituras |
+| PW-08 | Cancelar | Ausente | No aplica | No aplica | `false`, sin escrituras |
+
+| Par de factores | Universo aplicable | Pares cubiertos |
+|---|---:|---:|
+| Operación × titularidad | 3 × 3 | 9/9 |
+| Operación × estado | 3 × (5 + 1) | 18/18 |
+| Operación × vínculo | 3 × (2 + 1) | 9/9 |
+| Titularidad × estado | 2 × 5 + 1 | 11/11 |
+| Titularidad × vínculo | 2 × 2 + 1 | 5/5 |
+| Estado × vínculo | 5 × 2 + 1 | 11/11 |
+| **Total** | **63** | **63/63** |
+
+Para reproducir la comprobación, generar las 63 combinaciones completas válidas: las 60 del producto de operación, titularidad existente, estado y vínculo, más las tres operaciones sobre cita ausente. Proyectar ese universo y las 23 filas seleccionadas sobre cada par de columnas y comparar los conjuntos. En JUnit, leer las filas de la misma fuente que parametriza la ejecución. El nivel `No aplica` representa ausencia del objetivo y nunca describe una cita testigo. Los casos INT-03 e INT-05 verifican por separado los efectos completos de cancelar una cita vinculada y una heredada. Identidad, argumentos inválidos, concurrencia y fallos se cubren en sus propias tablas.
+
+## 5. Identidad, autorización y motivo
+
+| ID | Escenario | Oráculo |
+|---|---|---|
+| AUT-01 | Autenticación válida de P1 y P2 en sesiones distintas. Consultar y modificar mediante el contrato público | Cada llamada se ejecuta con el DNI verificado y rol PACIENTE de su sesión. El resultado solo afecta a la cita de esa sesión |
+| AUT-02 | Llamar sin sesión | Acceso denegado en consulta y las tres mutaciones; cero accesos al repositorio de citas |
+| AUT-03 | Referencia opaca desconocida, alterada o caducada si hay expiración | Misma denegación que AUT-02 |
+| AUT-04 | Cerrar sesión y reutilizar la referencia | Las llamadas posteriores a la revocación se deniegan |
+| AUT-05 | Sesión válida con rol médico, administrativo o administrador | Denegación, con una ejecución por rol y operación |
+| AUT-06 | Intentar sustituir identidad usando datos de cliente o el ID conocido de P2 | El adaptador conserva la identidad P1; la cita ajena devuelve `false` |
+| AUT-07 | Intercalar llamadas de dos sesiones en el mismo servidor | Sin contaminación de DNI, rol o resultados entre sesiones |
+| AUT-08 | Credenciales inválidas o fallo del proveedor SSO | No se emite referencia de sesión |
+| MOT-01 | Solicitar cambio desde PROGRAMADA y CONFIRMADA, releer tras la escritura y copiar | Motivo íntegro, fecha y vínculos intactos |
+| MOT-02 | Solicitar otro cambio de una cita en CAMBIO_SOLICITADO | `false` y motivo original conservado |
+| MOT-03 | Fallar una reprogramación con la petición pendiente | Mantiene el motivo hasta que se complete la resolución |
+| MOT-04 | Resolver por reprogramación o cancelación exitosa | Retira el motivo pendiente en la misma operación; el DTO de CU13 conserva su forma |
+| MOT-05 | Releer una cita legada en CAMBIO_SOLICITADO sin motivo | Consulta válida y resolución compatible con sus vínculos; no se inventa el motivo |
+| MOT-06 | Consultar motivo mediante la futura operación administrativa autorizada | Solo se entrega el motivo pendiente al administrativo autorizado; probar ausencia y denegación |
+
+AUT-01 a AUT-08 requieren el mecanismo de sesión real del servidor para acreditar autenticación y aislamiento. El proveedor SSO externo puede ser un doble. Las pruebas unitarias del adaptador con `IdentidadPaciente` inyectada verifican delegación y control de frontera. Para sesión ausente, inválida, revocada o rol incorrecto, ejecutar las cuatro operaciones y comprobar que el adaptador no invoca el servicio interno. Incluir argumentos inválidos en una llamada no autorizada para comprobar que la denegación precede a la validación funcional.
+
+## 6. Integración y regresión
+
+| ID | Preparación y acción | Oráculo |
+|---|---|---|
+| INT-01 | Alta CU12, solicitud CU06 y hueco CU14. Asignar con CU13 y consultar con CU01 | Mismo ID, tipo, fecha y estado PROGRAMADA; sin datos de otra persona |
+| INT-02 | Confirmar y pedir cambio con CU01. Leer desde CU13 y reprogramar a un hueco distinto | CU13 observa ambos estados. CU01 observa mismo ID, fecha nueva, estado PROGRAMADA; origen libre, destino ocupado, solicitud CITADA y motivo retirado |
+| INT-03 | Cancelar en CU01 una cita vinculada desde PROGRAMADA, CONFIRMADA y CAMBIO_SOLICITADO | CU13 y CU01 observan el histórico CANCELADA con el mismo ID, fecha y vínculos; la consulta de pendientes de CU13 ve la solicitud que creó CU06 en PENDIENTE_CITACION; CU14 ve el hueco DISPONIBLE sin asociación; desaparece cualquier motivo pendiente |
+| INT-04 | Cancelar desde CU13 una cita confirmada o con cambio solicitado | CU01 observa CANCELADA; se conservan los resultados y errores existentes de CU13 |
+| INT-05 | Consultar, confirmar, solicitar cambio y cancelar cita heredada sin vínculos | Histórico CANCELADA con el mismo ID; cero escrituras en solicitudes y agendas; CU13 conserva su rechazo a modificarla |
+| INT-06 | Tras cancelar, volver a asignar la misma solicitud con CU13 | ID nuevo PROGRAMADA; el ID anterior sigue CANCELADA y el nuevo hueco queda asociado a la cita nueva |
+| INT-07 | Inactivar por CU12 y ejercer los flujos de CU01 antes y durante la baja | Aplicar la decisión transversal pendiente; comprobar que la autorización y las asociaciones siguen siendo coherentes |
+| REG-01 | Ejecutar reactor completo y suites de CU13 servidor; probar vía `GestionCitasAdministrativas` los rechazos sobre ID ausente, cita terminal o heredada, incoherencia interna y fallo de escritura | Mantener firmas, campos de `CitaDto`, `IllegalArgumentException` en rechazos funcionales e `IllegalStateException` en fallos internos. Conservar el resto de oráculos de [CU13 servidor](CU13-casos-prueba.md) |
+| REG-02 | Ejecutar las suites existentes y repetir en el cliente CU13 la consulta y el refresco tras solicitar cambio y cancelar desde CU01 en la composición conjunta | El cliente existente muestra CAMBIO_SOLICITADO y CANCELADA en su tabla, sin requerir el motivo ni nuevos campos. Conservar navegación, refresco, histórico, asincronía y errores según [CU13 cliente](CU13-casos-prueba-cliente.md) |
+| REG-03 | Ejercitar la fábrica y constructor existentes y la fábrica conjunta. Abrir dos sesiones de paciente sobre una composición conjunta y otra composición independiente | Firmas y accesores previos operativos. Las sesiones de la composición conjunta comparten las citas con CU13, con filtrado por DNI; la segunda composición queda aislada. CU06, CU12 y CU14 conservan sus contratos |
+
+## 7. Concurrencia y restauración
+
+Usar barreras o latches con tiempos de espera acotados, sin depender de pausas. Probar ambos órdenes de adquisición cuando cambie el oráculo. Las escrituras pueden fallar antes o después de mutar el almacén. Inyectar ambos modos por punto de fallo y verificar las instantáneas al terminar y la posibilidad de reintentar.
+
+| ID | Escenario | Oráculo |
+|---|---|---|
+| CC-01 | Dos cancelaciones CU01 de la misma cita | Una devuelve `true` y la otra `false`; hueco y solicitud se actualizan una vez |
+| CC-02 | Cancelación CU01 y reprogramación CU13 | Si cancela primero, CU13 rechaza. Si reprograma primero, CU01 cancela sobre el nuevo hueco; ambos quedan libres |
+| CC-03 | Petición de cambio CU01 y cancelación CU13 | Si se solicita primero, cancelar retira el motivo. Si se cancela primero, la solicitud devuelve `false` |
+| CC-04 | Cancelaciones CU01 y CU13 simultáneas | Una gana; la respuesta de la perdedora conserva su contrato. Sin bloqueo ni cambios parciales |
+| CC-05 | Mutación de cita ajena con otra operación concurrente | Titularidad se comprueba bajo monitor, tras leer la cita vigente; cero escrituras desde la llamada ajena |
+| CC-06 | Pausar una cancelación tras guardar la cita. Iniciar consultas de CU01, CU13 y CU14 y, en una variante, un alta de solicitud CU06 para otra prueba | Los accesos que comparten los monitores afectados esperan a la liberación. Las lecturas observan el estado confirmado o restaurado y el alta CU06 queda registrada una sola vez. Las consultas separadas no forman una transacción global |
+| CC-07 | Confirmar en CU01 mientras CU13 reprograma la misma cita inicialmente PROGRAMADA | Si confirma primero, CU13 vuelve a PROGRAMADA. Si reprograma primero, la confirmación deja CONFIRMADA. En ambos órdenes quedan fecha y hueco nuevos y el origen libre |
+| CC-08 | Solicitar cambio en CU01 mientras CU13 reprograma la misma cita inicialmente PROGRAMADA | Si se solicita primero, CU13 resuelve y retira el motivo. Si se reprograma primero, CU01 deja CAMBIO_SOLICITADO con motivo y conserva el nuevo hueco y la nueva fecha |
+| CC-09 | Dos solicitudes de cambio de la misma cita con motivos distintos | Una devuelve `true` y la otra `false`; queda el motivo ganador, sin cambios de fecha ni hueco |
+| FAL-01 | Fallo al guardar la cita durante cancelación vinculada | Se restauran cita, incluido motivo, solicitud y hueco; error técnico |
+| FAL-02 | Fallo al guardar la solicitud tras guardar la cita | Mismo oráculo |
+| FAL-03 | Fallo al guardar el hueco tras guardar cita y solicitud | Mismo oráculo |
+| FAL-04 | Fallo al guardar confirmación o solicitud de cambio | Se restaura íntegramente la cita; agendas y solicitudes quedan intactas |
+| FAL-05 | Fallo al guardar cancelación heredada | Se restaura la cita sin tocar agendas ni solicitudes |
+| FAL-06 | Solicitud vinculada ausente, en otro estado o de otro paciente | Error técnico sin escrituras, una variante por incoherencia |
+| FAL-07 | Hueco ausente, en otro estado o asignado a otra cita | Error técnico sin escrituras, una variante por incoherencia |
+| FAL-08 | Fallo al guardar la cita reprogramada, liberar el hueco de origen u ocupar el destino; una variante por punto y momento | Se conservan el motivo, estado, vínculos y fecha anteriores y se restauran ambos huecos. La solicitud sigue CITADA. Un reintento exitoso retira el motivo |
+
+## 8. Trazabilidad de las 51 pruebas históricas
+
+Los nombres corresponden a `CitaTest` y `GestionCitasPacienteMockTest` en la referencia histórica `c353c8f` de #82. Las 17 comprobaciones del modelo conservan sus aserciones originales, identificadas por su posición como MOD-01 a MOD-17. Las 34 del piloto se trasladan a escenarios sobre el servicio real. Las validaciones combinadas mantienen el oráculo de entrada inválida, con el detalle del mensaje fuera del contrato público. Los casos nuevos de copia y vínculos incorporados por CU13 entran en REG-01.
+
+| Suite | Prueba histórica | Caso de destino o complemento |
+|---|---|---|
+| Cita | `creaCitaValida` | MOD-01 |
+| Cita | `rechazaIdNulo` | MOD-02 |
+| Cita | `rechazaIdVacio` | MOD-03 |
+| Cita | `rechazaIdEnBlanco` | MOD-04 |
+| Cita | `rechazaDniNulo` | MOD-05 |
+| Cita | `rechazaDniVacio` | MOD-06 |
+| Cita | `rechazaDniEnBlanco` | MOD-07 |
+| Cita | `rechazaFechaNula` | MOD-08 |
+| Cita | `rechazaTipoNulo` | MOD-09 |
+| Cita | `rechazaTipoVacio` | MOD-10 |
+| Cita | `rechazaTipoEnBlanco` | MOD-11 |
+| Cita | `rechazaParametrosInvalidosCombinados` | MOD-12 |
+| Cita | `cambiaEstadoAConfirmada` | MOD-13, TR-01 |
+| Cita | `cambiaEstadoACambioSolicitado` | MOD-14, TR-02, TR-05 |
+| Cita | `cambiaEstadoACancelada` | MOD-15, TR-03, TR-06, TR-09 |
+| Cita | `cambiaEstadoARealizada` | MOD-16, TR-13 a TR-15 |
+| Cita | `rechazaEstadoNulo` | MOD-17 |
+| Mock | `pacienteRecuperaSusCitas` | CON-01 |
+| Mock | `segundoPacienteRecuperaSuCita` | CON-02 |
+| Mock | `pacienteSinCitasRecibeListaVacia` | CON-03 |
+| Mock | `rechazaConsultarDniNulo` | VAL-01 |
+| Mock | `rechazaConsultarDniVacio` | VAL-02 |
+| Mock | `rechazaConsultarDniEnBlanco` | VAL-03 |
+| Mock | `confirmaCitaExistentePrimerPaciente` | TR-01 |
+| Mock | `confirmaCitaExistenteSegundoPaciente` | OWN-01 |
+| Mock | `confirmaCitaInexistente` | OWN-02 |
+| Mock | `confirmaCitaDeOtroPaciente` | OWN-03 |
+| Mock | `rechazaConfirmarDniNulo` | VAL-04 |
+| Mock | `rechazaConfirmarIdNulo` | VAL-07 |
+| Mock | `rechazaConfirmarDniVacio` | VAL-05 |
+| Mock | `rechazaConfirmarIdEnBlanco` | VAL-09 |
+| Mock | `rechazaConfirmarParametrosInvalidosCombinados` | VAL-13 |
+| Mock | `solicitaCambioPrimerPaciente` | TR-02 |
+| Mock | `solicitaCambioSegundoPaciente` | OWN-04 |
+| Mock | `solicitaCambioCitaInexistente` | OWN-05 |
+| Mock | `solicitaCambioCitaDeOtroPaciente` | OWN-06 |
+| Mock | `rechazaCambioDniNulo` | VAL-04 |
+| Mock | `rechazaCambioIdNulo` | VAL-07 |
+| Mock | `rechazaCambioMotivoNulo` | VAL-10 |
+| Mock | `rechazaCambioMotivoVacio` | VAL-11 |
+| Mock | `rechazaCambioMotivoEnBlanco` | VAL-12 |
+| Mock | `rechazaCambioParametrosInvalidosCombinados` | VAL-14 |
+| Mock | `cancelaCitaPrimerPaciente` | TR-03 |
+| Mock | `cancelaCitaSegundoPaciente` | OWN-07 |
+| Mock | `cancelaCitaInexistente` | OWN-08 |
+| Mock | `cancelaCitaDeOtroPaciente` | OWN-09 |
+| Mock | `rechazaCancelarDniNulo` | VAL-04 |
+| Mock | `rechazaCancelarIdNulo` | VAL-07 |
+| Mock | `rechazaCancelarDniVacio` | VAL-05 |
+| Mock | `rechazaCancelarIdEnBlanco` | VAL-09 |
+| Mock | `rechazaCancelarParametrosInvalidosCombinados` | VAL-15 |
+
+## 9. Sesión del servidor y acuerdos transversales
+
+Propuesta para CU00 y CU01: tras validar las credenciales por SSO, el servidor conserva el DNI verificado y el rol en un principal y emite una referencia opaca de sesión. El cliente conserva únicamente la referencia junto con el estado de presentación que necesite. Cada llamada resuelve la referencia en el servidor, comprueba vigencia y rol, y obtiene una identidad de paciente vinculada a esa llamada. El cierre de sesión revoca la referencia. Para la composición en una JVM, cada adaptador o proxy se vincula a su sesión y vuelve a resolverla al invocarse. Para procesos separados, el transporte debe presentar la referencia al servidor por un canal protegido. Evitar identidad global mutable, credenciales en sesión y valores de DNI o rol declarados por el cliente. La revocación deniega peticiones nuevas; la política para peticiones ya autorizadas y en vuelo queda por acordar.
+
+La propuesta conserva los componentes del record `ComposicionCitasAdministrativas`, su constructor, sus accesores y la firma de `enMemoria`. Una fábrica conjunta adicional devuelve la composición administrativa y un punto de creación de contratos de paciente ligados a sus sesiones. Ambas fábricas reutilizan el ensamblaje de repositorios. La conjunta crea una sola instancia de cada almacén y suministra las mismas referencias a ambos servicios. `OperacionesCitas` comprueba titularidad dentro de la sección crítica, antes de modificar. La cancelación mantiene los vínculos históricos y los estados de solicitud y hueco cambian juntos. Con ambos vínculos ausentes, CU01 puede cancelar solo la cita y CU13 mantiene su rechazo anterior.
+
+Propuesta para el motivo: persistirlo en la propia `Cita` como dato opcional de la petición pendiente y copiarlo junto con el estado. Retirarlo al confirmar la resolución por reprogramación o cancelación. Para el administrativo, la opción compatible es una consulta adicional en un contrato separado, con autorización de servidor, que devuelva solo el motivo pendiente de la cita consultada. El cliente y el contrato actuales de CU13 mantienen sus firmas. Falta acordar esa exposición, permisos, conservación posterior y si se admite una resolución administrativa adicional.
+
+Acordar con CU00 la emisión, transporte, expiración y revocación de sesión. Acordar con CU06 si se reutilizará más adelante el contexto autenticado común, conservando su contrato durante este trabajo. Con CU12, decidir si la baja invalida sesiones, si permite consultar histórico o cancelar citas propias y cómo serializar la baja frente a confirmación, solicitud de cambio, cancelación y reprogramación. INT-07 queda condicionado a esa decisión. MOT-06 queda condicionado al acuerdo con CU13.
+
+## 10. Criterios de ejecución
+
+La referencia documentada es de **1.363 pruebas superadas**, 466 de cliente y 897 de servidor. El servidor registró **94,72 % de líneas** y **88,66 % de ramas**. Son datos de [CU13 cliente](CU13-casos-prueba-cliente.md), no resultados de este diseño. Para la futura ejecución de CU01, registrar `mvn clean verify`, los recuentos de Surefire, JaCoCo por módulo y los resultados de la matriz. Comprobar **más del 80 % de líneas** como objetivo del plan y **al menos el 65 % de ramas**. Verificar duplicación **inferior al 3 %**. PMD CPD es la medición local documentada en CU13. SonarQube es la comprobación prevista por el plan y requiere evidencia propia. Trazar la aceptación a RF01 y #82 y conservar por separado la evidencia de regresión de CU13.

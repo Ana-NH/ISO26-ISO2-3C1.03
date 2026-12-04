@@ -1,0 +1,320 @@
+@startuml CU01-clases
+title CU01 - RF01 - Diseño del servidor (Construcción, iteración 2, v0.2.0)
+skinparam classAttributeIconSize 0
+package contratos {
+  interface CitasPaciente {
+    +consultarCitas() : List<CitaPacienteDto>
+    +confirmarCita(idCita) : boolean
+    +solicitarCambioCita(idCita, motivo) : boolean
+    +cancelarCita(idCita) : boolean
+  }
+  class CitaPacienteDto <<record>> {
+    idCita : String
+    fecha : LocalDateTime
+    tipoPrueba : String
+    estado : EstadoCitaDto
+  }
+  enum EstadoCitaDto
+  interface GestionCitasAdministrativas
+}
+package servidor {
+  class CitasPacienteAdaptador
+  interface IdentidadPaciente {
+    +dniPacienteActual() : Optional<String>
+  }
+  class "Identidad de sesión de servidor" as IdentidadSesion
+  class "Registro de sesiones de servidor" as Sesiones
+  class "Principal autenticado" as Principal {
+    dni : String
+    rol : Rol
+  }
+  interface GestionCitasPaciente {
+    +consultarCitas(dni) : List<Cita>
+    +confirmarCita(dni, idCita) : boolean
+    +solicitarCambioCita(dni, idCita, motivo) : boolean
+    +cancelarCita(dni, idCita) : boolean
+  }
+  class GestionCitasPacienteService
+  class GestionCitasAdministrativasAdaptador
+  class GestionCitasAdministrativoImpl {
+    +asignarCita(idSolicitud, idHueco) : Cita
+    +reprogramarCita(idCita, idNuevoHueco) : Cita
+    +cancelarCita(idCita) : Cita
+  }
+  class OperacionesCitas {
+    +confirmarPaciente(dni, idCita) : boolean
+    +solicitarCambioPaciente(dni, idCita, motivo) : boolean
+    +cancelarPaciente(dni, idCita) : boolean
+    +cancelarAdministrativa(idCita) : Cita
+  }
+  class RepositorioCitas
+  class RepositorioSolicitudesEnMemoria
+  class RepositorioAgendasMedicos
+  class RepositorioPacientes
+  class Cita {
+    idCita : String
+    dniPaciente : String
+    fecha : LocalDateTime
+    tipoPrueba : String
+    idSolicitud : String [0..1]
+    idHueco : String [0..1]
+    estado : EstadoCita
+    motivoCambioPendiente : String [0..1]
+  }
+  enum EstadoCita
+  class ComposicionCitasAdministrativas {
+    +{static} enMemoria(identidadMedico, catalogo)
+    +{static} enMemoriaConCitasPaciente(identidadMedico, catalogo, sesiones)
+  }
+  class "Composición conjunta" as ComposicionConjunta
+  class "Servicios de CU06, CU12 y CU14" as Colaboradores
+}
+CitasPacienteAdaptador ..|> CitasPaciente
+CitasPacienteAdaptador --> IdentidadPaciente
+CitasPacienteAdaptador --> GestionCitasPaciente
+CitasPacienteAdaptador ..> CitaPacienteDto
+CitaPacienteDto --> EstadoCitaDto
+IdentidadSesion ..|> IdentidadPaciente
+IdentidadSesion --> Sesiones
+Sesiones --> Principal
+GestionCitasPacienteService ..|> GestionCitasPaciente
+GestionCitasPacienteService --> RepositorioCitas : consulta
+GestionCitasPacienteService --> OperacionesCitas
+GestionCitasAdministrativasAdaptador ..|> GestionCitasAdministrativas
+GestionCitasAdministrativasAdaptador --> GestionCitasAdministrativoImpl
+GestionCitasAdministrativoImpl --> OperacionesCitas : coordinación y cancelación
+GestionCitasAdministrativoImpl --> RepositorioPacientes : alta/reprogramación
+GestionCitasAdministrativoImpl --> RepositorioCitas : consulta y citación
+GestionCitasAdministrativoImpl --> RepositorioSolicitudesEnMemoria
+GestionCitasAdministrativoImpl --> RepositorioAgendasMedicos
+OperacionesCitas --> RepositorioCitas
+OperacionesCitas --> RepositorioSolicitudesEnMemoria
+OperacionesCitas --> RepositorioAgendasMedicos
+RepositorioCitas o-- Cita
+Cita --> EstadoCita
+ComposicionCitasAdministrativas ..> GestionCitasAdministrativasAdaptador
+ComposicionCitasAdministrativas ..> OperacionesCitas : instancia compartida
+ComposicionCitasAdministrativas ..> ComposicionConjunta : fábrica adicional
+ComposicionConjunta --> ComposicionCitasAdministrativas : composición administrativa
+ComposicionConjunta ..> CitasPacienteAdaptador : crea por sesión
+ComposicionCitasAdministrativas ..> Colaboradores : ensambla
+Colaboradores --> RepositorioSolicitudesEnMemoria : CU06
+Colaboradores --> RepositorioPacientes : CU12 y CU06
+Colaboradores --> RepositorioAgendasMedicos : CU14
+note bottom of ComposicionCitasAdministrativas
+  Se mantienen la fábrica, los accesores y la construcción previos.
+  La entrada adicional de CU01 ensambla ambos flujos sobre
+  las mismas instancias de citas, solicitudes, agendas y pacientes.
+  CU06, CU12 y CU14 conservan sus contratos.
+end note
+note right of IdentidadSesion
+  Diseño transversal por acordar. Después de verificar credenciales,
+  el servidor vincula el DNI verificado y el rol devuelto por SSO
+  a una sesión con referencia opaca. Se valida en cada llamada.
+  Un doble de IdentidadPaciente sirve solo para pruebas.
+end note
+note bottom of OperacionesCitas
+  La coordinación de escrituras cruzadas usa
+  agendas -> solicitudes -> citas. La confirmación
+  y la petición de cambio toman solo citas.
+  La reprogramación CU13 conserva el ID y retira
+  el motivo dentro de la escritura coordinada.
+end note
+@enduml
+
+@startuml CU01-consulta
+title CU01 - Consultar citas propias
+actor Paciente
+participant "CitasPacienteAdaptador" as A
+participant "IdentidadPaciente" as I
+participant "GestionCitasPacienteService" as S
+participant "RepositorioCitas" as R
+Paciente -> A : consultarCitas()
+A -> I : resolver DNI de sesión vigente con rol PACIENTE
+alt Sin sesión válida o rol incorrecto
+  A --> Paciente : acceso denegado
+else Identidad autorizada
+  A -> S : consultarCitas(dni verificado)
+  S -> R : consultarPorPaciente(dni)
+  R --> S : copias de citas propias, incluido histórico
+  S --> A : List<Cita>
+  A --> Paciente : List<CitaPacienteDto> (vacía si procede)
+end
+@enduml
+
+@startuml CU01-confirmacion
+title CU01 - Confirmar cita
+actor Paciente
+participant "CitasPacienteAdaptador" as A
+participant "IdentidadPaciente" as I
+participant "GestionCitasPacienteService" as S
+participant "OperacionesCitas" as O
+participant "RepositorioCitas" as R
+Paciente -> A : confirmarCita(idCita)
+A -> I : resolver DNI autorizado
+break Sesión inválida o rol incorrecto
+  A --> Paciente : acceso denegado
+end
+A -> S : confirmarCita(dni, idCita)
+break Identificador nulo o en blanco
+  S --> A : IllegalArgumentException
+  A --> Paciente : entrada inválida
+end
+S -> O : confirmarPaciente(dni, idCita)
+critical Monitor de citas (único repositorio necesario)
+  O -> R : buscarPorId(idCita)
+  alt Inexistente, ajena o estado distinto de PROGRAMADA
+    O --> S : false
+  else Cita propia PROGRAMADA
+    O -> R : guardar copia CONFIRMADA
+    alt Fallo de escritura
+      O -> R : restaurar copia original
+      O --> S : IllegalStateException
+    else Escritura completada
+      O --> S : true
+    end
+  end
+end
+S --> A : resultado o excepción
+A --> Paciente : resultado o error
+@enduml
+
+@startuml CU01-solicitud-cambio
+title CU01 - Solicitar cambio de cita
+actor Paciente
+participant "CitasPacienteAdaptador" as A
+participant "IdentidadPaciente" as I
+participant "GestionCitasPacienteService" as S
+participant "OperacionesCitas" as O
+participant "RepositorioCitas" as R
+Paciente -> A : solicitarCambioCita(idCita, motivo)
+A -> I : resolver DNI autorizado
+break Sesión inválida o rol incorrecto
+  A --> Paciente : acceso denegado
+end
+A -> S : solicitarCambioCita(dni, idCita, motivo)
+break Identificador o motivo nulo o en blanco
+  S --> A : IllegalArgumentException
+  A --> Paciente : entrada inválida
+end
+S -> O : solicitarCambioPaciente(dni, idCita, motivo)
+critical Monitor de citas (único repositorio necesario)
+  O -> R : buscarPorId(idCita)
+  alt Inexistente, ajena o estado no permitido
+    O --> S : false
+  else Cita propia PROGRAMADA o CONFIRMADA
+    O -> R : guardar copia CAMBIO_SOLICITADO con motivo
+    note right of R
+      Se conservan fecha, solicitud y hueco.
+      El motivo se copia junto con el estado.
+    end note
+    alt Fallo de escritura
+      O -> R : restaurar copia original
+      O --> S : IllegalStateException
+    else Escritura completada
+      O --> S : true
+    end
+  end
+end
+S --> A : resultado o excepción
+A --> Paciente : resultado o error
+@enduml
+
+@startuml CU01-cancelacion
+title CU01 - Cancelación coordinada con CU13
+actor Paciente
+participant "CitasPacienteAdaptador" as A
+participant "IdentidadPaciente" as I
+participant "GestionCitasPacienteService" as S
+participant "GestionCitasAdministrativoImpl" as Admin
+participant "OperacionesCitas" as O
+participant "RepositorioAgendasMedicos" as H
+participant "RepositorioSolicitudesEnMemoria" as P
+participant "RepositorioCitas" as R
+Paciente -> A : cancelarCita(idCita)
+A -> I : resolver DNI autorizado
+break Sesión inválida o rol incorrecto
+  A --> Paciente : acceso denegado
+end
+A -> S : cancelarCita(dni, idCita)
+break Identificador nulo o en blanco
+  S --> A : IllegalArgumentException
+  A --> Paciente : entrada inválida
+end
+S -> O : cancelarPaciente(dni, idCita)
+note over Admin,O
+  CU13 entra por cancelarAdministrativa(idCita).
+  Comparte actualización, restauración y orden de monitores.
+  CU13 devuelve Cita al cancelar y conserva sus rechazos
+  funcionales y técnicos. CU01 verifica titularidad bajo
+  el monitor y devuelve false en sus rechazos de negocio.
+end note
+critical Monitores anidados: agendas -> solicitudes -> citas
+  O -> R : buscarPorId(idCita)
+  alt Inexistente, ajena, CANCELADA o REALIZADA
+    O --> S : false
+  else Propia y cancelable
+    opt Cita vinculada
+      O -> P : leer y validar solicitud CITADA del mismo DNI
+      O -> H : leer y validar hueco OCUPADO por esta cita
+    end
+    alt Vínculos incoherentes
+      O --> S : IllegalStateException sin escrituras
+    else Datos coherentes o cita heredada sin vínculos
+      group Escrituras en orden, detener al primer fallo
+        O -> R : guardar copia CANCELADA sin motivo pendiente
+        opt Vinculada y escritura de cita completada
+          O -> P : guardar PENDIENTE_CITACION
+          opt Solicitud actualizada
+            O -> H : guardar DISPONIBLE sin asociación
+          end
+        end
+      end
+      alt Fallo antes o después de mutar un almacén
+        opt Cita vinculada
+          O -> H : restaurar instantánea de hueco
+          O -> P : restaurar instantánea de solicitud
+        end
+        O -> R : restaurar cita original, incluido motivo
+        O --> S : IllegalStateException
+      else Actualización completada
+        O --> S : true
+      end
+    end
+  end
+end
+S --> A : resultado o excepción
+A --> Paciente : resultado o error
+@enduml
+
+@startuml CU01-estados
+title CU01 - Estados y resolución administrativa
+state PROGRAMADA
+state CONFIRMADA
+state CAMBIO_SOLICITADO
+state CANCELADA
+state REALIZADA
+[*] --> PROGRAMADA : asignación CU13 o alta heredada
+PROGRAMADA --> CONFIRMADA : confirmar CU01
+PROGRAMADA --> CAMBIO_SOLICITADO : solicitar cambio / guardar motivo
+CONFIRMADA --> CAMBIO_SOLICITADO : solicitar cambio / guardar motivo
+PROGRAMADA --> CANCELADA : cancelar CU01 o CU13
+CONFIRMADA --> CANCELADA : cancelar CU01 o CU13
+CAMBIO_SOLICITADO --> CANCELADA : cancelar CU01 o CU13 / retirar motivo pendiente
+PROGRAMADA --> PROGRAMADA : reprogramar CU13
+CONFIRMADA --> PROGRAMADA : reprogramar CU13
+CAMBIO_SOLICITADO --> PROGRAMADA : reprogramar CU13 / retirar motivo pendiente
+note right of REALIZADA
+  Estado preexistente. CU01 no registra
+  la realización de una prueba.
+end note
+note bottom of CANCELADA
+  Conservada en el histórico. Las tres mutaciones
+  se rechazan desde CANCELADA y REALIZADA.
+  Confirmar también se rechaza desde CONFIRMADA
+  y CAMBIO_SOLICITADO. Repetir la solicitud en
+  CAMBIO_SOLICITADO conserva el motivo previo.
+  Estos rechazos devuelven false sin escrituras.
+  Ver matriz TR-01 a TR-15.
+end note
+@enduml
