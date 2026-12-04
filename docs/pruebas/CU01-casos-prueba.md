@@ -3,7 +3,7 @@
 Issue #82 · Construcción · Iteración 2 · Release objetivo `v0.2.0`  
 Base `760bda9` · Wiki `b544812` · [Diseño del servidor](../diagramas/CU01-diseno-servidor.puml)
 
-Todos los casos de CU01 descritos aquí son diseños pendientes de ejecución. Las referencias de regresión corresponden a ejecuciones anteriores documentadas.
+Las tablas describen el diseño. La correspondencia con las suites de la implementación del servidor y el alcance de su verificación figuran en el apartado 11.
 
 ## 1. Contrato y preparación
 
@@ -264,3 +264,24 @@ Acordar con CU00 la emisión, transporte, expiración y revocación de sesión. 
 ## 10. Criterios de ejecución
 
 La referencia documentada es de **1.363 pruebas superadas**, 466 de cliente y 897 de servidor. El servidor registró **94,72 % de líneas** y **88,66 % de ramas**. Son datos de [CU13 cliente](CU13-casos-prueba-cliente.md), no resultados de este diseño. Para la futura ejecución de CU01, registrar `mvn clean verify`, los recuentos de Surefire, JaCoCo por módulo y los resultados de la matriz. Comprobar **más del 80 % de líneas** como objetivo del plan y **al menos el 65 % de ramas**. Verificar duplicación **inferior al 3 %**. PMD CPD es la medición local documentada en CU13. SonarQube es la comprobación prevista por el plan y requiere evidencia propia. Trazar la aceptación a RF01 y #82 y conservar por separado la evidencia de regresión de CU13.
+
+## 11. Implementación del servidor y alcance de las pruebas
+
+| Suite | Escenarios trazados |
+|---|---|
+| `CitaTest` y `GestionCitasPacienteMockTest` | Conservan las 51 pruebas históricas de §8. Se ejecutan como regresión del modelo y del piloto. |
+| `GestionCitasPacienteServiceTest` | CON, VAL, TR, OWN y PW. Las 23 filas de la matriz se usan como parámetros y como entrada para verificar los 63 pares. Comprueba motivo, citas heredadas, rechazos sin escrituras y FAL-01 a FAL-08. |
+| `CitasPacienteAdaptadorTest` | Identidad inyectada, autorización por rol, ausencia de sesión, validación del DNI del contexto antes de delegar y proyección del DTO. La desaparición de la identidad se simula cambiando la respuesta del puerto. |
+| `ConcurrenciaCitasPacienteTest` | CC-01 a CC-09. Cruza órdenes de escritura y verifica lecturas y alta CU06 durante cancelación confirmada o restaurada. |
+| `GestionCitasPacienteIntegracionTest` | INT-01 a INT-04 e INT-06, a través de los contratos de CU01, CU06, CU12, CU13 y CU14. REG-03 conserva la fábrica y el constructor anteriores y compara instancias de composición. INT-05 se ejercita en las pruebas del servicio y la regresión del servidor CU13. |
+| Suites existentes de CU13 y `GestionCitasClienteCu13IntegracionTest` | REG-01 y REG-02. El cliente administrativo existente consulta el cambio solicitado y la cancelación llevados a cabo por CU01. |
+
+El puerto `IdentidadPaciente` recibe un principal del contexto de servidor. El adaptador comprueba el rol y extrae el DNI en cada llamada. La fábrica conjunta crea contratos de paciente con el proveedor de identidad de su contexto y comparte los almacenes con CU13. La infraestructura que crea y revoca contextos autenticados sigue pendiente. Los niveles de referencia inválida y revocada de Each-Use quedan pendientes de comprobar con esa infraestructura. AUT-01 a AUT-08 acreditan únicamente las partes comprobables con identidad inyectada o servicios preexistentes.
+
+El motivo pendiente se conserva en las copias de `Cita` y se elimina al completar la reprogramación o cancelación. Los contratos públicos de CU01 y CU13 mantienen el motivo fuera de sus DTO. MOT-06 e INT-07 siguen condicionados a los acuerdos sobre consulta administrativa y baja de paciente, respectivamente.
+
+La verificación del 04/12/2026 ejecutó `mvn -o -Djava.awt.headless=true clean verify` con Java 21.0.4, Maven 3.10.0 y el resolver configurado sin bloqueo de archivo para leer la caché en modo offline. Surefire registró **1.442 ejecuciones superadas**, 466 en cliente y 976 en servidor, con cero fallos, errores u omisiones. Las 79 ejecuciones adicionales incluyen la regresión cruzada del cliente administrativo.
+
+JaCoCo registró **96,10 % de líneas y 85,28 % de ramas** en cliente y **95,04 % y 89,06 %** en servidor. Servicio de paciente y adaptador alcanzaron **38/38 líneas y 14/14 ramas**. Al incluir `Cita`, `OperacionesCitas` y la composición con sus clases anidadas, el grupo cubrió **174/180 líneas y 93/100 ramas** durante el reactor completo. Contratos carece de suite y de informe propio.
+
+PMD CPD 3.26.0 no pudo resolverse en modo offline porque el plugin no estaba en la caché. Los valores históricos de duplicación no se trasladan a este cambio. SonarQube sigue sin evidencia de esta ejecución.

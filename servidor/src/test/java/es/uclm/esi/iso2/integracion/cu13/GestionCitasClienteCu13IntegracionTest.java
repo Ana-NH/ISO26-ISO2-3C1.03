@@ -24,13 +24,15 @@ import es.uclm.esi.iso2.cliente.vista.VistaGestionCitasAdministrativas;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
 import es.uclm.esi.iso2.configuracion.ComposicionCitasAdministrativas;
 import es.uclm.esi.iso2.contratos.*;
+import es.uclm.esi.iso2.integracion.IdentidadPaciente.Principal;
 
 class GestionCitasClienteCu13IntegracionTest {
     private static final String DNI = "12345678Z";
     private static final String MEDICO = "M";
     private static final LocalDate FECHA = LocalDate.of(2028, 2, 29);
-    private final ComposicionCitasAdministrativas servidor =
-            ComposicionCitasAdministrativas.enMemoria(() -> Optional.of("SOLICITANTE"), "RX"::equals);
+    private final ComposicionCitasAdministrativas.ConCitasPaciente composicion =
+            ComposicionCitasAdministrativas.enMemoriaConCitasPaciente(() -> Optional.of("SOLICITANTE"), "RX"::equals);
+    private final ComposicionCitasAdministrativas servidor = composicion.administrativa();
     private VistaGestionCitasAdministrativas vista;
     private JButton buscarPaciente;
     private JButton buscarHuecos;
@@ -169,6 +171,26 @@ class GestionCitasClienteCu13IntegracionTest {
         assertEquals(List.of(original), servidor.citas().consultarCitasPorPaciente(DNI));
         assertEquals(EstadoHuecoDto.OCUPADO, estado(origen));
         assertEquals(EstadoHuecoDto.BLOQUEADO, estado(destino));
+    }
+
+    @Test
+    void reflejaElCambioYLaCancelacionDelPacienteEnElClienteExistente() throws Exception {
+        asignarEnSwing();
+        var paciente = composicion.citasPaciente(() -> Optional.of(new Principal(DNI, Rol.PACIENTE)));
+        String id = paciente.consultarCitas().getFirst().idCita();
+        assertTrue(paciente.solicitarCambioCita(id, "Preferencia privada"));
+        edt(() -> buscarPaciente.doClick(0));
+        esperar();
+        edt(() -> assertEquals(EstadoCitaDto.CAMBIO_SOLICITADO, tablas.get(1).getValueAt(0, 4)));
+        assertTrue(paciente.cancelarCita(id));
+        edt(() -> buscarPaciente.doClick(0));
+        esperar();
+        edt(() -> {
+            assertEquals(id, tablas.get(1).getValueAt(0, 0));
+            assertEquals(EstadoCitaDto.CANCELADA, tablas.get(1).getValueAt(0, 4));
+            assertEquals(solicitud, tablas.get(0).getValueAt(0, 0));
+        });
+        assertEquals(EstadoHuecoDto.DISPONIBLE, estado(origen));
     }
 
     private void asignarEnSwing() throws Exception {
