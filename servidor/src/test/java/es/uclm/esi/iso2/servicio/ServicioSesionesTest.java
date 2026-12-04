@@ -16,6 +16,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
@@ -40,7 +41,8 @@ class ServicioSesionesTest {
     private static final Duration INACTIVIDAD = Duration.ofMinutes(30);
     private static final Duration VIDA = Duration.ofHours(8);
     private final RelojMutable reloj = new RelojMutable();
-    private final ServicioSesiones sesiones = crearServicio(reloj, INACTIVIDAD, VIDA);
+    private final AtomicLong nanoTiempo = new AtomicLong();
+    private final ServicioSesiones sesiones = crearServicio(INACTIVIDAD, VIDA);
 
     @Test
     void ses01ReutilizaLaAutenticacionDeCu00() {
@@ -88,7 +90,7 @@ class ServicioSesionesTest {
         String valida = abrirPaciente();
         char primera = valida.charAt(0) == 'A' ? 'B' : 'A';
         String alterada = primera + valida.substring(1);
-        String otraInstancia = crearServicio(reloj, INACTIVIDAD, VIDA)
+        String otraInstancia = crearServicio(INACTIVIDAD, VIDA)
                 .abrirSesion(DNI, CLAVE).orElseThrow().referencia();
 
         comprobarDenegacion(composicion.citasPaciente(null));
@@ -109,12 +111,12 @@ class ServicioSesionesTest {
         var paciente = componer(sesiones).citasPaciente(abrirPaciente());
         if (absoluto) {
             for (int i = 0; i < 31; i++) {
-                reloj.avanzar(Duration.ofMinutes(15));
+                avanzarTiempo(Duration.ofMinutes(15));
                 assertTrue(paciente.consultarCitas().isEmpty());
             }
-            reloj.avanzar(Duration.ofMinutes(15).plusNanos(nanos));
+            avanzarTiempo(Duration.ofMinutes(15).plusNanos(nanos));
         } else {
-            reloj.avanzar(INACTIVIDAD.plusNanos(nanos));
+            avanzarTiempo(INACTIVIDAD.plusNanos(nanos));
         }
         if (nanos < 0) {
             assertTrue(paciente.consultarCitas().isEmpty());
@@ -125,13 +127,13 @@ class ServicioSesionesTest {
 
     @Test
     void ses05RenuevaLaActividadYAdmitePlazosConfigurados() {
-        var configurada = crearServicio(reloj, Duration.ofMinutes(2), Duration.ofMinutes(10));
+        var configurada = crearServicio(Duration.ofMinutes(2), Duration.ofMinutes(10));
         var paciente = componer(configurada).citasPaciente(configurada.abrirSesion(DNI, CLAVE).orElseThrow().referencia());
-        reloj.avanzar(Duration.ofMinutes(1));
+        avanzarTiempo(Duration.ofMinutes(1));
         assertTrue(paciente.consultarCitas().isEmpty());
-        reloj.avanzar(Duration.ofMinutes(1).plusSeconds(59));
+        avanzarTiempo(Duration.ofMinutes(1).plusSeconds(59));
         assertTrue(paciente.consultarCitas().isEmpty());
-        reloj.avanzar(Duration.ofMinutes(2));
+        avanzarTiempo(Duration.ofMinutes(2));
         comprobarDenegacion(paciente);
         reloj.avanzar(Duration.ofSeconds(-1));
         comprobarDenegacion(paciente);
@@ -176,7 +178,8 @@ class ServicioSesionesTest {
         String id = entorno.prepararCita(P, EstadoCita.PROGRAMADA, true).getIdCita();
         var autenticacion = new AutenticacionSSOService((dni, clave) ->
                 P.equals(dni) && CLAVE.equals(clave) ? Rol.PACIENTE : null);
-        var registro = new ServicioSesiones(autenticacion, reloj, new SecureRandom(), INACTIVIDAD, VIDA);
+        var registro = new ServicioSesiones(autenticacion, reloj, nanoTiempo::get, new SecureRandom(),
+                INACTIVIDAD, VIDA);
         String referencia = registro.abrirSesion(P, CLAVE).orElseThrow().referencia();
         var contrato = new CitasPacienteAdaptador(entorno.paciente, () -> registro.admitirPaciente(referencia));
         var escribiendo = new CountDownLatch(1);
@@ -200,7 +203,7 @@ class ServicioSesionesTest {
                 if (revocar) {
                     registro.cerrarSesion(referencia);
                 } else {
-                    reloj.avanzar(INACTIVIDAD);
+                    avanzarTiempo(INACTIVIDAD);
                 }
                 comprobarDenegacion(contrato);
             });
@@ -214,6 +217,70 @@ class ServicioSesionesTest {
             ejecutor.shutdownNow();
             assertTrue(ejecutor.awaitTermination(5, TimeUnit.SECONDS));
         }
+    }
+
+    static Stream<Arguments> plazosConSaltosDePared() {
+        return Stream.of(false, true).flatMap(absoluto -> Stream.of(-1, 1)
+                .map(dias -> Arguments.of(absoluto, dias)));
+    }
+
+    @ParameterizedTest(name = "SES-10 absoluto={0}, salto de pared (días)={1}")
+    @MethodSource("plazosConSaltosDePared")
+    void ses10ExpiraEnElLimiteMonotonicoConRelojDeParedAlterado(boolean absoluto, int dias) {
+        var paciente = componer(sesiones).citasPaciente(abrirPaciente());
+        reloj.avanzar(Duration.ofDays(dias));
+        assertTrue(paciente.consultarCitas().isEmpty());
+
+        if (absoluto) {
+            for (int i = 0; i < 31; i++) {
+                avanzarTiempo(Duration.ofMinutes(15));
+                assertTrue(paciente.consultarCitas().isEmpty());
+            }
+            avanzarTiempo(Duration.ofMinutes(15).minusNanos(1));
+        } else {
+            avanzarTiempo(INACTIVIDAD.minusNanos(1));
+        }
+        assertTrue(paciente.consultarCitas().isEmpty());
+        // La consulta anterior renueva la inactividad. Para comprobar ese límite,
+        // debe transcurrir el plazo completo desde la nueva última actividad.
+        avanzarTiempo(absoluto ? Duration.ofNanos(1) : INACTIVIDAD);
+        comprobarDenegacion(paciente);
+    }
+
+    @ParameterizedTest(name = "SES-11 salto de pared tras revocación (días)={0}")
+    @ValueSource(ints = {-1, 1})
+    void ses11NoRecuperaUnaReferenciaRevocadaTrasUnSaltoDePared(int dias) {
+        var composicion = componer(sesiones);
+        String referencia = abrirPaciente();
+        var paciente = composicion.citasPaciente(referencia);
+        assertTrue(paciente.consultarCitas().isEmpty());
+        composicion.sesiones().cerrarSesion(referencia);
+        reloj.avanzar(Duration.ofDays(dias));
+        comprobarDenegacion(paciente);
+        comprobarDenegacion(composicion.citasPaciente(referencia));
+    }
+
+    @Test
+    void ses12AplicaElLimiteAlCruzarElMaximoDelContador() {
+        nanoTiempo.set(Long.MAX_VALUE - 1);
+        var configurada = crearServicio(Duration.ofNanos(3), Duration.ofNanos(3));
+        var paciente = componer(configurada).citasPaciente(configurada.abrirSesion(DNI, CLAVE).orElseThrow().referencia());
+        avanzarTiempo(Duration.ofNanos(2));
+        assertEquals(Long.MIN_VALUE, nanoTiempo.get());
+        assertTrue(paciente.consultarCitas().isEmpty());
+        avanzarTiempo(Duration.ofNanos(1));
+        comprobarDenegacion(paciente);
+    }
+
+    @Test
+    void ses13RechazaPlazosQueNoCabenEnNanosegundos() {
+        Duration excesivo = Duration.ofNanos(Long.MAX_VALUE).plusNanos(1);
+        assertThrows(IllegalArgumentException.class, () -> crearServicio(excesivo, VIDA));
+        assertThrows(IllegalArgumentException.class, () -> crearServicio(INACTIVIDAD, excesivo));
+    }
+
+    private void avanzarTiempo(Duration duracion) {
+        nanoTiempo.addAndGet(duracion.toNanos());
     }
 
     private String abrirPaciente() {
@@ -233,8 +300,9 @@ class ServicioSesionesTest {
                 registro);
     }
 
-    private static ServicioSesiones crearServicio(Clock reloj, Duration inactividad, Duration vida) {
-        return new ServicioSesiones(new AutenticacionSSOService(new ProveedorSSOMock()), reloj, new SecureRandom(),
+    private ServicioSesiones crearServicio(Duration inactividad, Duration vida) {
+        return new ServicioSesiones(new AutenticacionSSOService(new ProveedorSSOMock()), reloj, nanoTiempo::get,
+                new SecureRandom(),
                 inactividad, vida);
     }
 

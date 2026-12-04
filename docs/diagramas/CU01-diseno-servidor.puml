@@ -87,12 +87,18 @@ package servidor {
   }
   class "Servicios de CU06, CU12 y CU14" as Colaboradores
   class ServicioSesiones {
+    -reloj : Clock
+    -nanoTiempo : LongSupplier
+    -inactividadNanos : long
+    -vidaAbsolutaNanos : long
     +admitirPaciente(referencia : String) : Optional<Principal>
   }
   class "ServicioSesiones.Sesion" as Sesion <<record>> {
     principal : Principal
     creada : Instant
     ultimaActividad : Instant
+    creadaNanos : long
+    ultimaActividadNanos : long
   }
   class AutenticacionSSOService
   interface ProveedorSSO
@@ -148,6 +154,8 @@ note right of ServicioSesiones
   Integración en una JVM. El DNI y el rol
   proceden del login validado por CU00.
   La admisión comprueba vigencia y rol.
+  La vigencia usa tiempo transcurrido de System.nanoTime.
+  Clock solo aporta las fechas de creación y actividad.
   Inactividad de 30 min y vida absoluta de 8 h
   configurables, pendientes de ratificación.
 end note
@@ -178,7 +186,7 @@ SSO --> Sesiones : Rol o null
 alt Credenciales rechazadas
   Sesiones --> Paciente : Optional.empty()
 else Credenciales válidas
-  Sesiones -> Sesiones : generar referencia y guardar huella con principal
+  Sesiones -> Sesiones : guardar huella, principal y marcas de ambos relojes
   Sesiones --> Paciente : SesionAutenticadaDto en Optional
   Paciente -> Composicion : citasPaciente(referencia)
   Composicion --> Paciente : CitasPaciente ligado a la referencia
@@ -186,7 +194,10 @@ else Credenciales válidas
   Adaptador -> Identidad : identidadActual()
   Identidad -> Sesiones : admitirPaciente(referencia)
   critical Monitor del registro
-    Sesiones -> Sesiones : validar vigencia y rol, actualizar actividad si admite
+    Sesiones -> Sesiones : validar rol y plazos por diferencia monotónica
+    opt Admisión válida
+      Sesiones -> Sesiones : actualizar fecha y contador de última actividad
+    end
   end
   Sesiones --> Identidad : Optional<Principal>
   Identidad --> Adaptador : Optional<Principal>

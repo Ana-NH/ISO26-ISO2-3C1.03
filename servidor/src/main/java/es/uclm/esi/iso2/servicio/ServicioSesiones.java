@@ -13,6 +13,7 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 
 import es.uclm.esi.iso2.contratos.AutenticacionSSO;
@@ -28,9 +29,10 @@ public final class ServicioSesiones implements GestionSesiones {
 
     private final AutenticacionSSO autenticacion;
     private final Clock reloj;
+    private final LongSupplier nanoTiempo;
     private final SecureRandom aleatorio;
-    private final Duration inactividad;
-    private final Duration vidaAbsoluta;
+    private final long inactividadNanos;
+    private final long vidaAbsolutaNanos;
     private final Map<String, Sesion> sesiones = new HashMap<>();
 
     public ServicioSesiones(AutenticacionSSO autenticacion) {
@@ -39,11 +41,21 @@ public final class ServicioSesiones implements GestionSesiones {
 
     public ServicioSesiones(AutenticacionSSO autenticacion, Clock reloj, SecureRandom aleatorio,
             Duration inactividad, Duration vidaAbsoluta) {
+        this(autenticacion, reloj, System::nanoTime, aleatorio, inactividad, vidaAbsoluta);
+    }
+
+    /**
+     * La fuente monotónica devuelve valores en nanosegundos con origen arbitrario,
+     * como System.nanoTime. El reloj solo proporciona fechas de registro.
+     */
+    public ServicioSesiones(AutenticacionSSO autenticacion, Clock reloj, LongSupplier nanoTiempo,
+            SecureRandom aleatorio, Duration inactividad, Duration vidaAbsoluta) {
         this.autenticacion = Objects.requireNonNull(autenticacion);
         this.reloj = Objects.requireNonNull(reloj);
+        this.nanoTiempo = Objects.requireNonNull(nanoTiempo);
         this.aleatorio = Objects.requireNonNull(aleatorio);
-        this.inactividad = exigirDuracionPositiva(inactividad);
-        this.vidaAbsoluta = exigirDuracionPositiva(vidaAbsoluta);
+        this.inactividadNanos = plazoEnNanos(inactividad);
+        this.vidaAbsolutaNanos = plazoEnNanos(vidaAbsoluta);
     }
 
     @Override
@@ -54,8 +66,8 @@ public final class ServicioSesiones implements GestionSesiones {
         }
 
         synchronized (sesiones) {
-            Instant ahora = reloj.instant();
-            sesiones.values().removeIf(sesion -> expirada(sesion, ahora));
+            long ahoraNanos = nanoTiempo.getAsLong();
+            sesiones.values().removeIf(sesion -> expirada(sesion, ahoraNanos));
             String referencia;
             String clave;
             do {
@@ -64,7 +76,8 @@ public final class ServicioSesiones implements GestionSesiones {
                 referencia = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
                 clave = huella(referencia);
             } while (sesiones.containsKey(clave));
-            sesiones.put(clave, new Sesion(new Principal(dni, rol), ahora, ahora));
+            Instant ahora = reloj.instant();
+            sesiones.put(clave, new Sesion(new Principal(dni, rol), ahora, ahora, ahoraNanos, ahoraNanos));
             return Optional.of(new SesionAutenticadaDto(referencia, rol));
         }
     }
@@ -84,15 +97,16 @@ public final class ServicioSesiones implements GestionSesiones {
             if (sesion == null) {
                 return Optional.empty();
             }
-            Instant ahora = reloj.instant();
-            if (expirada(sesion, ahora)) {
+            long ahoraNanos = nanoTiempo.getAsLong();
+            if (expirada(sesion, ahoraNanos)) {
                 sesiones.remove(clave);
                 return Optional.empty();
             }
             if (sesion.principal().rol() != Rol.PACIENTE) {
                 return Optional.empty();
             }
-            sesiones.put(clave, new Sesion(sesion.principal(), sesion.creada(), ahora));
+            sesiones.put(clave, new Sesion(sesion.principal(), sesion.creada(), reloj.instant(),
+                    sesion.creadaNanos(), ahoraNanos));
             return Optional.of(sesion.principal());
         }
     }
@@ -107,9 +121,11 @@ public final class ServicioSesiones implements GestionSesiones {
         }
     }
 
-    private boolean expirada(Sesion sesion, Instant ahora) {
-        return Duration.between(sesion.creada(), ahora).compareTo(vidaAbsoluta) >= 0
-                || Duration.between(sesion.ultimaActividad(), ahora).compareTo(inactividad) >= 0;
+    private boolean expirada(Sesion sesion, long ahoraNanos) {
+        // La diferencia modular sigue siendo válida al cruzar el límite del contador.
+        // La comparación sin signo también expira intervalos mayores que Long.MAX_VALUE.
+        return Long.compareUnsigned(ahoraNanos - sesion.creadaNanos(), vidaAbsolutaNanos) >= 0
+                || Long.compareUnsigned(ahoraNanos - sesion.ultimaActividadNanos(), inactividadNanos) >= 0;
     }
 
     private static boolean formatoValido(String referencia) {
@@ -125,14 +141,19 @@ public final class ServicioSesiones implements GestionSesiones {
         }
     }
 
-    private static Duration exigirDuracionPositiva(Duration duracion) {
+    private static long plazoEnNanos(Duration duracion) {
         Objects.requireNonNull(duracion);
         if (duracion.isNegative() || duracion.isZero()) {
             throw new IllegalArgumentException("La duración de sesión debe ser positiva.");
         }
-        return duracion;
+        try {
+            return duracion.toNanos();
+        } catch (ArithmeticException fallo) {
+            throw new IllegalArgumentException("La duración de sesión excede el rango en nanosegundos.", fallo);
+        }
     }
 
-    private record Sesion(Principal principal, Instant creada, Instant ultimaActividad) {
+    private record Sesion(Principal principal, Instant creada, Instant ultimaActividad,
+            long creadaNanos, long ultimaActividadNanos) {
     }
 }
