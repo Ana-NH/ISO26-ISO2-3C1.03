@@ -334,3 +334,22 @@ Tras arrancar la infraestructura de sesiones, `mvn -o -Djava.awt.headless=true c
 JaCoCo registró **96,10 % de líneas y 85,28 % de ramas** en cliente y **95,05 % y 89,03 %** en servidor. Servicio de citas del paciente y adaptador mantienen **38/38 líneas y 14/14 ramas**. `ServicioSesiones` y su registro anidado cubren **54/57 líneas y 23/26 ramas**. El grupo de CU01 incluyendo las clases compartidas, la composición y las sesiones cubre **235/244 líneas y 116/126 ramas**. Contratos carece de informe propio.
 
 Tras corregir la expiración, `mvn -o -Djava.awt.headless=true clean verify` terminó con **1.466 ejecuciones superadas**, 466 de cliente y 1.000 de servidor, con cero fallos, errores u omisiones. Las ocho ejecuciones adicionales corresponden a SES-10 a SES-13. El servidor alcanzó **95,08 % de líneas y 89,03 % de ramas**. `ServicioSesiones` y su clase anidada cubrieron **61/64 líneas y 23/26 ramas**. El servicio de citas de paciente y su adaptador mantuvieron **100 %** en ambas métricas.
+
+## 12. Verificación definitiva del servidor con las nuevas versiones
+
+El 04/12/2026, `mvn -o -Djava.awt.headless=true clean verify` terminó con `BUILD SUCCESS` en Java 21.0.4 y Maven 3.10.0. Se ejecutó en modo offline con `MAVEN_OPTS=-Daether.syncContext.named.factory=noop` para leer la caché Maven del entorno sin usar sus archivos de bloqueo.
+
+| Artefacto | Versión efectiva | Surefire | JaCoCo líneas | JaCoCo ramas |
+|---|---|---:|---:|---:|
+| Padre | `0.1.0-SNAPSHOT` | — | — | — |
+| Contratos | `0.2.0-SNAPSHOT` | Sin suite propia | — | — |
+| Cliente | `1.7.0-SNAPSHOT` | 466 | 2.315/2.409 (96,10 %) | 643/754 (85,28 %) |
+| Servidor | `1.2.0-SNAPSHOT` | 1.000 | 1.083/1.139 (95,08 %) | 487/547 (89,03 %) |
+
+Surefire registró **1.466 pruebas superadas** con **0 fallos, 0 errores y 0 omisiones**. Se mantiene la referencia anterior. La suite de sesiones ejecutó 24 casos. JaCoCo registró 38/38 líneas y 14/14 ramas en el servicio de citas de paciente y su adaptador, y 61/64 líneas y 23/26 ramas en el servicio de sesiones y su clase anidada. La trazabilidad cubre **42/42 niveles Each-Use**. Se ejecutaron las **23 filas Pairwise** y pasó la comprobación de **63/63 pares aplicables**.
+
+El servidor incrementa la versión menor por incorporar sesiones autenticadas. El incremento independiente de contratos y la propuesta **D-0014** quedan pendientes de ratificación. La release objetivo del producto se mantiene en `v0.2.0`.
+
+- **Duplicación.** El intento de ejecutar PMD CPD 3.26.0 con el procedimiento de CU13 falló porque el plugin no estaba en la caché Maven. La conexión a Maven Central falló a través del proxy del entorno. Quedan pendientes los valores de duplicación de cliente, servidor y contratos y la comprobación mediante SonarQube.
+- **Diagramas.** La comprobación estructural de los siete bloques PlantUML pasó. La validación con el motor y el renderizado quedan pendientes. No se encontró una instalación local y falló la conexión mediante el proxy al sitio oficial de PlantUML y a sus releases oficiales.
+- **Alcance.** La autenticación y la persistencia se verificaron en una JVM. Siguen pendientes los acuerdos sobre bajas de CU12 y acceso administrativo al motivo, así como la implementación del cliente CU01. La revisión independiente y la CI del eventual PR están por realizar.
