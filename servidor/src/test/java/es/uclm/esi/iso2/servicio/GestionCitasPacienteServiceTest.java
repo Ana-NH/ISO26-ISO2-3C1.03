@@ -206,6 +206,16 @@ class GestionCitasPacienteServiceTest {
         assertFalse(accion.ejecutar(entorno.paciente, P, "ausente", MOTIVO));
         assertThrows(IllegalArgumentException.class, () -> accion.ejecutar(entorno.paciente, null, "", null));
         assertTrue(accion.ejecutar(entorno.paciente, OTRO, id, "X"));
+        Cita persistida = entorno.paciente.consultarCitas(OTRO).stream()
+                .filter(propia -> id.equals(propia.getIdCita()))
+                .findFirst().orElseThrow();
+        EstadoCita estadoEsperado = switch (accion) {
+            case CONFIRMAR -> EstadoCita.CONFIRMADA;
+            case CAMBIAR -> EstadoCita.CAMBIO_SOLICITADO;
+            case CANCELAR -> EstadoCita.CANCELADA;
+        };
+        assertEquals(estadoEsperado, persistida.getEstado());
+        assertEquals(accion == Accion.CAMBIAR ? "X" : null, persistida.getMotivoCambioPendiente());
     }
 
     @Test

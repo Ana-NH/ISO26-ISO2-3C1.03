@@ -20,11 +20,9 @@ package contratos {
 package servidor {
   class CitasPacienteAdaptador
   interface IdentidadPaciente {
-    +dniPacienteActual() : Optional<String>
+    +identidadActual() : Optional<Principal>
   }
-  class "Identidad de sesión de servidor" as IdentidadSesion
-  class "Registro de sesiones de servidor" as Sesiones
-  class "Principal autenticado" as Principal {
+  class "IdentidadPaciente.Principal" as Principal <<record>> {
     dni : String
     rol : Rol
   }
@@ -36,16 +34,17 @@ package servidor {
   }
   class GestionCitasPacienteService
   class GestionCitasAdministrativasAdaptador
+  interface GestionCitasAdministrativo
   class GestionCitasAdministrativoImpl {
     +asignarCita(idSolicitud, idHueco) : Cita
     +reprogramarCita(idCita, idNuevoHueco) : Cita
     +cancelarCita(idCita) : Cita
   }
   class OperacionesCitas {
-    +confirmarPaciente(dni, idCita) : boolean
-    +solicitarCambioPaciente(dni, idCita, motivo) : boolean
-    +cancelarPaciente(dni, idCita) : boolean
-    +cancelarAdministrativa(idCita) : Cita
+    ~actualizarCitaPaciente(dni : String, idCita : String, permite : Predicate<EstadoCita>, modificar : Consumer<Cita>) : boolean
+    ~cancelarPaciente(dni : String, idCita : String) : boolean
+    ~cancelarAdministrativa(idCita : String) : Cita
+    ~coordinar(operacion : Supplier<T>) : T
   }
   class RepositorioCitas
   class RepositorioSolicitudesEnMemoria
@@ -62,12 +61,24 @@ package servidor {
     motivoCambioPendiente : String [0..1]
   }
   enum EstadoCita
-  class ComposicionCitasAdministrativas {
-    +{static} enMemoria(identidadMedico, catalogo)
-    +{static} enMemoriaConCitasPaciente(identidadMedico, catalogo, sesiones)
+  class ComposicionCitasAdministrativas <<record>> {
+    +citas() : GestionCitasAdministrativas
+    +solicitudes() : SolicitudPruebaDiagnostica
+    +pacientes() : GestionPacientes
+    +agendas() : GestionAgendas
+    +{static} enMemoria(identidadMedico : IdentidadMedico, catalogoTiposPrueba : Predicate<String>) : ComposicionCitasAdministrativas
+    +{static} enMemoriaConCitasPaciente(identidadMedico : IdentidadMedico, catalogoTiposPrueba : Predicate<String>) : ConCitasPaciente
   }
-  class "Composición conjunta" as ComposicionConjunta
+  class "ComposicionCitasAdministrativas.ConCitasPaciente" as ComposicionConjunta <<record>> {
+    +administrativa() : ComposicionCitasAdministrativas
+    +crearContratoPaciente() : Function<IdentidadPaciente, CitasPaciente>
+    +citasPaciente(identidad : IdentidadPaciente) : CitasPaciente
+  }
   class "Servicios de CU06, CU12 y CU14" as Colaboradores
+}
+package "Autenticación efectiva propuesta (pendiente)" {
+  class "Identidad de sesión de servidor" as IdentidadSesion <<pendiente>>
+  class "Registro de sesiones de servidor" as Sesiones <<pendiente>>
 }
 CitasPacienteAdaptador ..|> CitasPaciente
 CitasPacienteAdaptador --> IdentidadPaciente
@@ -76,12 +87,14 @@ CitasPacienteAdaptador ..> CitaPacienteDto
 CitaPacienteDto --> EstadoCitaDto
 IdentidadSesion ..|> IdentidadPaciente
 IdentidadSesion --> Sesiones
-Sesiones --> Principal
+IdentidadPaciente +-- Principal : tipo anidado
+Sesiones ..> Principal
 GestionCitasPacienteService ..|> GestionCitasPaciente
-GestionCitasPacienteService --> RepositorioCitas : consulta
+GestionCitasPacienteService ..> RepositorioCitas : consulta vía OperacionesCitas
 GestionCitasPacienteService --> OperacionesCitas
 GestionCitasAdministrativasAdaptador ..|> GestionCitasAdministrativas
-GestionCitasAdministrativasAdaptador --> GestionCitasAdministrativoImpl
+GestionCitasAdministrativasAdaptador --> GestionCitasAdministrativo
+GestionCitasAdministrativoImpl ..|> GestionCitasAdministrativo
 GestionCitasAdministrativoImpl --> OperacionesCitas : coordinación y cancelación
 GestionCitasAdministrativoImpl --> RepositorioPacientes : alta/reprogramación
 GestionCitasAdministrativoImpl --> RepositorioCitas : consulta y citación
@@ -94,9 +107,10 @@ RepositorioCitas o-- Cita
 Cita --> EstadoCita
 ComposicionCitasAdministrativas ..> GestionCitasAdministrativasAdaptador
 ComposicionCitasAdministrativas ..> OperacionesCitas : instancia compartida
+ComposicionCitasAdministrativas ..> GestionCitasPacienteService : ensambla
 ComposicionCitasAdministrativas ..> ComposicionConjunta : fábrica adicional
 ComposicionConjunta --> ComposicionCitasAdministrativas : composición administrativa
-ComposicionConjunta ..> CitasPacienteAdaptador : crea por sesión
+ComposicionConjunta ..> CitasPacienteAdaptador : crea con el proveedor recibido
 ComposicionCitasAdministrativas ..> Colaboradores : ensambla
 Colaboradores --> RepositorioSolicitudesEnMemoria : CU06
 Colaboradores --> RepositorioPacientes : CU12 y CU06
@@ -130,9 +144,10 @@ participant "IdentidadPaciente" as I
 participant "GestionCitasPacienteService" as S
 participant "RepositorioCitas" as R
 Paciente -> A : consultarCitas()
-A -> I : resolver DNI de sesión vigente con rol PACIENTE
-alt Sin sesión válida o rol incorrecto
-  A --> Paciente : acceso denegado
+A -> I : identidadActual()
+I --> A : Optional<Principal>
+alt Sin principal, rol distinto de PACIENTE o DNI inválido
+  A --> Paciente : SecurityException
 else Identidad autorizada
   A -> S : consultarCitas(dni verificado)
   S -> R : consultarPorPaciente(dni)
@@ -151,16 +166,17 @@ participant "GestionCitasPacienteService" as S
 participant "OperacionesCitas" as O
 participant "RepositorioCitas" as R
 Paciente -> A : confirmarCita(idCita)
-A -> I : resolver DNI autorizado
-break Sesión inválida o rol incorrecto
-  A --> Paciente : acceso denegado
+A -> I : identidadActual()
+I --> A : Optional<Principal>
+break Sin principal, rol distinto de PACIENTE o DNI inválido
+  A --> Paciente : SecurityException
 end
 A -> S : confirmarCita(dni, idCita)
 break Identificador nulo o en blanco
   S --> A : IllegalArgumentException
   A --> Paciente : entrada inválida
 end
-S -> O : confirmarPaciente(dni, idCita)
+S -> O : actualizarCitaPaciente(dni, idCita, permite, modificar)
 critical Monitor de citas (único repositorio necesario)
   O -> R : buscarPorId(idCita)
   alt Inexistente, ajena o estado distinto de PROGRAMADA
@@ -188,16 +204,17 @@ participant "GestionCitasPacienteService" as S
 participant "OperacionesCitas" as O
 participant "RepositorioCitas" as R
 Paciente -> A : solicitarCambioCita(idCita, motivo)
-A -> I : resolver DNI autorizado
-break Sesión inválida o rol incorrecto
-  A --> Paciente : acceso denegado
+A -> I : identidadActual()
+I --> A : Optional<Principal>
+break Sin principal, rol distinto de PACIENTE o DNI inválido
+  A --> Paciente : SecurityException
 end
 A -> S : solicitarCambioCita(dni, idCita, motivo)
 break Identificador o motivo nulo o en blanco
   S --> A : IllegalArgumentException
   A --> Paciente : entrada inválida
 end
-S -> O : solicitarCambioPaciente(dni, idCita, motivo)
+S -> O : actualizarCitaPaciente(dni, idCita, permite, modificar)
 critical Monitor de citas (único repositorio necesario)
   O -> R : buscarPorId(idCita)
   alt Inexistente, ajena o estado no permitido
@@ -232,9 +249,10 @@ participant "RepositorioAgendasMedicos" as H
 participant "RepositorioSolicitudesEnMemoria" as P
 participant "RepositorioCitas" as R
 Paciente -> A : cancelarCita(idCita)
-A -> I : resolver DNI autorizado
-break Sesión inválida o rol incorrecto
-  A --> Paciente : acceso denegado
+A -> I : identidadActual()
+I --> A : Optional<Principal>
+break Sin principal, rol distinto de PACIENTE o DNI inválido
+  A --> Paciente : SecurityException
 end
 A -> S : cancelarCita(dni, idCita)
 break Identificador nulo o en blanco

@@ -5,7 +5,7 @@ import java.util.List;
 public interface GestionCitasPaciente {
 
     /**
-     * Devuelve la lista de citas programadas para un paciente concreto.
+     * Devuelve las citas de un paciente concreto, incluido su histórico.
      *
      * @param dniPaciente DNI del paciente (no nulo ni en blanco).
      * @return Lista de citas del paciente (vacía si no tiene citas).
