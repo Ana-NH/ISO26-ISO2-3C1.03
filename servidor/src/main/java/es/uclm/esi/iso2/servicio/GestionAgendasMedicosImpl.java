@@ -3,9 +3,11 @@ package es.uclm.esi.iso2.servicio;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import es.uclm.esi.iso2.modelo.EstadoHueco;
 import es.uclm.esi.iso2.modelo.HuecoAgenda;
@@ -33,7 +35,11 @@ public class GestionAgendasMedicosImpl implements GestionAgendasMedicos {
                     "El identificador del médico y la fecha son obligatorios.");
         }
 
-        return repositorio.consultarPorMedicoYFecha(idMedico, fecha);
+        synchronized (repositorio) {
+            return repositorio.consultarPorMedicoYFecha(idMedico, fecha).stream()
+                    .map(HuecoAgenda::new)
+                    .collect(Collectors.toCollection(ArrayList::new));
+        }
     }
 
     @Override
@@ -52,23 +58,22 @@ public class GestionAgendasMedicosImpl implements GestionAgendasMedicos {
                     "La hora de fin debe ser posterior a la hora de inicio.");
         }
 
-        List<HuecoAgenda> agenda =
-                repositorio.consultarPorMedicoYFecha(idMedico, fecha);
+        synchronized (repositorio) {
+            List<HuecoAgenda> agenda = repositorio.consultarPorMedicoYFecha(idMedico, fecha);
 
-        for (HuecoAgenda hueco : agenda) {
-            if (horaInicio.isBefore(hueco.getHoraFin())
-                    && horaFin.isAfter(hueco.getHoraInicio())) {
-                throw new IllegalArgumentException(
-                        "El hueco se solapa con otro existente.");
+            for (HuecoAgenda hueco : agenda) {
+                if (horaInicio.isBefore(hueco.getHoraFin())
+                        && horaFin.isAfter(hueco.getHoraInicio())) {
+                    throw new IllegalArgumentException(
+                            "El hueco se solapa con otro existente.");
+                }
             }
+
+            HuecoAgenda nuevoHueco = new HuecoAgenda(
+                    generarIdHueco(), idMedico, fecha, horaInicio, horaFin);
+            repositorio.guardar(new HuecoAgenda(nuevoHueco));
+            return nuevoHueco;
         }
-
-        HuecoAgenda nuevoHueco = new HuecoAgenda(
-                generarIdHueco(), idMedico, fecha, horaInicio, horaFin);
-
-        repositorio.guardar(nuevoHueco);
-
-        return nuevoHueco;
     }
 
     @Override
@@ -80,17 +85,16 @@ public class GestionAgendasMedicosImpl implements GestionAgendasMedicos {
                     "El identificador del hueco y el motivo son obligatorios.");
         }
 
-        HuecoAgenda hueco = buscarHueco(idHueco);
-
-        if (hueco.getEstado() == EstadoHueco.OCUPADO) {
-            throw new IllegalArgumentException(
-                    "No se puede bloquear un hueco ocupado.");
+        synchronized (repositorio) {
+            HuecoAgenda hueco = new HuecoAgenda(buscarHueco(idHueco));
+            if (hueco.getEstado() == EstadoHueco.OCUPADO) {
+                throw new IllegalArgumentException(
+                        "No se puede bloquear un hueco ocupado.");
+            }
+            hueco.setEstado(EstadoHueco.BLOQUEADO);
+            repositorio.guardar(hueco);
+            return true;
         }
-
-        hueco.setEstado(EstadoHueco.BLOQUEADO);
-        repositorio.guardar(hueco);
-
-        return true;
     }
 
     @Override
@@ -101,17 +105,16 @@ public class GestionAgendasMedicosImpl implements GestionAgendasMedicos {
                     "El identificador del hueco es obligatorio.");
         }
 
-        HuecoAgenda hueco = buscarHueco(idHueco);
-
-        if (hueco.getEstado() != EstadoHueco.BLOQUEADO) {
-            throw new IllegalArgumentException(
-                    "Solo se pueden desbloquear huecos bloqueados.");
+        synchronized (repositorio) {
+            HuecoAgenda hueco = new HuecoAgenda(buscarHueco(idHueco));
+            if (hueco.getEstado() != EstadoHueco.BLOQUEADO) {
+                throw new IllegalArgumentException(
+                        "Solo se pueden desbloquear huecos bloqueados.");
+            }
+            hueco.setEstado(EstadoHueco.DISPONIBLE);
+            repositorio.guardar(hueco);
+            return true;
         }
-
-        hueco.setEstado(EstadoHueco.DISPONIBLE);
-        repositorio.guardar(hueco);
-
-        return true;
     }
 
     private HuecoAgenda buscarHueco(String idHueco) {

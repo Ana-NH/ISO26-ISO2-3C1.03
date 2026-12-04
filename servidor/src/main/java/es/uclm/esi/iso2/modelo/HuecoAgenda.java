@@ -28,6 +28,12 @@ public class HuecoAgenda {
         this.idCitaAsociada = null;
     }
 
+    public HuecoAgenda(HuecoAgenda original) {
+        this(original.idHueco, original.idMedico, original.fecha, original.horaInicio, original.horaFin);
+        this.estado = original.estado;
+        this.idCitaAsociada = original.idCitaAsociada;
+    }
+
     public String getIdHueco() { return idHueco; }
     public String getIdMedico() { return idMedico; }
     public LocalDate getFecha() { return fecha; }

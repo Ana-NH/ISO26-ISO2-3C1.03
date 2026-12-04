@@ -645,7 +645,9 @@ class GestionAgendasMedicosTest {
         // Preparar
         cargarAgendaBase();
         if (estadoInicial == EstadoHueco.BLOQUEADO) {
-            repositorio.buscarPorId("H-001").setEstado(EstadoHueco.BLOQUEADO);
+            HuecoAgenda hueco = repositorio.buscarPorId("H-001");
+            hueco.setEstado(EstadoHueco.BLOQUEADO);
+            repositorio.guardar(hueco);
         }
 
         // Ejecutar / Comprobar
