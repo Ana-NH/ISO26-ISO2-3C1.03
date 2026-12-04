@@ -52,7 +52,7 @@ public final class GestionAgendasAdaptador implements GestionAgendas {
         return servicio.desbloquearHuecoAgenda(idHueco);
     }
 
-    private static HuecoAgendaDto aDto(HuecoAgenda hueco) {
+    static HuecoAgendaDto aDto(HuecoAgenda hueco) {
 
         EstadoHuecoDto estado = switch (hueco.getEstado()) {
             case DISPONIBLE -> EstadoHuecoDto.DISPONIBLE;

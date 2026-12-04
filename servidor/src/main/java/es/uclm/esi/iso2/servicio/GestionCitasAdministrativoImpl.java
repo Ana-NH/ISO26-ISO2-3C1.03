@@ -1,6 +1,8 @@
 package es.uclm.esi.iso2.servicio;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -28,6 +30,29 @@ public class GestionCitasAdministrativoImpl implements GestionCitasAdministrativ
         this.solicitudes = Objects.requireNonNull(solicitudes, "El repositorio de solicitudes es obligatorio.");
         this.pacientes = Objects.requireNonNull(pacientes, "El repositorio de pacientes es obligatorio.");
         this.agendas = Objects.requireNonNull(agendas, "El repositorio de agendas es obligatorio.");
+    }
+
+    @Override
+    public List<SolicitudPrueba> consultarSolicitudesPendientes(String dniPaciente) {
+        validarId(dniPaciente, "paciente (DNI)");
+        return solicitudes.consultarPorPacienteYEstado(dniPaciente, SolicitudPrueba.PENDIENTE_CITACION);
+    }
+
+    @Override
+    public List<Cita> consultarCitasPorPaciente(String dniPaciente) {
+        validarId(dniPaciente, "paciente (DNI)");
+        return citas.consultarPorPaciente(dniPaciente);
+    }
+
+    @Override
+    public List<HuecoAgenda> consultarHuecosDisponibles(String idMedico, LocalDate fecha) {
+        validarId(idMedico, "médico");
+        if (fecha == null) {
+            throw new IllegalArgumentException("La fecha es obligatoria.");
+        }
+        return agendas.consultarPorMedicoYFecha(idMedico, fecha).stream()
+                .filter(GestionCitasAdministrativoImpl::estaDisponible)
+                .toList();
     }
 
     @Override
@@ -168,10 +193,14 @@ public class GestionCitasAdministrativoImpl implements GestionCitasAdministrativ
 
     private HuecoAgenda buscarHuecoDisponible(String idHueco) {
         HuecoAgenda hueco = agendas.buscarPorId(idHueco);
-        if (hueco == null || hueco.getEstado() != EstadoHueco.DISPONIBLE || hueco.getIdCitaAsociada() != null) {
+        if (!estaDisponible(hueco)) {
             throw new IllegalArgumentException("El hueco debe existir y estar disponible sin cita asociada.");
         }
         return new HuecoAgenda(hueco);
+    }
+
+    private static boolean estaDisponible(HuecoAgenda hueco) {
+        return hueco != null && hueco.getEstado() == EstadoHueco.DISPONIBLE && hueco.getIdCitaAsociada() == null;
     }
 
     private HuecoAgenda buscarHuecoDeLaCita(Cita cita) {

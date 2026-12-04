@@ -18,4 +18,6 @@ public interface RepositorioSolicitudes {
     void actualizar(SolicitudPrueba solicitud);
 
     List<SolicitudPrueba> consultarPorMedico(String idMedico);
+
+    List<SolicitudPrueba> consultarPorPacienteYEstado(String dniPaciente, String estado);
 }
