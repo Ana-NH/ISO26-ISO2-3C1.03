@@ -66,6 +66,15 @@ public class RepositorioSolicitudesEnMemoria implements RepositorioSolicitudes {
                 .toList();
     }
 
+    @Override
+    public synchronized List<SolicitudPrueba> consultarPorPacienteYEstado(String dniPaciente, String estado) {
+        return solicitudes.values().stream()
+                .filter(solicitud -> solicitud.getDniPaciente().equals(dniPaciente)
+                        && Objects.equals(solicitud.getEstado(), estado))
+                .map(SolicitudPrueba::new)
+                .toList();
+    }
+
     /** Restaura una solicitud existente si falla una escritura coordinada. */
     public final synchronized void restaurar(SolicitudPrueba original) {
         solicitudes.put(original.getIdSolicitud(), new SolicitudPrueba(original));

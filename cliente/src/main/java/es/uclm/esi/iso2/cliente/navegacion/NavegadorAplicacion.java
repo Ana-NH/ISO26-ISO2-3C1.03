@@ -22,6 +22,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_INICIO_SESION = "inicio-sesion";
     private static final String TARJETA_GESTION_PACIENTES = "gestion-pacientes";
     private static final String TARJETA_GESTION_AGENDAS = "gestion-agendas";
+    private static final String TARJETA_GESTION_CITAS = "gestion-citas";
     private static final String TARJETA_CONFIGURACION_PARAMETROS = "configuracion-parametros";
     private static final String TARJETA_GESTION_INTEGRACIONES = "gestion-integraciones";
     private static final String TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA = "solicitud-prueba-diagnostica";
@@ -37,6 +38,7 @@ public class NavegadorAplicacion {
     private String tarjetaActual;
     private Runnable alSalirGestionPacientes;
     private Runnable alSalirGestionAgendas;
+    private Runnable alSalirGestionCitas;
     private Runnable alSalirConfiguracionParametros;
     private Runnable alSalirGestionIntegraciones;
     private Runnable alSalirSolicitudPruebaDiagnostica;
@@ -193,6 +195,46 @@ public class NavegadorAplicacion {
         panelPrincipal.add(tarjeta, TARJETA_GESTION_AGENDAS);
     }
 
+    /** Registra en el EDT la pantalla CU13 y sus acciones de entrada y salida. */
+    public void registrarGestionCitasAdministrativas(JPanel vista, BooleanSupplier accesoAdministrativo,
+            Runnable alEntrar, Runnable alSalir) {
+        if (alSalirGestionCitas != null) {
+            throw new IllegalStateException("La gestión de citas ya está registrada");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(accesoAdministrativo);
+        Objects.requireNonNull(alEntrar);
+        alSalirGestionCitas = Objects.requireNonNull(alSalir);
+
+        JButton gestionarCitas = new JButton("Gestionar citas");
+        gestionarCitas.addActionListener(evento -> {
+            if (tarjetasPorRol.get(Rol.ADMINISTRATIVO).equals(tarjetaActual) && accesoAdministrativo.getAsBoolean()) {
+                alEntrar.run();
+                mostrarTarjeta(TARJETA_GESTION_CITAS);
+            }
+        });
+        accionesAdministrativo.add(gestionarCitas);
+
+        JButton volver = new JButton("Volver al área administrativa");
+        volver.addActionListener(evento -> {
+            if (TARJETA_GESTION_CITAS.equals(tarjetaActual)) {
+                if (accesoAdministrativo.getAsBoolean()) {
+                    mostrarVistaSegunRol(Rol.ADMINISTRATIVO);
+                } else {
+                    mostrarInicioSesion();
+                }
+            }
+        });
+        JPanel cabecera = new JPanel();
+        cabecera.setOpaque(false);
+        cabecera.add(volver);
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.setBackground(Color.WHITE);
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+        panelPrincipal.add(tarjeta, TARJETA_GESTION_CITAS);
+    }
+
     /** Registra en el EDT la pantalla CU17 y sus acciones de entrada y salida. */
     public void registrarConfiguracionParametros(JPanel vista, BooleanSupplier accesoAdministrador,
             Runnable alEntrar, Runnable alSalir) {
@@ -328,6 +370,9 @@ public class NavegadorAplicacion {
         if (TARJETA_GESTION_AGENDAS.equals(tarjetaActual)
                 && !TARJETA_GESTION_AGENDAS.equals(nombreTarjeta)) {
             alSalirGestionAgendas.run();
+        }
+        if (TARJETA_GESTION_CITAS.equals(tarjetaActual) && !TARJETA_GESTION_CITAS.equals(nombreTarjeta)) {
+            alSalirGestionCitas.run();
         }
         if (TARJETA_CONFIGURACION_PARAMETROS.equals(tarjetaActual)
                 && !TARJETA_CONFIGURACION_PARAMETROS.equals(nombreTarjeta)) {

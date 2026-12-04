@@ -5,6 +5,7 @@ import es.uclm.esi.iso2.modelo.SolicitudPrueba;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 public class RepositorioSolicitudesMock implements RepositorioSolicitudes {
@@ -89,6 +90,16 @@ public class RepositorioSolicitudesMock implements RepositorioSolicitudes {
         comprobarDisponibilidad();
         return solicitudes.stream()
                 .filter(solicitud -> solicitud.getIdMedico().equals(idMedico))
+                .toList();
+    }
+
+    @Override
+    public List<SolicitudPrueba> consultarPorPacienteYEstado(String dniPaciente, String estado) {
+        comprobarDisponibilidad();
+        return solicitudes.stream()
+                .filter(solicitud -> solicitud.getDniPaciente().equals(dniPaciente)
+                        && Objects.equals(solicitud.getEstado(), estado))
+                .map(SolicitudPrueba::new)
                 .toList();
     }
 

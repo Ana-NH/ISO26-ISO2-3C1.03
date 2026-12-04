@@ -1,0 +1,386 @@
+@startuml CU13-diseno-cliente
+title CU13 - Gestión administrativa de citas (cliente)\nConstrucción - Iteración 2 - v0.2.0
+!pragma layout smetana
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "Cliente Swing" {
+    class AplicacionCliente {
+        - gestionCitas : GestionCitasAdministrativas
+        + {static} conGestionCitasAdministrativas(autenticacion, gestionCitas) : AplicacionCliente
+        + {static} conGestionCitasAdministrativas(autenticacion, gestionCitas, solicitudes, pacientes, agendas) : AplicacionCliente
+        ~ crearNavegador() : NavegadorAplicacion
+    }
+    class NavegadorAplicacion {
+        - gestorTarjetas : CardLayout
+        - tarjetaActual : String
+        - alSalirGestionCitas : Runnable
+        + registrarGestionCitasAdministrativas(vista, accesoAdministrativo, alEntrar, alSalir)
+        + mostrarInicioSesion()
+        + mostrarVistaSegunRol(rol : Rol) : boolean
+        - mostrarTarjeta(nombreTarjeta : String)
+    }
+    class ControladorAutenticacion {
+        + getSesionActual() : Optional<SesionUsuario>
+    }
+    class SesionUsuario <<record>> {
+        rol : Rol
+    }
+    class VistaGestionCitasAdministrativas <<Vista MVC>> {
+        + leerDni() : String
+        + leerIdMedico() : String
+        + leerFecha() : String
+        + mostrarPaciente(resultado : PacienteConsultado)
+        + mostrarAgenda(resultado : AgendaConsultada)
+        + confirmarCancelacion(cita : CitaDto) : boolean
+        + limpiar()
+    }
+    class ControladorGestionCitasAdministrativas <<Controlador MVC>> {
+        - sesionDeLaVista : SesionUsuario
+        - contexto : long
+        - operacionEnCurso : boolean
+        - confirmando : boolean
+        + iniciar()
+        + activar()
+        + desactivar()
+        - buscarPaciente()
+        - buscarHuecos()
+        - asignar()
+        - reprogramar()
+        - cancelar()
+        - ejecutar(llamada, alCompletar, rechazo, fallo)
+        - refrescar(dni, agenda) : Actualizacion
+    }
+    class EstadoGestionCitasAdministrativas <<Modelo de presentación>> {
+        + paciente() : PacienteConsultado
+        + agenda() : AgendaConsultada
+        + limpiar()
+    }
+    class PacienteConsultado <<record>> {
+        dni : String
+        solicitudes : List<SolicitudPendienteDto>
+        citas : List<CitaDto>
+    }
+    class AgendaConsultada <<record>> {
+        idMedico : String
+        fecha : LocalDate
+        huecos : List<HuecoAgendaDto>
+    }
+    class JPanel <<Swing>>
+    class SwingWorker <<Swing>>
+}
+
+package "Contratos compartidos" {
+    interface GestionCitasAdministrativas {
+        + consultarSolicitudesPendientes(dniPaciente) : List<SolicitudPendienteDto>
+        + consultarCitasPorPaciente(dniPaciente) : List<CitaDto>
+        + consultarHuecosDisponibles(idMedico, fecha) : List<HuecoAgendaDto>
+        + asignarCita(idSolicitud, idHueco) : CitaDto
+        + reprogramarCita(idCita, idNuevoHueco) : CitaDto
+        + cancelarCita(idCita) : CitaDto
+    }
+    class SolicitudPendienteDto <<record>> {
+        idSolicitud : String
+        dniPaciente : String
+        idMedicoSolicitante : String
+        codigoTipoPrueba : String
+        prioridad : PrioridadDto
+        fechaSolicitud : LocalDateTime
+    }
+    class CitaDto <<record>> {
+        idCita : String
+        dniPaciente : String
+        idSolicitud : String
+        idHueco : String
+        fecha : LocalDateTime
+        tipoPrueba : String
+        estado : EstadoCitaDto
+    }
+    enum EstadoCitaDto {
+        PROGRAMADA
+        CONFIRMADA
+        CAMBIO_SOLICITADO
+        CANCELADA
+        REALIZADA
+    }
+    class HuecoAgendaDto <<record · CU14>>
+}
+
+package "Servidor" {
+    class GestionCitasAdministrativasAdaptador
+    interface GestionCitasAdministrativo
+    class GestionCitasAdministrativoImpl
+    class ComposicionCitasAdministrativas <<record>> {
+        citas : GestionCitasAdministrativas
+        solicitudes : SolicitudPruebaDiagnostica
+        pacientes : GestionPacientes
+        agendas : GestionAgendas
+        + {static} enMemoria(identidadMedico, catalogoTiposPrueba) : ComposicionCitasAdministrativas
+    }
+}
+
+AplicacionCliente ..> NavegadorAplicacion : compone
+AplicacionCliente ..> ControladorAutenticacion : crea
+AplicacionCliente ..> ControladorGestionCitasAdministrativas : inyecta contrato y proveedor de sesión
+AplicacionCliente --> "0..1" GestionCitasAdministrativas
+NavegadorAplicacion ..> VistaGestionCitasAdministrativas : tarjeta CU13
+NavegadorAplicacion ..> ControladorGestionCitasAdministrativas : activar / desactivar
+ControladorAutenticacion --> "0..1" SesionUsuario
+VistaGestionCitasAdministrativas --|> JPanel
+ControladorGestionCitasAdministrativas --> "1" VistaGestionCitasAdministrativas
+ControladorGestionCitasAdministrativas --> "1" GestionCitasAdministrativas
+ControladorGestionCitasAdministrativas --> "0..1" SesionUsuario : sesión de la vista
+ControladorGestionCitasAdministrativas *-- "1" EstadoGestionCitasAdministrativas
+ControladorGestionCitasAdministrativas ..> SwingWorker : crea por operación
+EstadoGestionCitasAdministrativas --> "0..1" PacienteConsultado
+EstadoGestionCitasAdministrativas --> "0..1" AgendaConsultada
+VistaGestionCitasAdministrativas ..> PacienteConsultado
+VistaGestionCitasAdministrativas ..> AgendaConsultada
+PacienteConsultado --> "0..*" SolicitudPendienteDto
+PacienteConsultado --> "0..*" CitaDto
+AgendaConsultada --> "0..*" HuecoAgendaDto
+CitaDto --> EstadoCitaDto
+GestionCitasAdministrativasAdaptador ..|> GestionCitasAdministrativas
+GestionCitasAdministrativasAdaptador --> "1" GestionCitasAdministrativo
+GestionCitasAdministrativoImpl ..|> GestionCitasAdministrativo
+ComposicionCitasAdministrativas ..> GestionCitasAdministrativasAdaptador : crea
+ComposicionCitasAdministrativas ..> GestionCitasAdministrativoImpl : crea
+
+note right of NavegadorAplicacion
+  La entrada exige tarjeta administrativa
+  y sesión con rol ADMINISTRATIVO.
+  El control es gráfico.
+end note
+note bottom of ComposicionCitasAdministrativas
+  CU06 y CU13 comparten solicitudes.
+  CU06, CU12 y CU13 comparten pacientes.
+  CU13 y CU14 comparten agendas.
+  Los contratos de la composición en memoria
+  se invocan en el mismo proceso.
+end note
+@enduml
+
+@startuml CU13-consulta-cliente
+title CU13 - Consulta de paciente y agenda (cliente)
+actor Administrativo as A
+participant VistaGestionCitasAdministrativas as V
+participant ControladorGestionCitasAdministrativas as C
+participant "SwingWorker" as W
+participant "GestionCitasAdministrativasAdaptador\n(GestionCitasAdministrativas)" as D
+participant "GestionCitasAdministrativoImpl\n(GestionCitasAdministrativo)" as S
+A -> V : Buscar por DNI o Buscar huecos
+V -> C : buscarPaciente() o buscarHuecos()
+alt Sesión vigente, sin operación en curso y filtros válidos
+    C -> V : Limpiar listado consultado y bloquear controles
+    C -> W : execute() [EDT]
+    group doInBackground() - hilo de trabajo
+        alt Consulta por DNI
+W -> D : consultarSolicitudesPendientes(dni)
+D -> S : consultarSolicitudesPendientes(dni)
+S --> D : entidades de dominio
+D --> W : List<SolicitudPendienteDto>
+W -> D : consultarCitasPorPaciente(dni)
+D -> S : consultarCitasPorPaciente(dni)
+S --> D : entidades de dominio
+D --> W : List<CitaDto>
+        else Consulta de huecos por médico y fecha
+W -> D : consultarHuecosDisponibles(idMedico, fecha)
+D -> S : consultarHuecosDisponibles(idMedico, fecha)
+S --> D : entidades de dominio
+D --> W : List<HuecoAgendaDto>
+        end
+    end
+    W -> C : done() [EDT]
+    alt Contexto cambiado o sesión anterior
+        note right of C : Descarta la respuesta.\nLimpia la vista si perdió el acceso.
+    else Respuesta vigente
+        alt Consulta correcta
+            C -> V : mostrarPaciente(resultado) o mostrarAgenda(resultado)
+        else Rechazo funcional o fallo técnico
+            C -> V : mostrarMensaje(texto, true)
+        end
+    end
+    C -> V : Actualizar controles al finalizar
+else Filtros inválidos, operación pendiente o sin acceso
+    note right of C : Informa de los errores de entrada o acceso.\nNo inicia una segunda operación.
+end
+@enduml
+
+@startuml CU13-asignacion-cliente
+title CU13 - Asignar (cliente)
+actor Administrativo as A
+participant VistaGestionCitasAdministrativas as V
+participant ControladorGestionCitasAdministrativas as C
+participant "SwingWorker" as W
+participant "GestionCitasAdministrativasAdaptador\n(GestionCitasAdministrativas)" as D
+participant "GestionCitasAdministrativoImpl\n(GestionCitasAdministrativo)" as S
+A -> V : Asignar cita
+V -> C : asignar()
+alt Sesión vigente, sin operación en curso y solicitud y hueco seleccionados
+    C -> V : Vaciar listados y selecciones y bloquear controles
+    C -> W : execute() [EDT]
+    group doInBackground() - hilo de trabajo
+        W -> D : asignarCita(idSolicitud, idHueco)
+        D -> S : asignarCita(idSolicitud, idHueco)
+        alt Escritura confirmada
+            note right of S : Cita PROGRAMADA, solicitud CITADA\ny hueco ocupado.
+            S --> D : Cita
+            D --> W : CitaDto
+            group Refrescar paciente
+W -> D : consultarSolicitudesPendientes(dni)
+D -> S : consultarSolicitudesPendientes(dni)
+S --> D : entidades de dominio
+D --> W : List<SolicitudPendienteDto>
+W -> D : consultarCitasPorPaciente(dni)
+D -> S : consultarCitasPorPaciente(dni)
+S --> D : entidades de dominio
+D --> W : List<CitaDto>
+                note over W,D : Si falla alguna consulta del paciente,\nse conserva el aviso y se intenta refrescar la agenda.
+            end
+            opt Agenda consultada previamente
+W -> D : consultarHuecosDisponibles(idMedico, fecha)
+D -> S : consultarHuecosDisponibles(idMedico, fecha)
+S --> D : entidades de dominio
+D --> W : List<HuecoAgendaDto>
+                note over W,D : Un fallo de agenda conserva el resultado válido\ndel paciente y añade su propio aviso.
+            end
+        else Rechazo funcional o fallo técnico de escritura
+            S --> D : Excepción
+            D --> W : Excepción
+        end
+    end
+    W -> C : done() [EDT]
+    alt Contexto cambiado o sesión anterior
+        note right of C : Descarta la respuesta.\nLimpia la vista si perdió el acceso.
+    else Escritura confirmada con contexto vigente
+        C -> V : Publicar listados recuperados y avisos de refresco
+    else Escritura rechazada o resultado técnico incierto
+        C -> V : mostrarMensaje(texto, true)
+    end
+    C -> V : Actualizar controles al finalizar
+else Sin acceso, operación pendiente o selección incompleta
+    note right of C : No se inicia la escritura.
+end
+@enduml
+
+@startuml CU13-reprogramacion-cliente
+title CU13 - Reprogramar (cliente)
+actor Administrativo as A
+participant VistaGestionCitasAdministrativas as V
+participant ControladorGestionCitasAdministrativas as C
+participant "SwingWorker" as W
+participant "GestionCitasAdministrativasAdaptador\n(GestionCitasAdministrativas)" as D
+participant "GestionCitasAdministrativoImpl\n(GestionCitasAdministrativo)" as S
+A -> V : Reprogramar cita
+V -> C : reprogramar()
+alt Sesión vigente, sin operación en curso y cita y hueco seleccionados
+    C -> V : Vaciar listados y selecciones y bloquear controles
+    C -> W : execute() [EDT]
+    group doInBackground() - hilo de trabajo
+        W -> D : reprogramarCita(idCita, idNuevoHueco)
+        D -> S : reprogramarCita(idCita, idNuevoHueco)
+        alt Escritura confirmada
+            note right of S : Conserva el ID y restablece PROGRAMADA.\nLibera el origen y ocupa el destino.
+            S --> D : Cita
+            D --> W : CitaDto
+            group Refrescar paciente
+W -> D : consultarSolicitudesPendientes(dni)
+D -> S : consultarSolicitudesPendientes(dni)
+S --> D : entidades de dominio
+D --> W : List<SolicitudPendienteDto>
+W -> D : consultarCitasPorPaciente(dni)
+D -> S : consultarCitasPorPaciente(dni)
+S --> D : entidades de dominio
+D --> W : List<CitaDto>
+                note over W,D : Si falla alguna consulta del paciente,\nse conserva el aviso y se intenta refrescar la agenda.
+            end
+            opt Agenda consultada previamente
+W -> D : consultarHuecosDisponibles(idMedico, fecha)
+D -> S : consultarHuecosDisponibles(idMedico, fecha)
+S --> D : entidades de dominio
+D --> W : List<HuecoAgendaDto>
+                note over W,D : Un fallo de agenda conserva el resultado válido\ndel paciente y añade su propio aviso.
+            end
+        else Rechazo funcional o fallo técnico de escritura
+            S --> D : Excepción
+            D --> W : Excepción
+        end
+    end
+    W -> C : done() [EDT]
+    alt Contexto cambiado o sesión anterior
+        note right of C : Descarta la respuesta.\nLimpia la vista si perdió el acceso.
+    else Escritura confirmada con contexto vigente
+        C -> V : Publicar listados recuperados y avisos de refresco
+    else Escritura rechazada o resultado técnico incierto
+        C -> V : mostrarMensaje(texto, true)
+    end
+    C -> V : Actualizar controles al finalizar
+else Sin acceso, operación pendiente o selección incompleta
+    note right of C : No se inicia la escritura.
+end
+@enduml
+
+@startuml CU13-cancelacion-cliente
+title CU13 - Cancelar (cliente)
+actor Administrativo as A
+participant VistaGestionCitasAdministrativas as V
+participant ControladorGestionCitasAdministrativas as C
+participant "SwingWorker" as W
+participant "GestionCitasAdministrativasAdaptador\n(GestionCitasAdministrativas)" as D
+participant "GestionCitasAdministrativoImpl\n(GestionCitasAdministrativo)" as S
+A -> V : Cancelar cita
+V -> C : cancelar()
+alt Sesión vigente, sin operación en curso y cita seleccionada
+    C -> V : confirmarCancelacion(cita)
+    V -> A : Confirmar cancelación
+    A --> V : Sí / No
+    V --> C : decisión
+    alt Confirmación vigente y misma cita seleccionada
+    C -> V : Vaciar listados y selecciones y bloquear controles
+    C -> W : execute() [EDT]
+    group doInBackground() - hilo de trabajo
+        W -> D : cancelarCita(idCita)
+        D -> S : cancelarCita(idCita)
+        alt Escritura confirmada
+            note right of S : Conserva la cita CANCELADA en el histórico,\nlibera su hueco y devuelve la solicitud a PENDIENTE_CITACION.
+            S --> D : Cita
+            D --> W : CitaDto
+            group Refrescar paciente
+W -> D : consultarSolicitudesPendientes(dni)
+D -> S : consultarSolicitudesPendientes(dni)
+S --> D : entidades de dominio
+D --> W : List<SolicitudPendienteDto>
+W -> D : consultarCitasPorPaciente(dni)
+D -> S : consultarCitasPorPaciente(dni)
+S --> D : entidades de dominio
+D --> W : List<CitaDto>
+                note over W,D : Si falla alguna consulta del paciente,\nse conserva el aviso y se intenta refrescar la agenda.
+            end
+            opt Agenda consultada previamente
+W -> D : consultarHuecosDisponibles(idMedico, fecha)
+D -> S : consultarHuecosDisponibles(idMedico, fecha)
+S --> D : entidades de dominio
+D --> W : List<HuecoAgendaDto>
+                note over W,D : Un fallo de agenda conserva el resultado válido\ndel paciente y añade su propio aviso.
+            end
+        else Rechazo funcional o fallo técnico de escritura
+            S --> D : Excepción
+            D --> W : Excepción
+        end
+    end
+    W -> C : done() [EDT]
+    alt Contexto cambiado o sesión anterior
+        note right of C : Descarta la respuesta.\nLimpia la vista si perdió el acceso.
+    else Escritura confirmada con contexto vigente
+        C -> V : Publicar listados recuperados y avisos de refresco
+    else Escritura rechazada o resultado técnico incierto
+        C -> V : mostrarMensaje(texto, true)
+    end
+    C -> V : Actualizar controles al finalizar
+    else Rechazo del diálogo o confirmación obsoleta
+        note right of C : No se llama a cancelarCita.
+    end
+else Sin acceso, operación pendiente o selección incompleta
+    note right of C : No se inicia la escritura.
+end
+@enduml
