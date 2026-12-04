@@ -9,6 +9,7 @@
 | Issue | #92 |
 | Fase e iteración | Construcción, iteración 2 |
 | Release objetivo | v0.2.0 |
+| Versiones Maven para el PR | Cliente `1.7.0-SNAPSHOT`, servidor `1.1.0-SNAPSHOT`, contratos y padre `0.1.0-SNAPSHOT` |
 | Referencia de integración | `f71b08f` |
 
 Las búsquedas permiten seleccionar solicitudes, citas y huecos y comprobar los efectos de las escrituras. La verificación abarca los contratos y DTO, el adaptador, las consultas del servidor, el MVC Swing, la navegación y la composición con CU00, CU06, CU12 y CU14.
@@ -126,7 +127,7 @@ Cero fallos, errores u omisiones. Líneas al menos 75 %, con objetivo superior a
 
 ## 10. Resultados de ejecución
 
-Verificación de cierre del 04/12/2026 con Java 21.0.13.1 y Maven 3.9.16. Se verificaron el cliente `1.6.0-SNAPSHOT`, el servidor `1.1.0-SNAPSHOT` y los contratos `0.1.0-SNAPSHOT`. El cliente `1.7.0-SNAPSHOT` sigue pendiente de coordinación según la issue #92. `mvn -Djava.awt.headless=true clean verify` terminó con `BUILD SUCCESS`. Los XML de Surefire registran los siguientes resultados.
+Verificación definitiva del 04/12/2026 con Java 21.0.13.1 y Maven 3.9.16. Después de incorporar `origin/develop` (`7728b53`), se verificaron el cliente `1.7.0-SNAPSHOT`, el servidor `1.1.0-SNAPSHOT` y los contratos `0.1.0-SNAPSHOT`. `mvn -Djava.awt.headless=true clean verify` terminó con `BUILD SUCCESS`. Los XML de Surefire registran los siguientes resultados.
 
 | Módulo | Pruebas nuevas | Total | Fallos | Errores | Omisiones |
 |---|---:|---:|---:|---:|---:|
