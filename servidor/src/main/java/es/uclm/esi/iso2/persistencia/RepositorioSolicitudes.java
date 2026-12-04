@@ -11,7 +11,11 @@ public interface RepositorioSolicitudes {
 
     boolean existeSolicitud(String idSolicitud);
 
+    SolicitudPrueba buscarPorId(String idSolicitud);
+
     SolicitudPrueba guardar(SolicitudPrueba solicitud);
+
+    void actualizar(SolicitudPrueba solicitud);
 
     List<SolicitudPrueba> consultarPorMedico(String idMedico);
 }

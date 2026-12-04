@@ -58,10 +58,30 @@ public class RepositorioSolicitudesMock implements RepositorioSolicitudes {
     }
 
     @Override
+    public SolicitudPrueba buscarPorId(String idSolicitud) {
+        comprobarDisponibilidad();
+        return solicitudes.stream()
+                .filter(solicitud -> idSolicitud != null && idSolicitud.equals(solicitud.getIdSolicitud()))
+                .findFirst().orElse(null);
+    }
+
+    @Override
     public SolicitudPrueba guardar(SolicitudPrueba solicitud) {
         comprobarDisponibilidad();
         solicitudes.add(solicitud);
         return solicitud;
+    }
+
+    @Override
+    public void actualizar(SolicitudPrueba solicitud) {
+        comprobarDisponibilidad();
+        for (int indice = 0; indice < solicitudes.size(); indice++) {
+            if (solicitud.getIdSolicitud().equals(solicitudes.get(indice).getIdSolicitud())) {
+                solicitudes.set(indice, solicitud);
+                return;
+            }
+        }
+        throw new IllegalArgumentException("La solicitud no existe.");
     }
 
     @Override

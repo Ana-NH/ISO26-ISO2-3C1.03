@@ -1,6 +1,7 @@
 package es.uclm.esi.iso2;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.LocalDateTime;
@@ -8,8 +9,52 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class CitaTest {
+
+    @Test
+    @DisplayName("MOD-01")
+    void conservaElModeloDeCitaHeredado() {
+        var cita = new Cita("C1", "P1", fecha, "RX");
+
+        assertEquals(EstadoCita.PROGRAMADA, cita.getEstado());
+        cita.setEstado(EstadoCita.CAMBIO_SOLICITADO);
+
+        assertEquals("C1", cita.getIdCita());
+        assertEquals("P1", cita.getDniPaciente());
+        assertEquals(fecha, cita.getFecha());
+        assertEquals("RX", cita.getTipoPrueba());
+        assertEquals(EstadoCita.CAMBIO_SOLICITADO, cita.getEstado());
+        assertNull(cita.getIdSolicitud());
+        assertNull(cita.getIdHueco());
+    }
+
+    @Test
+    @DisplayName("MOD-02 copia")
+    void copiaVinculosYEstadoSinCompartirLaMutacion() {
+        var original = new Cita("C1", "P1", fecha, "RX", "S1", "H1");
+        original.setEstado(EstadoCita.CONFIRMADA);
+
+        var copia = new Cita(original);
+
+        assertEquals(original.getIdCita(), copia.getIdCita());
+        assertEquals(original.getDniPaciente(), copia.getDniPaciente());
+        assertEquals(original.getFecha(), copia.getFecha());
+        assertEquals(original.getTipoPrueba(), copia.getTipoPrueba());
+        assertEquals("S1", copia.getIdSolicitud());
+        assertEquals("H1", copia.getIdHueco());
+        assertEquals(EstadoCita.CONFIRMADA, copia.getEstado());
+        copia.setEstado(EstadoCita.CANCELADA);
+        assertEquals(EstadoCita.CONFIRMADA, original.getEstado());
+    }
+
+    @ParameterizedTest(name = "MOD-02 solicitud=[{0}], hueco=[{1}]")
+    @CsvSource({"S1,", ",H1", "' ',H1", "S1,' '"})
+    void rechazaVinculosIncompletosOBlancos(String solicitud, String hueco) {
+        assertThrows(IllegalArgumentException.class, () -> new Cita("C1", "P1", fecha, "RX", solicitud, hueco));
+    }
 
     private LocalDateTime fecha;
 
