@@ -1,0 +1,593 @@
+' RF10 - Issue de servidor #107 - Construcción - Iteración 4 - v0.4.0
+' Caso de uso original: issue #17.
+' Inicio: 2026-12-05 20:14:38 Europe/Madrid. Base: 996627c2dc6a65379a15fd5494486c536a314bf3.
+' Referencias: DECISIONS.md (D-002, D-004, D-005, D-0012, D-0013 y propuesta D-0014).
+' Decisiones de CU10 aceptadas por su responsable. Acuerdos inter-CU pendientes al final.
+
+@startuml CU10-Clases
+title CU10 - Registrar la realización de la prueba e incidencias\nDiseño preliminar del servidor - RF10 - Issue #107 (CU original #17)
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package contratos {
+    interface GestionRealizacionPruebas <<nuevo>> {
+        + consultarCitas(fecha : LocalDate) : List<CitaRealizacionDto>
+        + registrarRealizacion(datos : DatosRealizacionPruebaDto) : RegistroRealizacionDto
+    }
+    class CitaRealizacionDto <<nuevo>> {
+        idCita : String
+        idHueco : String
+        dniPaciente : String
+        codigoTipoPrueba : String
+        fechaProgramada : LocalDateTime
+        estado : EstadoCitaDto
+    }
+    class DatosRealizacionPruebaDto <<nuevo>> {
+        idCita : String
+        idHuecoObservado : String
+        fechaProgramadaObservada : LocalDateTime
+        descripcionIncidencias : String [0..1]
+    }
+    class RegistroRealizacionDto <<nuevo>> {
+        idPrueba : String
+        fechaRealizacion : LocalDateTime
+    }
+    enum EstadoCitaDto <<existente>>
+    interface GestionSesiones <<existente>>
+}
+
+package controlador {
+    class GestionRealizacionPruebasAdaptador <<nuevo>> {
+        - referenciaSesion : String
+        + consultarCitas(fecha : LocalDate) : List<CitaRealizacionDto>
+        + registrarRealizacion(datos : DatosRealizacionPruebaDto) : RegistroRealizacionDto
+        - exigirIdentidadMedica() : String
+    }
+}
+
+package integracion {
+    interface ResolutorIdentidadRealizacion <<nuevo>> {
+        + resolverIdMedicoAutorizado(dniAutenticado : String) : Optional<String>
+    }
+    interface CatalogoTiposPrueba <<nuevo>> {
+        + buscarPorCodigo(codigoTipoPrueba : String) : Optional<TipoPruebaCatalogo>
+    }
+    class TipoPruebaCatalogo <<nuevo>> {
+        modalidad : ModalidadPrueba
+        descripcion : String
+    }
+}
+
+package configuracion {
+    class ComposicionCitasAdministrativas <<ampliado>>
+    class Flujo <<ampliado>>
+    class ConRealizacionPruebas <<nuevo>> {
+        + realizacionPruebas(referenciaSesion : String) : GestionRealizacionPruebas
+    }
+    class ConCitasPaciente <<ampliado>> {
+        + conRealizacionPruebas(resolutor : ResolutorIdentidadRealizacion, catalogo : CatalogoTiposPrueba, relojClinico : Clock) : ConRealizacionPruebas
+    }
+    class ConSeguimientoPeriodico <<existente>>
+}
+
+package servicio {
+    class ServicioSesiones <<existente>> {
+        + admitirMedico(referencia : String) : Optional<String>
+    }
+    class ServicioRealizacionPruebas <<nuevo>> {
+        - relojClinico : Clock
+        + consultarCitas(idMedico : String, fecha : LocalDate) : List<Cita>
+        + registrarRealizacion(idMedico : String, idCita : String, idHuecoObservado : String, fechaProgramadaObservada : LocalDateTime, descripcionIncidencias : String) : PruebaRealizada
+    }
+    class OperacionesCitas <<ampliado>> {
+        ~ coordinar(operacion : Supplier<T>) : T
+        ~ coordinarRealizacion(realizaciones : RepositorioPruebasRealizadas, operacion : Supplier<T>) : T
+        ~ guardarRealizacion(original : Cita, realizada : Cita, solicitudOriginal : SolicitudPrueba, solicitudRealizada : SolicitudPrueba, prueba : PruebaRealizada, realizaciones : RepositorioPruebasRealizadas) : void
+    }
+    class GestionCitasPacienteService <<existente>>
+    class GestionCitasAdministrativoImpl <<existente>>
+    class ServicioListasEspera <<existente>>
+    class ServicioSeguimientoPeriodico <<existente>>
+}
+
+package persistencia {
+    class RepositorioAgendasMedicos <<existente>> {
+        + consultarPorMedicoYFecha(idMedico : String, fecha : LocalDate) : List<HuecoAgenda>
+        + buscarPorId(idHueco : String) : HuecoAgenda
+    }
+    class RepositorioSolicitudesEnMemoria <<existente>> {
+        + buscarPorId(idSolicitud : String) : SolicitudPrueba
+        + actualizar(solicitud : SolicitudPrueba) : void
+        + restaurar(original : SolicitudPrueba) : void
+    }
+    class RepositorioCitas <<existente>> {
+        + buscarPorId(idCita : String) : Cita
+        + guardar(cita : Cita) : void
+        + restaurar(idCita : String, original : Cita) : void
+    }
+    class RepositorioPacientes <<existente>>
+    interface LecturaPruebasRealizadas <<nuevo>> {
+        + buscarPorId(idPrueba : String) : Optional<PruebaRealizada>
+        + buscarPorCita(idCita : String) : Optional<PruebaRealizada>
+        + consultarPorPaciente(dniPaciente : String) : List<PruebaRealizada>
+    }
+    class RepositorioPruebasRealizadas <<nuevo>> {
+        + insertar(prueba : PruebaRealizada) : void
+        + restaurarAusencia(idCita : String, idPrueba : String) : void
+    }
+}
+
+package modelo {
+    class SolicitudPrueba <<ampliado>> {
+        {static} PENDIENTE_CITACION : String
+        {static} CITADA : String
+        {static} REALIZADA : String
+        idSolicitud : String
+        dniPaciente : String
+        idMedico : String
+        codigoTipoPrueba : String
+        estado : String
+    }
+    class HuecoAgenda <<existente>> {
+        idHueco : String
+        idMedico : String
+        fecha : LocalDate
+        horaInicio : LocalTime
+        idCitaAsociada : String [0..1]
+        estado : EstadoHueco
+    }
+    enum EstadoHueco <<existente>> {
+        DISPONIBLE
+        OCUPADO
+        BLOQUEADO
+    }
+}
+
+package "es.uclm.esi.iso2" {
+    class Cita <<existente>> {
+        idCita : String
+        dniPaciente : String
+        fecha : LocalDateTime
+        tipoPrueba : String
+        idSolicitud : String [0..1]
+        idHueco : String [0..1]
+        estado : EstadoCita
+    }
+    enum EstadoCita <<existente>> {
+        PROGRAMADA
+        CONFIRMADA
+        CAMBIO_SOLICITADO
+        CANCELADA
+        REALIZADA
+    }
+    class PruebaRealizada <<ampliado>> {
+        idPrueba : String
+        dniPaciente : String
+        modalidad : ModalidadPrueba
+        descripcion : String
+        fechaRealizacion : LocalDateTime
+        informeDisponible : boolean
+        idCita : String [0..1]
+        idSolicitud : String [0..1]
+        idMedico : String [0..1]
+        codigoTipoPrueba : String [0..1]
+        descripcionIncidencias : String [0..1]
+        + PruebaRealizada(idPrueba : String, dniPaciente : String, modalidad : ModalidadPrueba, descripcion : String, fechaRealizacion : LocalDateTime, informeDisponible : boolean)
+        + {static} registrar(idPrueba : String, dniPaciente : String, modalidad : ModalidadPrueba, descripcion : String, fechaRealizacion : LocalDateTime, idCita : String, idSolicitud : String, idMedico : String, codigoTipoPrueba : String, descripcionIncidencias : String) : PruebaRealizada
+    }
+    enum ModalidadPrueba <<existente>> {
+        RADIOGRAFIA
+        ECOGRAFIA
+        MAMOGRAFIA
+        TAC
+        RESONANCIA_MAGNETICA
+    }
+}
+
+GestionRealizacionPruebas ..> CitaRealizacionDto
+GestionRealizacionPruebas ..> DatosRealizacionPruebaDto
+GestionRealizacionPruebas ..> RegistroRealizacionDto
+CitaRealizacionDto --> "1" EstadoCitaDto
+GestionRealizacionPruebasAdaptador ..|> GestionRealizacionPruebas
+GestionRealizacionPruebasAdaptador --> "1" ServicioRealizacionPruebas
+GestionRealizacionPruebasAdaptador --> "1" ServicioSesiones
+GestionRealizacionPruebasAdaptador --> "1" ResolutorIdentidadRealizacion
+ServicioSesiones ..|> GestionSesiones
+ServicioRealizacionPruebas --> "1" OperacionesCitas
+ServicioRealizacionPruebas --> "1" RepositorioPruebasRealizadas
+ServicioRealizacionPruebas --> "1" CatalogoTiposPrueba
+CatalogoTiposPrueba ..> TipoPruebaCatalogo
+TipoPruebaCatalogo --> "1" ModalidadPrueba
+
+ComposicionCitasAdministrativas ..> Flujo : ensambla
+ConCitasPaciente ..> ConRealizacionPruebas : habilita CU10
+ConRealizacionPruebas ..> Flujo : reutiliza dependencias
+ConCitasPaciente --> "1" Flujo : comparte
+ConSeguimientoPeriodico --> "1" ConCitasPaciente
+ConRealizacionPruebas --> "1" ServicioRealizacionPruebas
+ConRealizacionPruebas --> "1" ServicioSesiones : misma instancia
+ConRealizacionPruebas ..> GestionRealizacionPruebasAdaptador : crea por referencia
+Flujo --> "1" OperacionesCitas
+Flujo --> "1" RepositorioPacientes
+Flujo *-- "1" RepositorioPruebasRealizadas : una instancia por flujo
+
+GestionCitasPacienteService --> "1" OperacionesCitas
+GestionCitasAdministrativoImpl --> "1" OperacionesCitas
+ServicioListasEspera --> "1" GestionCitasAdministrativoImpl
+ServicioListasEspera --> "1" RepositorioSolicitudesEnMemoria
+ServicioSeguimientoPeriodico --> "1" RepositorioSolicitudesEnMemoria : instancia compartida
+OperacionesCitas --> "1" RepositorioAgendasMedicos
+OperacionesCitas --> "1" RepositorioSolicitudesEnMemoria
+OperacionesCitas --> "1" RepositorioCitas
+OperacionesCitas ..> RepositorioPruebasRealizadas : escritura coordinada
+RepositorioPruebasRealizadas ..|> LecturaPruebasRealizadas
+RepositorioPruebasRealizadas "1" o-- "0..*" PruebaRealizada
+Cita --> "1" EstadoCita
+HuecoAgenda --> "1" EstadoHueco
+Cita "0..*" --> "0..1" SolicitudPrueba : idSolicitud
+Cita "0..*" --> "0..1" HuecoAgenda : idHueco
+HuecoAgenda "0..1" --> "0..1" Cita : asociación vigente
+PruebaRealizada "0..1" --> "0..1" Cita : idCita
+PruebaRealizada "0..1" --> "0..1" SolicitudPrueba : idSolicitud
+PruebaRealizada --> "1" ModalidadPrueba
+
+note right of PruebaRealizada
+  CU10 exige cita, solicitud, paciente, médico y código.
+  La factoría fija informeDisponible a false.
+  Se conservan el constructor, los accesores y la igualdad por ID
+  del piloto CU03. Los campos nuevos admiten ausencia en el piloto.
+  fechaRealizacion corresponde al momento de registro del servidor.
+end note
+
+note right of Cita
+  Las multiplicidades cuentan las citas históricas.
+  CU10 exige un hueco y una solicitud coherentes.
+  La asociación vigente se comprueba en ambos sentidos.
+end note
+
+note bottom of Flujo
+  CU10 comparte almacenes con CU01, CU07, CU13 y CU15.
+  La composición podrá inyectar la misma instancia en CU03
+  y CU09 a través de LecturaPruebasRealizadas.
+end note
+
+note right of ResolutorIdentidadRealizacion
+  CU10 reutiliza la admisión de sesión médica.
+  Su resolutor inyectado debe autorizar el registro y devolver
+  el identificador de HuecoAgenda.idMedico.
+  CU07 documenta autorización para prescribir.
+  La reutilización de su proveedor exige confirmar alcance e IDs.
+end note
+
+note right of CatalogoTiposPrueba
+  CU17 expone parámetros genéricos sin metadatos de tipos de prueba.
+  La composición exige datos locales previamente disponibles,
+  sin red, E/S ni bloqueos incompatibles con la coordinación.
+  El proveedor es responsable de cumplir esa condición.
+  La integración con un catálogo autorizado sigue pendiente.
+end note
+
+legend bottom
+  <<nuevo>> incorporación propuesta para CU10
+  <<ampliado>> elemento existente con cambios propuestos
+  <<existente>> elemento reutilizado
+endlegend
+@enduml
+
+@startuml CU10-Consulta
+title CU10 - Consultar citas del médico asignado por fecha
+
+actor "Médico" as Medico
+participant "GestionRealizacionPruebasAdaptador <<nuevo>>" as A
+participant "ServicioRealizacionPruebas <<nuevo>>" as S
+participant "OperacionesCitas <<ampliado>>" as O
+participant "RepositorioAgendasMedicos <<existente>>" as H
+participant "RepositorioSolicitudesEnMemoria <<existente>>" as P
+participant "RepositorioCitas <<existente>>" as C
+
+Medico -> A : consultarCitas(fecha)
+ref over Medico, A
+  CU10-Autorizacion - admisión de sesión e identidad profesional
+end ref
+break Sesión o identidad profesional no admitida
+  A --> Medico : SecurityException
+end
+break Fecha nula
+  A --> Medico : IllegalArgumentException
+end
+
+A -> S : consultarCitas(idMedico, fecha)
+S -> O : coordinar(consulta)
+critical Monitores de agendas, solicitudes y citas, en ese orden
+  O -> S : ejecutar consulta
+  S -> H : consultarPorMedicoYFecha(idMedico, fecha)
+  H --> S : huecos de la agenda del médico
+  loop Hueco OCUPADO con idCitaAsociada
+    S -> C : buscarPorId(idCitaAsociada)
+    C --> S : copia de cita o null
+    opt Cita PROGRAMADA o CONFIRMADA con idHueco de vuelta al mismo hueco y fecha igual a su inicio
+      S -> P : buscarPorId(cita.idSolicitud)
+      P --> S : copia de solicitud o null
+      opt Solicitud CITADA del mismo paciente y código de prueba
+        S -> S : incluir copia de cita
+      end
+    end
+  end
+  S -> S : ordenar por fecha programada e idCita
+  S --> O : lista de citas
+end
+O --> S : lista de citas
+S --> A : List<Cita>
+A --> Medico : List<CitaRealizacionDto> inmutable (vacía si procede)
+
+note over Medico, A
+  El cliente conserva idHueco y fechaProgramada de la fila.
+  El registro los recibe como idHuecoObservado y fechaProgramadaObservada.
+  La consulta puede incluir citas cuya hora todavía no ha llegado.
+end note
+@enduml
+
+@startuml CU10-Registro
+title CU10 - Registrar la realización de una prueba e incidencias
+
+actor "Médico" as Medico
+participant "GestionRealizacionPruebasAdaptador <<nuevo>>" as A
+participant "ServicioRealizacionPruebas <<nuevo>>" as S
+participant "OperacionesCitas <<ampliado>>" as O
+participant "RepositorioAgendasMedicos <<existente>>" as H
+participant "RepositorioSolicitudesEnMemoria <<existente>>" as P
+participant "RepositorioCitas <<existente>>" as C
+participant "RepositorioPruebasRealizadas <<nuevo>>" as R
+participant "Clock inyectado" as Tiempo
+participant "CatalogoTiposPrueba <<nuevo>>" as Catalogo
+
+Medico -> A : registrarRealizacion(datos)
+ref over Medico, A
+  CU10-Autorizacion - admisión de sesión e identidad profesional
+end ref
+break Sesión o identidad profesional no admitida
+  A --> Medico : SecurityException
+end
+break Datos o fecha observada nulos, o idCita o idHuecoObservado nulos o en blanco
+  A --> Medico : IllegalArgumentException
+end
+
+A -> S : registrarRealizacion(idMedico, idCita, idHuecoObservado,\nfechaProgramadaObservada, descripcionIncidencias)
+S -> O : coordinarRealizacion(realizaciones, registro)
+critical Monitores de agendas, solicitudes, citas y realizaciones, en ese orden
+  O -> S : ejecutar registro
+  ref over S, H, C
+    CU10-Autorizacion - comprobación de la asignación vigente
+  end ref
+  break Cita inexistente, ajena o sin asignación verificable
+    S --> O : SecurityException
+    O --> S : propaga al liberar monitores
+    S --> A : SecurityException
+    A --> Medico : cita no accesible
+  end
+
+  S -> S : comparar idHuecoObservado y fechaProgramadaObservada\ncon cita.idHueco y cita.fecha vigentes
+  break Difiere al menos uno de los valores observados
+    S --> O : IllegalStateException, sin escrituras
+    O --> S : propaga al liberar monitores
+    S --> A : IllegalStateException
+    A --> Medico : la selección ha cambiado
+  end
+  note right of S
+    La comparación detecta diferencias con la asignación vigente.
+    No detecta un cambio seguido de una vuelta al mismo hueco
+    y a la misma fecha y hora. No requiere versionado de entidades.
+  end note
+
+  S -> R : buscarPorCita(idCita)
+  R --> S : Optional<PruebaRealizada>
+  break Ya hay realización o la cita no está PROGRAMADA ni CONFIRMADA
+    S --> O : IllegalStateException
+    O --> S : propaga al liberar monitores
+    S --> A : IllegalStateException
+    A --> Medico : registro rechazado
+  end
+
+  S -> P : buscarPorId(cita.idSolicitud)
+  P --> S : copia de solicitud o null
+  break Solicitud ausente o no CITADA, paciente o código distintos,\no fecha de cita incoherente con el inicio del hueco
+    S --> O : IllegalStateException
+    O --> S : propaga al liberar monitores
+    S --> A : IllegalStateException
+    A --> Medico : registro rechazado
+  end
+
+  S -> S : consultar getValidOffsets(fechaProgramada) en Europe/Madrid
+  break Hora local ambigua en otoño o inexistente en primavera
+    S --> O : IllegalStateException, sin escrituras
+    O --> S : propaga al liberar monitores
+    S --> A : IllegalStateException
+    A --> Medico : hora programada sin instante único
+  end
+  note right of S
+    Política provisional. La cita guarda una hora local.
+    Solo se convierte a instante si hay un desplazamiento válido único.
+  end note
+  S -> Tiempo : instant() (una sola lectura)
+  Tiempo --> S : instante de registro
+  S -> S : comparar con el instante programado
+  break Instante de registro anterior al programado
+    S --> O : IllegalStateException
+    O --> S : propaga al liberar monitores
+    S --> A : IllegalStateException
+    A --> Medico : registro anticipado rechazado
+  end
+  S -> S : convertir el instante de registro a LocalDateTime en Europe/Madrid
+
+  S -> Catalogo : buscarPorCodigo(solicitud.codigoTipoPrueba)
+  Catalogo --> S : respuesta o fallo del proveedor
+  break Fallo, respuesta nula o metadatos ausentes o inválidos
+    S --> O : IllegalStateException genérica, sin escrituras
+    O --> S : propaga al liberar monitores
+    S --> A : IllegalStateException
+    A --> Medico : registro rechazado
+  end
+
+  S -> S : preparar copias REALIZADA y PruebaRealizada.registrar(...)\ncon idPrueba único e incidencias normalizadas
+  S -> O : guardarRealizacion(original, realizada, solicitudOriginal,\nsolicitudRealizada, prueba, realizaciones)
+  note right of O
+    Una sola operación de escritura.
+    Guarda cita, actualiza solicitud e inserta realización.
+  end note
+  alt Escrituras completadas
+    O --> S : escritura completada
+    S --> O : PruebaRealizada
+  else Fallo recuperable durante una escritura
+    ref over O, R
+      CU10-Restauracion - fallo de la escritura y restauración en orden inverso
+    end ref
+    O --> S : IllegalStateException tras restaurar
+    S --> O : propaga el fallo
+  end
+end
+
+alt Registro completado
+  O --> S : PruebaRealizada
+  S --> A : PruebaRealizada
+  A --> Medico : RegistroRealizacionDto(idPrueba, fechaRealizacion)
+else Fallo de escritura restaurado
+  O --> S : IllegalStateException
+  S --> A : IllegalStateException
+  A --> Medico : error de persistencia
+end
+
+note over H, R
+  El hueco permanece OCUPADO y asociado. CU10 no escribe en agenda.
+  Se admiten citas válidas de pacientes dados de baja lógica.
+  Se permite el registro tardío. La fecha guardada es la del registro
+  en Europe/Madrid y puede diferir del momento efectivo de la prueba.
+  Las incidencias nulas, vacías o en blanco se guardan como ausentes.
+  En otro caso se retiran los blancos exteriores.
+end note
+@enduml
+
+@startuml CU10-Autorizacion
+title CU10 - Admisión de sesión, asignación vigente y rechazo
+
+actor "Médico" as Medico
+participant "ConRealizacionPruebas <<nuevo>>" as Composicion
+participant "GestionRealizacionPruebasAdaptador <<nuevo>>" as A
+participant "ServicioSesiones <<existente>>" as Sesiones
+participant "ResolutorIdentidadRealizacion <<nuevo>>" as Identidad
+participant "ServicioRealizacionPruebas <<nuevo>>" as S
+participant "OperacionesCitas <<ampliado>>" as O
+participant "RepositorioAgendasMedicos <<existente>>" as H
+participant "RepositorioCitas <<existente>>" as C
+
+Medico -> Composicion : realizacionPruebas(referenciaSesion)
+Composicion -> A : crear adaptador ligado a referenciaSesion
+Composicion --> Medico : GestionRealizacionPruebas
+
+group Admisión en cada llamada
+  Medico -> A : consultarCitas(fecha) o registrarRealizacion(datos)
+  A -> A : exigirIdentidadMedica()
+  A -> Sesiones : admitirMedico(referenciaSesion)
+  Sesiones --> A : Optional<String> con DNI autenticado
+  break Referencia inválida, expirada, revocada o rol distinto de MEDICO
+    A --> Medico : SecurityException
+  end
+  A -> Identidad : resolverIdMedicoAutorizado(dniAutenticado)
+  Identidad --> A : respuesta o fallo del proveedor
+  break Fallo, respuesta nula o identidad profesional ausente o en blanco
+    A --> Medico : SecurityException sin detalles del proveedor
+  end
+end
+
+note over A, Sesiones
+  El monitor de sesiones se libera antes de resolver la identidad
+  y de adquirir los monitores de datos.
+  Una operación ya admitida puede completar su escritura o restauración.
+end note
+
+alt Consulta con argumentos válidos
+  A -> S : consultarCitas(idMedico, fecha)
+  ref over S, H
+    CU10-Consulta - búsqueda por el ID profesional admitido
+  end ref
+else Registro con argumentos válidos
+  A -> S : registrarRealizacion(idMedico, idCita, idHuecoObservado,\nfechaProgramadaObservada, descripcionIncidencias)
+  S -> O : coordinarRealizacion(realizaciones, registro)
+  critical Monitores de agendas, solicitudes, citas y realizaciones, en ese orden
+    O -> S : ejecutar registro
+    S -> C : buscarPorId(idCita)
+    C --> S : copia de cita o null
+    opt Cita existente con idHueco
+      S -> H : buscarPorId(cita.idHueco)
+      H --> S : copia de hueco o null
+    end
+    alt Hueco OCUPADO, asociado a la cita y asignado al ID profesional
+      S -> S : continuar con la comparación de la selección observada\ny las demás validaciones en CU10-Registro
+    else Cita inexistente, ajena o sin asignación verificable
+      S --> O : SecurityException
+      O --> S : propaga al liberar monitores
+      S --> A : SecurityException
+      A --> Medico : cita no accesible
+    end
+  end
+end
+@enduml
+
+@startuml CU10-Restauracion
+title CU10 - Restauración ante un fallo parcial del registro
+
+actor "Médico" as Medico
+participant "GestionRealizacionPruebasAdaptador <<nuevo>>" as A
+participant "ServicioRealizacionPruebas <<nuevo>>" as S
+participant "OperacionesCitas <<ampliado>>" as O
+participant "RepositorioCitas <<existente>>" as C
+participant "RepositorioSolicitudesEnMemoria <<existente>>" as P
+participant "RepositorioPruebasRealizadas <<nuevo>>" as R
+
+note over S, R
+  Detalle de CU10-Registro. Se poseen los monitores de agendas,
+  solicitudes, citas y realizaciones. Se verificó la ausencia de
+  registro para la cita y se conservan las copias originales.
+end note
+
+group Escrituras dentro de guardarRealizacion hasta el primer fallo
+  O -> C : guardar(realizada)
+  alt Falla la escritura de cita
+    C --> O : RuntimeException
+  else Cita guardada
+    O -> P : actualizar(solicitudRealizada)
+    alt Falla la actualización de solicitud
+      P --> O : RuntimeException
+    else Solicitud actualizada
+      O -> R : insertar(prueba)
+      R --> O : RuntimeException
+    end
+  end
+end
+
+group Restauración con los mismos monitores adquiridos
+  O -> R : restaurarAusencia(idCita, idPrueba)
+  O -> P : restaurar(solicitudOriginal)
+  O -> C : restaurar(idCita, original)
+end
+O --> S : IllegalStateException con causa de persistencia
+
+note over O, R
+  Restauración directa sobre los almacenes en memoria.
+  Se retira solo la realización del intento si llegó a insertarse.
+  Agenda y pacientes quedan fuera de las escrituras.
+end note
+
+note over S, O
+  La excepción sale de la coordinación después de restaurar.
+  Los monitores se liberan en orden inverso.
+end note
+S --> A : IllegalStateException
+A --> Medico : error de persistencia
+@enduml
+
+' CU10 acepta DNI solo para el médico autorizado e incidencias opcionales sin límites añadidos.
+' Integraciones pendientes: proveedor autorizado de identidad CU10 y catálogo con metadatos.
+' Acuerdos inter-CU pendientes de ratificación por sus responsables:
+' CU08: estado final y hueco consumido. CU09: enlace por idPrueba y disponibilidad.
+' CU03: significado de la fecha de registro, modalidad histórica y visibilidad de incidencias.
