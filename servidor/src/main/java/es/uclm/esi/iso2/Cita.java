@@ -11,6 +11,7 @@ public class Cita {
     private final String idSolicitud;
     private final String idHueco;
     private EstadoCita estado;
+    private String motivoCambioPendiente;
 
     public Cita(String idCita, String dniPaciente, LocalDateTime fecha, String tipoPrueba) {
         this(idCita, dniPaciente, fecha, tipoPrueba, null, null);
@@ -47,6 +48,7 @@ public class Cita {
         this(original.idCita, original.dniPaciente, original.fecha, original.tipoPrueba,
                 original.idSolicitud, original.idHueco);
         this.estado = original.estado;
+        this.motivoCambioPendiente = original.motivoCambioPendiente;
     }
 
     public String getIdCita() { return idCita; }
@@ -56,12 +58,24 @@ public class Cita {
     public String getIdSolicitud() { return idSolicitud; }
     public String getIdHueco() { return idHueco; }
     public EstadoCita getEstado() { return estado; }
+    public String getMotivoCambioPendiente() { return motivoCambioPendiente; }
+
+    public void registrarSolicitudCambio(String motivo) {
+        if (motivo == null || motivo.isBlank()) {
+            throw new IllegalArgumentException("El motivo es obligatorio.");
+        }
+        setEstado(EstadoCita.CAMBIO_SOLICITADO);
+        motivoCambioPendiente = motivo;
+    }
 
     public void setEstado(EstadoCita estado) {
         if (estado == null) {
             throw new IllegalArgumentException("El estado no puede ser nulo");
         }
         this.estado = estado;
+        if (estado != EstadoCita.CAMBIO_SOLICITADO) {
+            motivoCambioPendiente = null;
+        }
     }
 
     @Override

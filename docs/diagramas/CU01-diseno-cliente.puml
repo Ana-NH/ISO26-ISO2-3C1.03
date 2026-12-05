@@ -1,0 +1,263 @@
+@startuml CU01-clases-cliente
+title CU01 - RF01 - Diseño del cliente Swing
+caption Cliente 1.8.0-SNAPSHOT · Contratos 0.2.0-SNAPSHOT · Integración en una JVM con servidor 1.2.0-SNAPSHOT
+skinparam classAttributeIconSize 0
+package "Cliente Swing" {
+  class AplicacionCliente
+  class NavegadorAplicacion {
+    +registrarCitasPaciente(vista, acceso, alEntrar, alSalir)
+    +mostrarVistaSegunRol(rol)
+    +mostrarInicioSesion()
+  }
+  class ControladorAutenticacion {
+    +getSesionActual() : Optional<SesionUsuario>
+    +citasDe(sesion : SesionUsuario) : Optional<CitasPaciente>
+    +cerrarSesion()
+    +cerrarAplicacion()
+  }
+  class SesionUsuario <<record>> {
+    rol : Rol
+  }
+  class "Sesión efectiva privada de CU00" as SesionEfectiva {
+    referencia : String
+    citas : CitasPaciente [0..1]
+  }
+  class VistaCitasPaciente <<JPanel>> {
+    +mostrarCitas(citas)
+    +seleccion() : Optional<String>
+    +pedirMotivo() : Optional<String>
+    +confirmarCancelacion(cita) : boolean
+    +mostrarMensaje(mensaje)
+    +limpiar()
+  }
+  class ControladorCitasPaciente {
+    -activo : Contexto
+    -enCurso : Trabajo
+    -actualizado : boolean
+    +iniciar()
+    +activar()
+    +desactivar()
+  }
+  class EstadoCitasPaciente {
+    citas : List<CitaPacienteDto>
+    idSeleccionado : String [0..1]
+  }
+  class SwingWorker
+}
+package contratos {
+  interface AutenticacionSSO
+  interface GestionSesiones {
+    +abrirSesion(dni, contrasena) : Optional<SesionAutenticadaDto>
+    +cerrarSesion(referencia)
+  }
+  class SesionAutenticadaDto <<record>> {
+    referencia : String
+    rol : Rol
+  }
+  interface CitasPaciente {
+    +consultarCitas() : List<CitaPacienteDto>
+    +confirmarCita(idCita) : boolean
+    +solicitarCambioCita(idCita, motivo) : boolean
+    +cancelarCita(idCita) : boolean
+  }
+  class CitaPacienteDto <<record>> {
+    idCita : String
+    fecha : LocalDateTime
+    tipoPrueba : String
+    estado : EstadoCitaDto
+  }
+  enum EstadoCitaDto
+}
+class "Function<String, CitasPaciente>" as Vincular
+AplicacionCliente --> NavegadorAplicacion
+AplicacionCliente ..> ControladorAutenticacion : compone
+AplicacionCliente ..> ControladorCitasPaciente : compone cuando CU01 está configurado
+NavegadorAplicacion --> VistaCitasPaciente : tarjeta del paciente
+ControladorAutenticacion --> AutenticacionSSO : composición anterior
+ControladorAutenticacion --> GestionSesiones : composición con sesiones
+GestionSesiones ..> SesionAutenticadaDto
+ControladorAutenticacion --> Vincular : enlaza la referencia devuelta por el login
+Vincular ..> CitasPaciente
+ControladorAutenticacion --> NavegadorAplicacion
+ControladorAutenticacion --> SesionUsuario
+ControladorAutenticacion *-- SesionEfectiva
+SesionEfectiva --> SesionUsuario : instancia de presentación
+SesionEfectiva --> CitasPaciente
+ControladorCitasPaciente --> ControladorAutenticacion : sesión y contrato ligados
+ControladorCitasPaciente --> VistaCitasPaciente
+ControladorCitasPaciente *-- EstadoCitasPaciente
+ControladorCitasPaciente ..> SwingWorker
+ControladorAutenticacion ..> SwingWorker
+EstadoCitasPaciente --> CitaPacienteDto
+CitaPacienteDto --> EstadoCitaDto
+note bottom of Vincular
+  El ensamblaje externo en una JVM suministra
+  servidor::citasPaciente. El cliente recibe solo
+  contratos y esta función, sin clases del servidor.
+end note
+note bottom of ControladorCitasPaciente
+  La identidad de Contexto distingue activaciones.
+  La identidad de Trabajo protege contra respuestas
+  tardías y finalizaciones de otra sesión.
+end note
+@enduml
+
+@startuml CU01-inicio-citas
+title Inicio autenticado CU00 y entrada en Mis citas
+actor Usuario
+participant "CU00 / EDT" as Login
+participant "SwingWorker" as W
+participant GestionSesiones as Sesiones
+participant "Función de enlace" as Enlace
+participant NavegadorAplicacion as Nav
+participant ControladorCitasPaciente as Control
+participant CitasPaciente as Citas
+Usuario -> Login : iniciar sesión
+Login ->> W : abrir con las credenciales de este intento
+W -> Sesiones : abrirSesion(dni, contraseña)
+Sesiones --> W : Optional<SesionAutenticadaDto>
+opt Rol PACIENTE y sesión emitida
+  W -> Enlace : aplicar(referencia)
+  Enlace --> W : contrato de citas ligado
+end
+W -->> Login : done(resultado, identidad del intento)
+alt Intento obsoleto o falló el enlace tras abrir sesión
+  Login ->> W : revocar la referencia emitida, si existe
+else Intento vigente con credenciales válidas
+  Login -> Login : instalar contexto y SesionUsuario antes de navegar
+  Login -> Nav : mostrarVistaSegunRol(rol)
+  opt Paciente con contrato ligado
+    Usuario -> Nav : Mis citas
+    Nav -> Control : activar()
+    Control ->> W : consultar en nueva activación
+    W -> Citas : consultarCitas()
+    Citas --> W : instantáneas propias con histórico
+    W -->> Control : done(sesión, activación, operación, resultado)
+    Control -> Control : aceptar solo si sigue vigente
+  end
+else Credenciales rechazadas o fallo de apertura
+  Login --> Usuario : mensaje de acceso o fallo técnico
+end
+@enduml
+
+@startuml CU01-mutaciones
+title Confirmación, solicitud de cambio y cancelación
+actor Paciente
+participant "Vista / EDT" as Vista
+participant ControladorCitasPaciente as Control
+participant SwingWorker as W
+participant CitasPaciente as Citas
+Paciente -> Vista : accionar sobre cita seleccionada
+Vista -> Control : acción e ID seleccionado
+alt Acción inhabilitada o contexto obsoleto
+  Control -> Control : terminar sin invocar contrato
+else Acción aplicable
+  opt Solicitud de cambio o cancelación
+    Control -> Vista : abrir diálogo de motivo o confirmación
+    Vista --> Control : respuesta
+  end
+  alt Diálogo descartado, motivo en blanco o contexto cambiado
+    Control -> Vista : sin escritura; mostrar validación solo si sigue vigente
+  else Entrada válida y contexto vigente
+    Control ->> W : mutación con ID, motivo si procede y contexto capturado
+    W -> Citas : confirmarCita / solicitarCambioCita / cancelarCita
+    alt Respuesta true o false
+      Citas --> W : resultado de la escritura
+      W -> Citas : consultarCitas()
+      Citas --> W : instantáneas o error
+    else Excepción durante la escritura
+      Citas --> W : error de acceso, entrada o fallo técnico
+    end
+    W -->> Control : done(resultado de escritura, resultado de consulta)
+    alt Identidad de sesión, activación y operación vigentes
+      Control -> Vista : aplicar listado y mensaje según resultado de cada fase
+    else Respuesta obsoleta
+      Control -> Control : descartar datos y mensajes
+    end
+  end
+end
+@enduml
+
+@startuml CU01-cierre-cliente
+title Salida del panel, cierre, expiración y respuestas tardías
+actor Usuario
+participant NavegadorAplicacion as Nav
+participant ControladorAutenticacion as Login
+participant ControladorCitasPaciente as Control
+participant "Worker de citas o login" as W
+participant GestionSesiones as Sesiones
+alt Volver al área del paciente
+  Usuario -> Nav : Volver
+  Nav -> Control : desactivar, invalidar activación y limpiar vista
+  Nav -> Nav : mostrar área del paciente
+else Cerrar sesión, cerrar ventana o denegación de una sesión vigente
+  Usuario -> Login : cerrar sesión / cerrar ventana
+  note right of Login
+    Una denegación vigente de CU01 también
+    inicia el cierre local de esa sesión.
+  end note
+  Login -> Login : retirar sesión e invalidar intento de login
+  Login -> Nav : salir del área autenticada
+  Nav -> Control : limpiar lista, selección y diálogos
+  Login ->> Sesiones : revocar fuera del EDT si hay referencia
+  Sesiones -->> Login : cierre o fallo técnico
+  opt Cierre de ventana
+    Login -> Login : esperar login y revocaciones pendientes
+    Login -> Login : disponer ventana si se confirmó el cierre
+  end
+end
+W -->> Control : finalización de una operación de citas anterior
+Control -> Control : descartar respuesta si ha cambiado el contexto
+opt Login anterior devolvió referencia tras invalidarse
+  W -->> Login : sesión emitida para intento obsoleto
+  Login ->> Sesiones : revocar esa referencia sin instalarla
+end
+@enduml
+
+@startsalt CU01-boceto-cliente
+{
+  { [Volver] | <b>Mis citas</b> | [Cerrar sesión] }
+  { [Actualizar] | Citas e histórico }
+  {# Identificador | Fecha y hora | Tipo de prueba | Estado
+     C01 | 10/12/2026 09:00 | Radiografía | PROGRAMADA
+     C02 | 11/12/2026 10:30 | Resonancia | CONFIRMADA
+     C03 | 30/11/2026 09:15 | Ecografía | REALIZADA }
+  { [Confirmar cita] | [Solicitar cambio] | [Cancelar cita] }
+  "Seleccione una cita para ver las acciones disponibles."
+}
+@endsalt
+
+@startuml CU01-estados-vista-cliente
+title Estados de presentación de Mis citas
+state Inactiva
+state Cargando
+state Lista
+state SinCitas
+state Dialogo
+state Operando
+state RequiereConsulta
+state AccesoTerminado
+[*] --> Inactiva
+Inactiva --> Cargando : activar con sesión habilitada
+Cargando --> Lista : instantánea con citas
+Cargando --> SinCitas : instantánea vacía
+Cargando --> RequiereConsulta : fallo de consulta
+Lista --> Cargando : actualizar
+SinCitas --> Cargando : actualizar
+RequiereConsulta --> Cargando : actualizar
+Lista --> Operando : confirmar cita habilitada
+Lista --> Dialogo : pedir motivo o confirmar cancelación
+Dialogo --> Lista : descartar diálogo
+Dialogo --> Operando : entrada válida y contexto vigente
+Operando --> Lista : resultado y consulta con citas
+Operando --> SinCitas : resultado y consulta vacía
+Operando --> RequiereConsulta : fallo de escritura o consulta posterior
+Cargando --> AccesoTerminado : SecurityException vigente
+Operando --> AccesoTerminado : SecurityException vigente
+AccesoTerminado --> Inactiva : limpiar y volver al inicio de sesión
+note right of Inactiva
+  Volver, cerrar sesión o cerrar la ventana
+  invalida el contexto activo y limpia la vista.
+  Una respuesta obsoleta no cambia el estado visible.
+end note
+@enduml
