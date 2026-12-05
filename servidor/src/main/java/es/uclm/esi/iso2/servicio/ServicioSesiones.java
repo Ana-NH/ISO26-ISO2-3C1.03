@@ -87,6 +87,20 @@ public final class ServicioSesiones implements GestionSesiones {
      * afecta a llamadas nuevas. El monitor del registro se libera antes de acceder a citas.
      */
     public Optional<Principal> admitirPaciente(String referencia) {
+        return admitir(referencia, Rol.PACIENTE);
+    }
+
+    /** Admite operaciones administrativas mientras la sesión siga vigente. */
+    public boolean admitirAdministrativo(String referencia) {
+        return admitir(referencia, Rol.ADMINISTRATIVO).isPresent();
+    }
+
+    /** Devuelve el DNI autenticado de una sesión médica vigente. */
+    public Optional<String> admitirMedico(String referencia) {
+        return admitir(referencia, Rol.MEDICO).map(Principal::dni);
+    }
+
+    private Optional<Principal> admitir(String referencia, Rol rolRequerido) {
         if (!formatoValido(referencia)) {
             return Optional.empty();
         }
@@ -102,38 +116,12 @@ public final class ServicioSesiones implements GestionSesiones {
                 sesiones.remove(clave);
                 return Optional.empty();
             }
-            if (sesion.principal().rol() != Rol.PACIENTE) {
+            if (sesion.principal().rol() != rolRequerido) {
                 return Optional.empty();
             }
             sesiones.put(clave, new Sesion(sesion.principal(), sesion.creada(), reloj.instant(),
                     sesion.creadaNanos(), ahoraNanos));
             return Optional.of(sesion.principal());
-        }
-    }
-
-    /** Admite operaciones administrativas mientras la sesión siga vigente. */
-    public boolean admitirAdministrativo(String referencia) {
-        if (!formatoValido(referencia)) {
-            return false;
-        }
-
-        String clave = huella(referencia);
-        synchronized (sesiones) {
-            Sesion sesion = sesiones.get(clave);
-            if (sesion == null) {
-                return false;
-            }
-            long ahoraNanos = nanoTiempo.getAsLong();
-            if (expirada(sesion, ahoraNanos)) {
-                sesiones.remove(clave);
-                return false;
-            }
-            if (sesion.principal().rol() != Rol.ADMINISTRATIVO) {
-                return false;
-            }
-            sesiones.put(clave, new Sesion(sesion.principal(), sesion.creada(), reloj.instant(),
-                    sesion.creadaNanos(), ahoraNanos));
-            return true;
         }
     }
 

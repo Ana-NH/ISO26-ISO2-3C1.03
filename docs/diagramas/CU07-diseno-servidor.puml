@@ -34,7 +34,9 @@ package contratos {
 }
 
 package controlador {
-    class PrescripcionSeguimientoAdaptador <<nuevo>>
+    class PrescripcionSeguimientoAdaptador <<nuevo>> {
+        + prescribirSeguimientoPeriodico(datos : DatosPrescripcionSeguimientoDto) : PrescripcionSeguimientoDto
+    }
 }
 
 package integracion {
@@ -50,6 +52,9 @@ package servicio {
     }
     class ServicioSolicitudesMedico <<existente>> {
         ~ registrarORecuperarSolicitud(idSolicitud : String, ...) : SolicitudPrueba
+    }
+    class ServicioSesiones <<existente>> {
+        + admitirMedico(referencia : String) : Optional<String>
     }
     class ServicioListasEspera <<existente>>
     interface GestionCitasAdministrativo <<existente>>
@@ -110,7 +115,7 @@ DatosPrescripcionSeguimientoDto --> UnidadPeriodicidadDto
 DatosPrescripcionSeguimientoDto --> PrioridadDto
 PrescripcionSeguimientoAdaptador ..|> GestionSeguimientoPeriodico
 PrescripcionSeguimientoAdaptador --> ServicioSeguimientoPeriodico
-PrescripcionSeguimientoAdaptador ..> IdentidadMedico : referencia de CU06
+PrescripcionSeguimientoAdaptador --> IdentidadMedico : obtiene el identificador médico autorizado
 ServicioSeguimientoPeriodico --> RepositorioPrescripcionesSeguimiento
 ServicioSeguimientoPeriodico --> RepositorioSolicitudes : valida referencias
 ServicioSeguimientoPeriodico --> ServicioSolicitudesMedico : alta diagnóstica de CU06
@@ -163,8 +168,17 @@ note right of ServicioListasEspera
 end note
 
 note bottom of PrescripcionSeguimientoAdaptador
-    La autorización médica se verifica en servidor.
-    Pendiente concretar el enlace con la sesión médica de CU00.
+    IdentidadMedico se consulta en cada registro.
+    La composición posterior vinculará la referencia de sesión
+    con admitirMedico y resolverá el identificador profesional
+    mediante una fuente de identidad de confianza del servidor.
+end note
+
+note right of ServicioSesiones
+    admitirMedico exige una referencia válida y una sesión
+    vigente con rol MEDICO. Actualiza la última actividad
+    y devuelve el DNI autenticado del registro de sesiones.
+    La correspondencia con el identificador profesional es externa.
 end note
 
 legend bottom
@@ -180,18 +194,24 @@ title CU07 - Registro de una prescripción de seguimiento
 
 actor "Médico" as Medico
 participant "PrescripcionSeguimientoAdaptador <<nuevo>>" as Adaptador
+participant "IdentidadMedico <<existente>>" as Identidad
 participant "ServicioSeguimientoPeriodico <<nuevo>>" as Servicio
 participant "RepositorioPrescripcionesSeguimiento <<nuevo>>" as Planes
 
 Medico -> Adaptador : enviar DatosPrescripcionSeguimientoDto\nmediante GestionSeguimientoPeriodico
-Adaptador -> Adaptador : comprobar autorización médica en servidor\ny resolver la identidad del prescriptor
-note right of Adaptador
-    Enlace con la sesión médica pendiente de concretar.
+Adaptador -> Adaptador : rechazar DTO nulo
+Adaptador -> Identidad : obtenerIdMedicoAutenticado()
+note right of Identidad
+    Enlace pendiente de composición.
+    Admitir la referencia con ServicioSesiones.admitirMedico
+    y resolver el identificador profesional a partir del DNI autenticado.
 end note
+Identidad --> Adaptador : identificador autorizado, ausencia o denegación
 
 alt Médico sin autorización
-    Adaptador --> Medico : acceso denegado
+    Adaptador --> Medico : SecurityException
 else Médico autorizado
+    Adaptador -> Adaptador : convertir prioridad y unidad al dominio
     Adaptador -> Servicio : registrar los datos y la identidad verificada
     Servicio -> Servicio : obtener fecha de referencia mediante Clock
     group Bajo el monitor de prescripciones
