@@ -64,7 +64,7 @@ package controlador {
     class ControladorAutenticacion <<modificado>> {
         + getSesionActual() : Optional<SesionUsuario>
         + realizacionDe(sesion : SesionUsuario) : Optional<GestionRealizacionPruebas>
-        + accesoAutenticadoTerminado(usuario : SesionUsuario, operacionCompletada : boolean) : void
+        + accesoRealizacionTerminado(usuario : SesionUsuario, operacionCompletada : boolean) : void
         + cerrarSesion() : void
     }
     class "ControladorAutenticacion.Acceso" as Acceso <<modificado>> {
@@ -116,6 +116,7 @@ package modelo {
         - mensaje : String [0..1]
     }
     enum Fase <<nuevo>> {
+        INACTIVA
         INICIAL
         ESPERANDO_REGISTRO
         CONSULTANDO
@@ -137,6 +138,7 @@ package vista {
         + leerIncidencias() : String
         + filaSeleccionada() : int
         + confirmarRegistro(cita : CitaRealizacionDto) : boolean
+        + cerrarConfirmacion() : void
         + limpiarIncidencias() : void
         + renderizar(estado : EstadoRealizacionPruebas) : void
         + alConsultar(accion : Runnable) : void
@@ -192,6 +194,7 @@ note bottom of EstadoRealizacionPruebas
   Registrar exige una consulta vigente y una fila seleccionada.
   El borrador de incidencias pertenece a esa fila.
   El hueco se conserva en el DTO, fuera de las columnas visibles.
+  Los valores de las citas se presentan como texto plano.
 end note
 note right of ControladorAutenticacion
   La reautenticación afecta solo al Acceso vigente.
@@ -296,6 +299,10 @@ else Fecha válida
     C -> C : descartar datos y mensajes de la respuesta
   end
 end
+note over C, W
+  La copia de la respuesta valida sus campos y la fecha consultada.
+  Un fallo de lanzamiento sigue la recuperación de error de carga.
+end note
 
 note over V, E
   Tabla no editable con selección única.
@@ -326,10 +333,14 @@ C -> V : leerIncidencias()
 C -> C : capturar sesión, activación, fecha consultada y DTO\ncrear operación Confirmacion e instalarla como pendiente
 C -> E : marcar CONFIRMANDO
 C -> V : confirmarRegistro(citaSeleccionada)
-V --> C : aceptar o cancelar
+V --> C : aceptar, cancelar o fallo al mostrar el diálogo
 C -> C : revalidar sesión, activación, identidad de Confirmacion,\nfecha consultada y DTO seleccionado
 alt Confirmación obsoleta al volver del diálogo
   C -> C : descartar el resultado del diálogo
+else Contexto vigente y fallo del diálogo
+  C -> C : retirar Confirmacion pendiente
+  C -> E : recuperar estado DISPONIBLE
+  C -> V : conservar selección y borrador y mostrar un aviso genérico
 else Contexto vigente y médico cancela
   C -> C : retirar Confirmacion pendiente
   C -> E : recuperar estado DISPONIBLE
@@ -365,7 +376,7 @@ participant "GestionRealizacionPruebas <<existente>>" as G
 alt Fallo de consulta vigente
   alt SecurityException de consulta
     C -> E : limpiar datos clínicos
-    C -> A : accesoAutenticadoTerminado(sesion, false)
+    C -> A : accesoRealizacionTerminado(sesion, false)
   else Error técnico de carga
     C -> E : invalidar lista, fecha consultada y selección\nmarcar ERROR_CONSULTA
     C -> V : mostrar error y habilitar Consultar
@@ -385,7 +396,7 @@ else Resultado vigente de registro
       C -> V : renderizar resultado
     else Refresco vigente denegado
       C -> E : limpiar datos clínicos, incluida la confirmación
-      C -> A : accesoAutenticadoTerminado(sesion, true)
+      C -> A : accesoRealizacionTerminado(sesion, true)
       note right of A
         Aviso genérico de operación completada.
         La pantalla de login queda libre de datos clínicos.
@@ -394,10 +405,13 @@ else Resultado vigente de registro
       C -> E : conservar confirmación, invalidar lista y marcar ERROR_CONSULTA
       C -> V : mostrar confirmación y aviso de actualización\nhabilitar Consultar
     end
-  else Registro rechazado o resultado incierto
+  else Registro rechazado, resultado incierto o fallo de lanzamiento
     C -> E : invalidar listado, fecha consultada y selección
     C -> V : limpiarIncidencias() y deshabilitar registro
-    alt SecurityException en registro
+    alt No se pudo iniciar el SwingWorker
+      C -> E : marcar ERROR_CONSULTA y liberar el registro pendiente
+      C -> V : informar fallo de inicio y ofrecer Consultar
+    else SecurityException en registro
       C -> E : marcar RECHAZADA y conservar la sesión
       C -> V : informar denegación y ofrecer Consultar
     else IllegalArgumentException en registro
