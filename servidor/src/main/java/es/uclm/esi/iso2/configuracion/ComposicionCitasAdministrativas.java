@@ -10,6 +10,7 @@ import es.uclm.esi.iso2.contratos.GestionAgendas;
 import es.uclm.esi.iso2.contratos.GestionCitasAdministrativas;
 import es.uclm.esi.iso2.contratos.GestionListasEspera;
 import es.uclm.esi.iso2.contratos.GestionPacientes;
+import es.uclm.esi.iso2.contratos.GestionRealizacionPruebas;
 import es.uclm.esi.iso2.contratos.GestionSeguimientoPeriodico;
 import es.uclm.esi.iso2.contratos.GestionSesiones;
 import es.uclm.esi.iso2.contratos.SolicitudPruebaDiagnostica;
@@ -18,14 +19,18 @@ import es.uclm.esi.iso2.controlador.GestionAgendasAdaptador;
 import es.uclm.esi.iso2.controlador.GestionCitasAdministrativasAdaptador;
 import es.uclm.esi.iso2.controlador.GestionListasEsperaAdaptador;
 import es.uclm.esi.iso2.controlador.GestionPacientesAdaptador;
+import es.uclm.esi.iso2.controlador.GestionRealizacionPruebasAdaptador;
 import es.uclm.esi.iso2.controlador.PrescripcionSeguimientoAdaptador;
 import es.uclm.esi.iso2.controlador.SolicitudPruebaDiagnosticaAdaptador;
+import es.uclm.esi.iso2.integracion.CatalogoTiposPrueba;
 import es.uclm.esi.iso2.integracion.IdentidadMedico;
 import es.uclm.esi.iso2.integracion.ResolutorIdentidadProfesional;
+import es.uclm.esi.iso2.integracion.ResolutorIdentidadRealizacion;
 import es.uclm.esi.iso2.persistencia.RepositorioAgendasMedicos;
 import es.uclm.esi.iso2.persistencia.RepositorioCitas;
 import es.uclm.esi.iso2.persistencia.RepositorioPacientes;
 import es.uclm.esi.iso2.persistencia.RepositorioPrescripcionesSeguimiento;
+import es.uclm.esi.iso2.persistencia.RepositorioPruebasRealizadas;
 import es.uclm.esi.iso2.persistencia.RepositorioSolicitudesEnMemoria;
 import es.uclm.esi.iso2.servicio.GestionAgendasMedicosImpl;
 import es.uclm.esi.iso2.servicio.GestionCitasAdministrativoImpl;
@@ -34,6 +39,7 @@ import es.uclm.esi.iso2.servicio.GestionPacientesAdministrativoImpl;
 import es.uclm.esi.iso2.servicio.OperacionesCitas;
 import es.uclm.esi.iso2.servicio.ProgramadorSeguimientoPeriodico;
 import es.uclm.esi.iso2.servicio.ServicioListasEspera;
+import es.uclm.esi.iso2.servicio.ServicioRealizacionPruebas;
 import es.uclm.esi.iso2.servicio.ServicioSeguimientoPeriodico;
 import es.uclm.esi.iso2.servicio.ServicioSesiones;
 import es.uclm.esi.iso2.servicio.ServicioSolicitudesMedico;
@@ -88,12 +94,14 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
                 new GestionPacientesAdaptador(new GestionPacientesAdministrativoImpl(pacientes)),
                 new GestionAgendasAdaptador(new GestionAgendasMedicosImpl(agendas)));
         var servicioPaciente = new GestionCitasPacienteService(operaciones);
-        return new Flujo(administrativa, servicioPaciente, servicioListasEspera, solicitudes, servicioSolicitudes);
+        return new Flujo(administrativa, servicioPaciente, servicioListasEspera, solicitudes, servicioSolicitudes,
+                operaciones, new RepositorioPruebasRealizadas());
     }
 
     private record Flujo(ComposicionCitasAdministrativas administrativa, GestionCitasPacienteService paciente,
             ServicioListasEspera listasEspera, RepositorioSolicitudesEnMemoria repositorioSolicitudes,
-            ServicioSolicitudesMedico servicioSolicitudes) {
+            ServicioSolicitudesMedico servicioSolicitudes, OperacionesCitas operaciones,
+            RepositorioPruebasRealizadas realizaciones) {
     }
 
     public static final class ConCitasPaciente {
@@ -119,6 +127,35 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
 
         public GestionListasEspera listasEspera(String referencia) {
             return new GestionListasEsperaAdaptador(flujo.listasEspera(), sesiones, referencia);
+        }
+
+        /**
+         * Habilita CU10 en este flujo, también disponible desde la composición de CU07.
+         * El catálogo inyectado debe consultar datos locales previamente disponibles,
+         * sin red, E/S ni bloqueos incompatibles con la coordinación de los almacenes.
+         * Cumplir esa condición es responsabilidad del proveedor.
+         */
+        public ConRealizacionPruebas conRealizacionPruebas(ResolutorIdentidadRealizacion resolutor,
+                CatalogoTiposPrueba catalogo, Clock relojClinico) {
+            return new ConRealizacionPruebas(flujo, sesiones, resolutor, catalogo, relojClinico);
+        }
+    }
+
+    public static final class ConRealizacionPruebas {
+        private final ServicioSesiones sesiones;
+        private final ResolutorIdentidadRealizacion resolutor;
+        private final ServicioRealizacionPruebas servicio;
+
+        private ConRealizacionPruebas(Flujo flujo, ServicioSesiones sesiones, ResolutorIdentidadRealizacion resolutor,
+                CatalogoTiposPrueba catalogo, Clock relojClinico) {
+            this.sesiones = sesiones;
+            this.resolutor = Objects.requireNonNull(resolutor);
+            this.servicio = new ServicioRealizacionPruebas(flujo.operaciones(), flujo.realizaciones(),
+                    catalogo, relojClinico);
+        }
+
+        public GestionRealizacionPruebas realizacionPruebas(String referenciaSesion) {
+            return new GestionRealizacionPruebasAdaptador(servicio, sesiones, resolutor, referenciaSesion);
         }
     }
 

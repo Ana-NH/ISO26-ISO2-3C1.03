@@ -6,6 +6,7 @@ public class SolicitudPrueba {
 
     public static final String PENDIENTE_CITACION = "PENDIENTE_CITACION";
     public static final String CITADA = "CITADA";
+    public static final String REALIZADA = "REALIZADA";
 
     private String idSolicitud;
     private String dniPaciente;
