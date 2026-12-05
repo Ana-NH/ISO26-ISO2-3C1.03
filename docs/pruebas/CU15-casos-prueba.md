@@ -108,4 +108,39 @@ Al existir dos parámetros en esta matriz, se cubren todas sus parejas. Las comp
 | RF15 | Asignación y actualización de lista | CP-22 a CP-24, CP-32 |
 | RF15 | Control de acceso administrativo | CP-25 a CP-29 |
 
-La correspondencia entre cada caso de prueba y su método JUnit se completará después de implementar los tests en el apartado 5.2.
+### Correspondencia CP-test (apartado 5.2)
+
+| Casos | Suite JUnit | Método |
+|---|---|---|
+| CP-01 | `ServicioListasEsperaTest` | `cp01_listaSinPendientesDevuelveListaVacia` |
+| CP-02 | `ServicioListasEsperaTest` | `cp02_listaConUnaSolicitudDevuelveEsaSolicitud` |
+| CP-03 | `ServicioListasEsperaTest` | `cp03_ordenaPorPrioridadUrgentePreferenteOrdinaria` |
+| CP-04 | `ServicioListasEsperaTest` | `cp04_aIgualPrioridadOrdenaPorFechaAscendente` |
+| CP-05 | `ServicioListasEsperaTest` | `cp05_excluyeSolicitudesCitadas` |
+| CP-06 a CP-08 | `ServicioListasEsperaTest` | `cp06_a_cp08_cambiaYPersistePrioridad` (parametrizado) |
+| CP-09 | `ServicioListasEsperaTest` | `cp09_rechazaPrioridadNulaSinCambiarSolicitud` |
+| CP-10 a CP-13 | `ServicioListasEsperaTest` | `cp10_a_cp13_rechazaCambiarPrioridadDeSolicitudCitada` (parametrizado) |
+| CP-14 a CP-17 | `ServicioListasEsperaTest` | `cp14_a_cp17_rechazaSolicitudInexistente` (parametrizado) |
+| CP-18 | `ServicioListasEsperaTest` | `cp18_rechazaIdentificadorNulo` |
+| CP-19 | `ServicioListasEsperaTest` | `cp19_rechazaIdentificadorVacioOEnBlanco` (parametrizado) |
+| CP-20 | `GestionListasEsperaCu15IntegracionTest` | `cp20_devuelveLosHuecosDisponiblesDeCu13` |
+| CP-21 | `GestionListasEsperaCu15IntegracionTest` | `cp21_devuelveListaVaciaCuandoNoHayHuecosDisponibles` |
+| CP-22 | `GestionListasEsperaCu15IntegracionTest` | `cp22_asignaYActualizaSolicitudHuecoYCita` |
+| CP-23 | `GestionListasEsperaCu15IntegracionTest` | `cp23_rechazaHuecoOcupadoSinAlterarLosDatos` |
+| CP-24 | `GestionListasEsperaCu15IntegracionTest` | `cp24_rechazaHuecoInexistenteSinAlterarLosDatos` |
+| CP-25 | `GestionListasEsperaCu15IntegracionTest` | `cp25_sesionAdministrativaPuedeEjecutarLasCuatroOperaciones` |
+| CP-26 | `GestionListasEsperaCu15IntegracionTest` | `cp26_deniegaSesionAusenteEnLasCuatroOperaciones` |
+| CP-27 | `GestionListasEsperaCu15IntegracionTest` | `cp27_deniegaSesionExpiradaEnLasCuatroOperaciones` |
+| CP-28 | `GestionListasEsperaCu15IntegracionTest` | `cp28_deniegaSesionRevocadaEnLasCuatroOperaciones` |
+| CP-29 | `GestionListasEsperaCu15IntegracionTest` | `cp29_deniegaSesionConRolNoAdministrativo` (parametrizado por rol) |
+| CP-30 | `ServicioListasEsperaTest` | `cp30_propagaFalloDelRepositorio` |
+| CP-31 | `ServicioListasEsperaTest` | `cp31_cambiarPrioridadReordenaLaListaDeEspera` |
+| CP-32 | `GestionListasEsperaCu15IntegracionTest` | `cp32_cancelarCitaDesdeCu13DevuelveSolicitudPendiente` |
+| CP-33 | `ServicioListasEsperaTest` | `cp33_conservaSolicitudesConIgualPrioridadYFecha` |
+| CP-34 | `ServicioListasEsperaTest` | `cp34_rechazaRespuestaNulaDelRepositorio` |
+
+### Resultado de ejecución y cobertura
+
+- `mvn verify`: `BUILD SUCCESS`. Cliente: 525 tests; servidor: 1042 tests; 0 fallos, 0 errores y 0 omitidos.
+- CU15: CP-01 a CP-34 trazados y ejecutados; 38 invocaciones JUnit al contar los valores parametrizados de CP-19 y CP-29.
+- No hay porcentaje real de cobertura de líneas/ramas disponible: JaCoCo informó que omitía el reporte por falta del fichero de datos de ejecución (`jacoco.exec`) en cada módulo. No se altera la configuración Maven para fabricar una métrica.
