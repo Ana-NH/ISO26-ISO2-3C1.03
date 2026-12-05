@@ -41,9 +41,28 @@ package controlador {
 
 package integracion {
     interface IdentidadMedico <<existente>>
+    interface ResolutorIdentidadProfesional <<nuevo>> {
+        + resolverIdMedicoAutorizado(dniAutenticado : String) : Optional<String>
+    }
+}
+
+package configuracion {
+    class ComposicionCitasAdministrativas <<existente>> {
+        + {static} enMemoriaConSeguimientoPeriodico(...) : ConSeguimientoPeriodico
+    }
+    class ConSeguimientoPeriodico <<nuevo>> {
+        + citasConSesiones() : ConCitasPaciente
+        + seguimientoPeriodico(referenciaSesion : String) : GestionSeguimientoPeriodico
+        + iniciar() : void
+        + close() : void
+    }
 }
 
 package servicio {
+    class ProgramadorSeguimientoPeriodico <<nuevo>> {
+        + iniciar() : void
+        + close() : void
+    }
     class ServicioSeguimientoPeriodico <<nuevo>> {
         - reloj : Clock
         + registrarPrescripcion(...) : PrescripcionSeguimiento
@@ -116,6 +135,13 @@ DatosPrescripcionSeguimientoDto --> PrioridadDto
 PrescripcionSeguimientoAdaptador ..|> GestionSeguimientoPeriodico
 PrescripcionSeguimientoAdaptador --> ServicioSeguimientoPeriodico
 PrescripcionSeguimientoAdaptador --> IdentidadMedico : obtiene el identificador médico autorizado
+ComposicionCitasAdministrativas ..> ConSeguimientoPeriodico : crea
+ConSeguimientoPeriodico --> ServicioSesiones
+ConSeguimientoPeriodico --> ResolutorIdentidadProfesional
+ConSeguimientoPeriodico --> ServicioSeguimientoPeriodico : comparte con el programador
+ConSeguimientoPeriodico --> ProgramadorSeguimientoPeriodico : posee y cierra
+ConSeguimientoPeriodico ..> PrescripcionSeguimientoAdaptador : vincula a la referencia de sesión
+ProgramadorSeguimientoPeriodico --> ServicioSeguimientoPeriodico : invoca
 ServicioSeguimientoPeriodico --> RepositorioPrescripcionesSeguimiento
 ServicioSeguimientoPeriodico --> RepositorioSolicitudes : valida referencias
 ServicioSeguimientoPeriodico --> ServicioSolicitudesMedico : alta diagnóstica de CU06
@@ -169,9 +195,8 @@ end note
 
 note bottom of PrescripcionSeguimientoAdaptador
     IdentidadMedico se consulta en cada registro.
-    La composición posterior vinculará la referencia de sesión
-    con admitirMedico y resolverá el identificador profesional
-    mediante una fuente de identidad de confianza del servidor.
+    La composición usa admitirMedico y el resolutor profesional
+    en cada llamada. La fuente profesional de confianza se inyecta.
 end note
 
 note right of ServicioSesiones
@@ -179,6 +204,14 @@ note right of ServicioSesiones
     vigente con rol MEDICO. Actualiza la última actividad
     y devuelve el DNI autenticado del registro de sesiones.
     La correspondencia con el identificador profesional es externa.
+end note
+
+note bottom of ConSeguimientoPeriodico
+    El entorno de integración o demostración posee la composición.
+    Inyecta el reloj clínico del SESCAM (Europe/Madrid en ejecución)
+    y llama a iniciar() y close() de forma explícita.
+    Cada composición usa un repositorio de planes y el mismo
+    repositorio de solicitudes de CU06, CU13 y CU15.
 end note
 
 legend bottom
@@ -195,17 +228,20 @@ title CU07 - Registro de una prescripción de seguimiento
 actor "Médico" as Medico
 participant "PrescripcionSeguimientoAdaptador <<nuevo>>" as Adaptador
 participant "IdentidadMedico <<existente>>" as Identidad
+participant "ServicioSesiones <<existente>>" as Sesiones
+participant "ResolutorIdentidadProfesional <<nuevo>>" as Resolutor
 participant "ServicioSeguimientoPeriodico <<nuevo>>" as Servicio
 participant "RepositorioPrescripcionesSeguimiento <<nuevo>>" as Planes
 
 Medico -> Adaptador : enviar DatosPrescripcionSeguimientoDto\nmediante GestionSeguimientoPeriodico
 Adaptador -> Adaptador : rechazar DTO nulo
 Adaptador -> Identidad : obtenerIdMedicoAutenticado()
-note right of Identidad
-    Enlace pendiente de composición.
-    Admitir la referencia con ServicioSesiones.admitirMedico
-    y resolver el identificador profesional a partir del DNI autenticado.
-end note
+Identidad -> Sesiones : admitirMedico(referenciaSesion)
+Sesiones --> Identidad : DNI autenticado o ausencia
+opt Sesión médica admitida
+    Identidad -> Resolutor : resolverIdMedicoAutorizado(dniAutenticado)
+    Resolutor --> Identidad : identificador profesional autorizado o ausencia
+end
 Identidad --> Adaptador : identificador autorizado, ausencia o denegación
 
 alt Médico sin autorización
@@ -247,12 +283,17 @@ end
 @startuml CU07-Generacion
 title CU07 - Generación automática de solicitudes periódicas
 
-participant "Ejecución automática\n(mecanismo pendiente)" as Ejecucion
+participant "Entorno de integración o demostración" as Entorno
+participant "ConSeguimientoPeriodico <<nuevo>>" as Composicion
+participant "ProgramadorSeguimientoPeriodico <<nuevo>>" as Ejecucion
 participant "ServicioSeguimientoPeriodico <<nuevo>>" as Servicio
 participant "RepositorioPrescripcionesSeguimiento <<nuevo>>" as Planes
 participant "ServicioSolicitudesMedico <<existente>>" as Solicitudes
 participant "RepositorioSolicitudes <<existente>>" as Repositorio
 
+Entorno -> Composicion : iniciar()
+Composicion -> Ejecucion : iniciar()
+Ejecucion -> Ejecucion : programar una tarea de un solo hilo\ncon revisión inicial y demora fija configurable
 Ejecucion -> Servicio : procesarOcurrenciasPendientes()
 Servicio -> Servicio : obtener fecha de referencia mediante Clock
 Servicio -> Planes : consultarTodas()
@@ -289,5 +330,14 @@ note over Solicitudes, Repositorio
     CU15 obtiene las nuevas solicitudes pendientes en su consulta habitual.
     La asignación de huecos sigue el flujo administrativo existente de CU13 y CU15.
 end note
+
+note over Ejecucion, Servicio
+    El programador registra los fallos de la pasada para conservar
+    las revisiones posteriores. Los planes usan el prescriptor registrado.
+end note
+
+Entorno -> Composicion : close()
+Composicion -> Ejecucion : close()
+Ejecucion -> Ejecucion : cancelar futuras revisiones y cerrar el ejecutor\ncon espera acotada
 
 @enduml
