@@ -149,3 +149,197 @@ Para cada CP-01 a CP-09: registrar la prescripción con los datos indicados; com
 - Revisión con otra integrante: pendiente.
 - Fecha real de aprobación: pendiente.
 - Correspondencia CP-test y resultados Surefire/JaCoCo: pendientes de implementación y ejecución.
+
+## 6. Implementación, trazabilidad y resultados de calidad
+
+### 6.1. Entorno y evidencia de ejecución
+
+Verificación del 05/12/2026 en `feature/CU07-servidor`, RF07, issue #99. Los apartados 1 a 5 conservan el diseño y sus anotaciones previas a la ejecución. Esta sección registra la implementación y la evidencia posterior.
+
+| Componente | Versión | Evidencia |
+|---|---|---|
+| Java | 21 (21.0.4 en ejecución) | Propiedad `maven.compiler.release` del [POM raíz](../../pom.xml) y `java.version` en los XML de Surefire |
+| Maven | 3.9.16 | Ejecutable e instalación local de Maven |
+| JUnit Jupiter | 6.1.3 | POM raíz y ruta de clases recogida en los XML de Surefire |
+| Maven Surefire Plugin | 3.5.6 | POM raíz |
+| JaCoCo | 0.8.16 | POM raíz y pie del informe HTML de JaCoCo |
+| Maven PMD Plugin | 3.26.0 | Versión fijada en el comando de CPD |
+| Motor PMD | 7.7.0 | Atributo `pmdVersion` en los tres informes CPD |
+
+### 6.2. Implementación de las pruebas
+
+Se implementaron los **58 casos diseñados, CP-01 a CP-58**, en ocho clases JUnit. Surefire registró **106 ejecuciones de CU07**, incluidas las variantes parametrizadas. Las rutas siguientes son relativas a `servidor/src/test/java/es/uclm/esi/iso2/`.
+
+| Archivo | Responsabilidad | Ejecuciones |
+|---|---|---:|
+| `modelo/PrescripcionSeguimientoTest.java` | Validaciones, límites y calendario de ocurrencias | 37 |
+| `persistencia/RepositorioPrescripcionesSeguimientoTest.java` | Altas, consultas, duplicados e instantáneas inmodificables | 3 |
+| `servicio/ServicioSeguimientoPeriodicoTest.java` | Matriz pairwise, emisión, recuperación, concurrencia y efectos de CU13 y CU15 | 28 |
+| `servicio/ServicioSolicitudesMedicoSeguimientoTest.java` | Colisión de identificadores y recuperación tras cambios del catálogo | 2 |
+| `servicio/ServicioSesionesMedicoTest.java` | Admisión médica y renovación de actividad | 1 |
+| `controlador/PrescripcionSeguimientoAdaptadorTest.java` | Autorización, conversión y validación delegada | 10 |
+| `servicio/ProgramadorSeguimientoPeriodicoTest.java` | Pasadas automáticas, recuperación ante fallos y ciclo de vida | 11 |
+| `integracion/cu07/SeguimientoPeriodicoCu07IntegracionTest.java` | Composición, sesiones, resolución profesional e integración con CU06, CU13 y CU15 | 14 |
+| `integracion/cu07/DatosCu07.java` | Datos ficticios comunes, relojes controlados y preparación de sesiones | — |
+| `integracion/cu07/EntornoServicioCu07.java` | Preparación aislada de servicios y repositorios en memoria | — |
+
+La matriz parametrizada CP-01 a CP-09 verifica las nueve combinaciones unidad–prioridad y los seis pares de cada combinación unidad–inicio y prioridad–inicio. Así cubre Each-Use para los tres factores. Los demás casos parametrizados aíslan las clases de equivalencia y los límites indicados en el diseño. El alcance pairwise se limita a los tres factores de la matriz.
+
+Se ejecutaron los servicios, las sesiones, los adaptadores, la composición y el programador reales con repositorios en memoria. Los dobles se limitaron al proveedor SSO y a la resolución de identidad profesional para controlar roles y correspondencias, a catálogos configurables para retirar y restaurar tipos y a relojes controlados para reproducir vencimientos y expiraciones. La instrumentación de persistencia permitió provocar fallos antes y después de guardar, comprobar el monitor compartido y señalizar escrituras. Las escrituras exitosas instrumentadas delegaron en el repositorio real.
+
+#### Correcciones tras la auditoría
+
+| Casos | Corrección incorporada |
+|---|---|
+| CP-13 | Las filas de intervalo inválido usan `numeroPruebas = 3`. |
+| CP-32 | La instrumentación comprueba el monitor en búsqueda, validación y escritura. Exige dos búsquedas, una ausencia, un intento de escritura y una escritura completada. La barrera de arranque queda fuera de las secciones sincronizadas. |
+| CP-33 y CP-34 | Se observa por separado el estado tras el fallo, la primera recuperación y el reintento posterior. CP-34 conserva la comparación con la solicitud escrita antes del fallo de respuesta. |
+| CP-46 a CP-48 | La integración se complementa con el adaptador y repositorios reales observables. En CP-47 se reutiliza el adaptador tras una primera operación autorizada y se verifica mediante el programador real que solo se emite la ocurrencia del plan aceptado. |
+| CP-54 | La segunda pasada se detiene antes de leer la fecha. La prueba avanza el reloj una vez terminada la primera pasada. |
+| CP-55 y CP-57 | Se observa la terminación del hilo de revisión y se comprueba que el inicio posterior al cierre se rechaza. CP-57 comprueba el cierre repetido y la ausencia de nuevas escrituras. |
+
+#### Correspondencia CP–JUnit
+
+| Caso | Clase JUnit | Método | Ejecuciones |
+|---|---|---|---:|
+| CP-01 a CP-09 | `ServicioSeguimientoPeriodicoTest` | `matrizPairwise` | 9 |
+| CP-10 | `PrescripcionSeguimientoTest` | `cp10_getters` | 1 |
+| CP-11 | `PrescripcionSeguimientoTest` | `cp11_textosInvalidos` | 18 |
+| CP-12 | `PrescripcionSeguimientoTest` | `cp12_valoresNulos` | 3 |
+| CP-13 | `PrescripcionSeguimientoTest` | `cp13_limitesInvalidos` | 4 |
+| CP-14 | `PrescripcionSeguimientoTest` | `cp14_unicaFecha` | 1 |
+| CP-15 | `PrescripcionSeguimientoTest` | `cp15_ocurrenciaFueraDeRango` | 3 |
+| CP-16 | `PrescripcionSeguimientoTest` | `cp16_mesCorto` | 1 |
+| CP-17 | `PrescripcionSeguimientoTest` | `cp17_bisiesto` | 1 |
+| CP-18 | `PrescripcionSeguimientoTest` | `cp18_intervaloDos` | 3 |
+| CP-19 | `PrescripcionSeguimientoTest` | `cp19_fechaNoRepresentable` | 1 |
+| CP-20 | `PrescripcionSeguimientoTest` | `cp20_multiplicacionLong` | 1 |
+| CP-21 | `RepositorioPrescripcionesSeguimientoTest` | `cp21_consultaEnOrden` | 1 |
+| CP-22 | `RepositorioPrescripcionesSeguimientoTest` | `cp22_rechazaNuloYDuplicado` | 1 |
+| CP-23 | `RepositorioPrescripcionesSeguimientoTest` | `cp23_instantaneaInmodificable` | 1 |
+| CP-24 | `ServicioSeguimientoPeriodicoTest` | `cp24_fechaAnterior` | 1 |
+| CP-25 | `ServicioSeguimientoPeriodicoTest` | `cp25_referenciasInexistentes` | 2 |
+| CP-26 | `ServicioSeguimientoPeriodicoTest` | `cp26_dependenciaNula` | 4 |
+| CP-27 | `ServicioSeguimientoPeriodicoTest` | `cp27_recuperaAtrasos` | 1 |
+| CP-28 | `ServicioSeguimientoPeriodicoTest` | `cp28_planFuturo` | 1 |
+| CP-29 | `ServicioSeguimientoPeriodicoTest` | `cp29_idempotencia` | 1 |
+| CP-30 | `ServicioSeguimientoPeriodicoTest` | `cp30_conservaPrioridadYFecha` | 1 |
+| CP-31 | `ServicioSeguimientoPeriodicoTest` | `cp31_conservaEstadoYCancelaSinDuplicar` | 1 |
+| CP-32 | `ServicioSeguimientoPeriodicoTest` | `cp32_revisionesConcurrentes` | 1 |
+| CP-33 | `ServicioSeguimientoPeriodicoTest` | `fallosAntesYDespuesDeGuardar` · fallo antes de guardar | 1 |
+| CP-34 | `ServicioSeguimientoPeriodicoTest` | `fallosAntesYDespuesDeGuardar` · fallo después de guardar | 1 |
+| CP-35 | `ServicioSeguimientoPeriodicoTest` | `cp35_falloDeGuardadoDelPlan` | 1 |
+| CP-36 | `ServicioSeguimientoPeriodicoTest` | `cp36_aislaFalloEntrePlanes` | 1 |
+| CP-37 | `ServicioSolicitudesMedicoSeguimientoTest` | `cp37_rechazaColisionDeOrigen` | 1 |
+| CP-38 | `ServicioSolicitudesMedicoSeguimientoTest` | `cp38_recuperaSinCatalogoYReintentaAltaNueva` | 1 |
+| CP-39 | `ServicioSeguimientoPeriodicoTest` | `cp39_planesIdenticosSonIndependientes` | 1 |
+| CP-40 | `ServicioSeguimientoPeriodicoTest` | `cp40_pacienteInactivo` | 1 |
+| CP-41 | `PrescripcionSeguimientoAdaptadorTest` | `cp41_dependenciasODtoNulo` | 3 |
+| CP-42 | `PrescripcionSeguimientoAdaptadorTest` | `cp42_identidadDenegada` | 4 |
+| CP-43 | `PrescripcionSeguimientoAdaptadorTest` | `cp43_registraConIdentidadVerificada` | 1 |
+| CP-44 | `PrescripcionSeguimientoAdaptadorTest` | `cp44_enumNuloValidadoPorDominio` | 2 |
+| CP-45 | `ServicioSesionesMedicoTest` | `cp45_admiteYRenuevaActividad` | 1 |
+| CP-46 | `SeguimientoPeriodicoCu07IntegracionTest` | `cp46_referenciaInvalidaOUOtroRol` | 6 |
+| CP-47 | `SeguimientoPeriodicoCu07IntegracionTest` | `cp47_referenciaRevocadaOExpirada` | 3 |
+| CP-48 | `SeguimientoPeriodicoCu07IntegracionTest` | `cp48_sinIdentificadorProfesional` | 2 |
+| CP-49 | `SeguimientoPeriodicoCu07IntegracionTest` | `cp49_cu06Cu13YCu15CompartenSolicitudes` | 1 |
+| CP-50 | `SeguimientoPeriodicoCu07IntegracionTest` | `cp50_programaSinSesionOriginal` | 1 |
+| CP-51 | `SeguimientoPeriodicoCu07IntegracionTest` | `cp51_dosAdaptadoresCompartenPlanesYLista` | 1 |
+| CP-52 | `ProgramadorSeguimientoPeriodicoTest` | `cp52_constructorInvalido` | 5 |
+| CP-53 | `ProgramadorSeguimientoPeriodicoTest` | `cp53_emiteEnPrimeraRevision` | 1 |
+| CP-54 | `ProgramadorSeguimientoPeriodicoTest` | `cp54_emiteEnRevisionPosterior` | 1 |
+| CP-55 | `ProgramadorSeguimientoPeriodicoTest` | `cp55_inicioRepetido` | 1 |
+| CP-56 | `ProgramadorSeguimientoPeriodicoTest` | `cp56_continuaDespuesDeFalloDeRevision` | 1 |
+| CP-57 | `ProgramadorSeguimientoPeriodicoTest` | `cp57_cierreRepetidoCancelaSiguientesRevisiones` | 1 |
+| CP-58 | `ProgramadorSeguimientoPeriodicoTest` | `cp58_cierraAntesDeIniciar` | 1 |
+| **Total** | **8 clases** | **58 casos diseñados** | **106** |
+
+### 6.3. Resultados de Surefire
+
+La ejecución manual de `mvn clean verify` desde la raíz terminó con **`BUILD SUCCESS`**. Los recuentos se obtuvieron de los XML existentes en `<módulo>/target/surefire-reports/`. Contratos carece de suites Surefire generadas y el POM raíz no aporta ejecuciones.
+
+| Módulo | Ejecuciones | De CU07 | Fallos | Errores | Omitidas |
+|---|---:|---:|---:|---:|---:|
+| Contratos | 0 | 0 | 0 | 0 | 0 |
+| Cliente | 595 | 0 | 0 | 0 | 0 |
+| Servidor | 1154 | 106 | 0 | 0 | 0 |
+| **Proyecto** | **1749** | **106** | **0** | **0** | **0** |
+
+### 6.4. Resultados de JaCoCo
+
+Fuente: `servidor/target/site/jacoco/jacoco.xml`. Cada celda indica **elementos cubiertos / total y porcentaje cubierto**. El total menos los cubiertos es el número de elementos sin cubrir. La cobertura procede de la **suite global del servidor**, incluidas las clases compartidas.
+
+| Ámbito | Instrucciones | Líneas | Ramas | Métodos |
+|---|---:|---:|---:|---:|
+| Servidor completo | 5753 / 6052 · 95,06 % | 1354 / 1417 · 95,55 % | 572 / 642 · 89,10 % | 377 / 391 · 96,42 % |
+| Clases nuevas de CU07 | 714 / 735 · 97,14 % | 168 / 174 · 96,55 % | 61 / 65 · 93,85 % | 44 / 44 · 100 % |
+
+El agregado de clases nuevas suma los contadores antes de calcular los porcentajes. Incluye la clase interna nueva `ConSeguimientoPeriodico` y excluye las clases compartidas. `ResolutorIdentidadProfesional` es una interfaz sin código ejecutable. La clase sintética `PrescripcionSeguimiento$1` figura en el XML sin contadores. Ambas carecen de contribución al agregado. Un guion indica que el contador no es aplicable.
+
+| Clase | Ámbito | Instrucciones | Líneas | Ramas | Métodos |
+|---|---|---:|---:|---:|---:|
+| `PrescripcionSeguimiento` | Nueva | 167 / 167 · 100 % | 41 / 41 · 100 % | 21 / 21 · 100 % | 14 / 14 · 100 % |
+| `UnidadPeriodicidad` | Nueva | 21 / 21 · 100 % | 4 / 4 · 100 % | — | 1 / 1 · 100 % |
+| `RepositorioPrescripcionesSeguimiento` | Nueva | 44 / 44 · 100 % | 10 / 10 · 100 % | 4 / 4 · 100 % | 5 / 5 · 100 % |
+| `ServicioSeguimientoPeriodico` | Nueva | 216 / 216 · 100 % | 46 / 46 · 100 % | 15 / 16 · 93,75 % | 8 / 8 · 100 % |
+| `ServicioSolicitudesMedico` | Compartida modificada | 232 / 245 · 94,69 % | 55 / 59 · 93,22 % | 24 / 30 · 80,00 % | 9 / 9 · 100 % |
+| `ServicioSesiones` | Compartida modificada | 318 / 330 · 96,36 % | 63 / 66 · 95,45 % | 23 / 26 · 88,46 % | 15 / 15 · 100 % |
+| `ServicioSesiones.Sesion` | Interna existente | 18 / 18 · 100 % | 1 / 1 · 100 % | — | 1 / 1 · 100 % |
+| `PrescripcionSeguimientoAdaptador` | Nueva | 102 / 102 · 100 % | 20 / 20 · 100 % | 8 / 8 · 100 % | 5 / 5 · 100 % |
+| `ResolutorIdentidadProfesional` | Interfaz nueva sin código ejecutable | — | — | — | — |
+| `ProgramadorSeguimientoPeriodico` | Nueva | 116 / 137 · 84,67 % | 33 / 39 · 84,62 % | 13 / 16 · 81,25 % | 5 / 5 · 100 % |
+| `ComposicionCitasAdministrativas` | Compartida modificada | 152 / 152 · 100 % | 21 / 21 · 100 % | — | 5 / 5 · 100 % |
+| `ComposicionCitasAdministrativas.Flujo` | Interna compartida modificada | 18 / 18 · 100 % | 1 / 1 · 100 % | — | 1 / 1 · 100 % |
+| `ComposicionCitasAdministrativas.ConCitasPaciente` | Interna existente | 43 / 43 · 100 % | 8 / 8 · 100 % | — | 6 / 6 · 100 % |
+| `ComposicionCitasAdministrativas.ConSeguimientoPeriodico` | Interna nueva | 48 / 48 · 100 % | 14 / 14 · 100 % | — | 6 / 6 · 100 % |
+
+#### Cobertura pendiente relevante
+
+- `ServicioSeguimientoPeriodico.java`, línea 108. Falta la rama de reintento al detectar un UUID de prescripción ya registrado.
+- `ProgramadorSeguimientoPeriodico.java`, líneas 68 a 76. El cierre normal está cubierto. Quedan el agotamiento de la primera espera, las dos salidas de la segunda espera tras solicitar la interrupción del ejecutor y el tratamiento de la interrupción del hilo que cierra. Esta clase concentra las seis líneas sin cubrir del conjunto nuevo.
+- `ServicioSolicitudesMedico.java`, líneas 47 a 51 y 107 a 108. La colisión de origen se comprueba mediante la justificación. Faltan las salidas por discrepancia individual de paciente, médico, tipo e indicación y la devolución de `null` por el repositorio al guardar. Los demás huecos corresponden a la consulta compartida por médico, líneas 69 a 74.
+- `ServicioSesiones.java`, líneas 78, 153 a 154 y 160 a 161. Quedan la colisión de referencias al abrir sesión, la ausencia de SHA-256 y el rechazo de duraciones de cero o negativas. La admisión médica y la admisión común están cubiertas.
+
+### 6.5. Duplicación de código
+
+Comando ejecutado manualmente desde la raíz:
+
+```text
+mvn org.apache.maven.plugins:maven-pmd-plugin:3.26.0:cpd
+```
+
+La medición sigue los procedimientos de [CU13](CU13-casos-prueba-cliente.md#pmd-cpd) y [CU14](CU14-casos-prueba-cliente.md#186-análisis-de-duplicación-de-código). Se contaron los intervalos físicos inclusivos de los informes `<módulo>/target/cpd.xml`, deduplicados por archivo y número de línea. El denominador contiene las líneas no vacías de los archivos Java de producción de `src/main/java`. Se excluyeron las pruebas y los archivos generados. El valor global ponderado divide la suma de las líneas duplicadas únicas por la suma de las líneas contabilizadas.
+
+| Módulo | Líneas duplicadas únicas / líneas no vacías | Duplicación |
+|---|---:|---:|
+| Contratos | 0 / 409 | 0,00 % |
+| Cliente | 38 / 5263 | 0,72 % |
+| Servidor | 0 / 3300 | 0,00 % |
+| **Proyecto ponderado** | **38 / 8972** | **0,42 %** |
+
+El descriptor del objetivo CPD 3.26.0 fija `minimumTokens=100`, lenguaje `java`, formato `xml`, `includeTests=false` y `aggregate=false`. `ignoreIdentifiers`, `ignoreLiterals` e `ignoreAnnotations` tienen valor `false`. El comando y la configuración del proyecto mantienen esos valores. Los XML identifican el motor PMD 7.7.0. La medición es independiente por módulo y deja fuera la duplicación entre módulos y los fragmentos inferiores a 100 tokens.
+
+El único bloque detectado contiene **112 tokens**, con una aparición en `VistaGestionIntegraciones.java`, líneas 110 a 128, y otra en `VistaGestionPacientes.java`, líneas 114 a 132. Ambas apariciones existían en la base integrada `300a78d`. Ningún bloque detectado afecta a archivos Java nuevos o modificados por CU07.
+
+### 6.6. Cumplimiento de los criterios de calidad
+
+| Criterio | Objetivo | Resultado verificado | Cumplimiento |
+|---|---|---|---|
+| Cobertura mínima de líneas | Al menos 75 % | Servidor 95,55 % y clases nuevas 96,55 % | Sí |
+| Cobertura deseable de líneas | Superior al 80 % | Servidor 95,55 % y clases nuevas 96,55 % | Sí |
+| Cobertura de ramas | Al menos 65 % | Servidor 89,10 % y clases nuevas 93,85 % | Sí |
+| Duplicación | Inferior al 3 % | Servidor 0,00 %, contratos 0,00 %, cliente 0,72 % y proyecto ponderado 0,42 % | Sí, con el alcance modular de CPD |
+| Fallos, errores y omisiones | Cero | 0 fallos, 0 errores y 0 omisiones en 1749 ejecuciones | Sí |
+| Casos diseñados | CP-01 a CP-58 implementados y ejecutados | 58 de 58, con 106 ejecuciones JUnit de CU07 | Sí |
+
+El POM configura el mínimo global del 75 % de líneas de JaCoCo como comprobación no bloqueante. Los objetivos de ramas y duplicación se evaluaron a partir de sus informes respectivos.
+
+### 6.7. Limitaciones
+
+- La persistencia es exclusivamente en memoria. Los planes y las solicitudes se pierden al reiniciar el servidor.
+- La fuente profesional real para resolver el identificador médico sigue pendiente de integración. Las pruebas ejercitan la frontera mediante una dependencia inyectada.
+- El módulo servidor carece de un punto de arranque de producción. El entorno de integración o demostración debe iniciar y cerrar explícitamente la composición de CU07 y proporcionar el reloj clínico.
+- La idempotencia se limita a las ocurrencias de una misma prescripción sobre la instancia compartida del repositorio de solicitudes dentro de una JVM.
+- CP-55 observa posibles segundas pasadas dentro de una ventana acotada de 250 ms. La API pública carece de un contador de tareas programadas. La prueba comprueba además la terminación del hilo observado y el rechazo del inicio después del cierre.
+- CP-32 verifica el monitor y los intentos de escritura observados en dos revisiones concurrentes. Su alcance no cubre todos los entrelazados posibles.
+- El [PlantUML de CU07](../diagramas/CU07-diseno-servidor.puml) se revisó estructuralmente. Siguen pendientes la validación con el compilador PlantUML y la comprobación gráfica.
