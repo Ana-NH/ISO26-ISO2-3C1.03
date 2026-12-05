@@ -1,0 +1,187 @@
+
+@startuml CU15-Clases
+title CU15 - Gestion de listas de espera, prioridades y huecos de agenda
+
+skinparam classAttributeIconSize 0
+
+package contratos {
+
+    interface GestionListasEspera <<nuevo>> {
+        + consultarListaEspera() : List<SolicitudPendienteDto>
+        + cambiarPrioridad(idSolicitud : String, prioridad : PrioridadDto) : void
+        + consultarHuecosDisponibles(idMedico : String, fecha : LocalDate) : List<HuecoAgendaDto>
+        + asignarHueco(idSolicitud : String, idHueco : String) : CitaDto
+    }
+
+    class SolicitudPendienteDto <<existente>>
+    enum PrioridadDto <<existente>>
+    class HuecoAgendaDto <<existente>>
+    class CitaDto <<existente>>
+}
+
+package controlador {
+
+    class GestionListasEsperaAdaptador <<nuevo>> {
+        - servicio : ServicioListasEspera
+        - sesiones : ServicioSesiones
+        - referenciaSesion : String
+    }
+}
+
+package servicio {
+
+    class ServicioListasEspera <<nuevo>> {
+        - repositorio : RepositorioSolicitudes
+        - gestionCitas : GestionCitasAdministrativo
+        + consultarListaEspera() : List<SolicitudPrueba>
+        + cambiarPrioridad(idSolicitud : String, prioridad : Prioridad) : void
+        + consultarHuecosDisponibles(idMedico : String, fecha : LocalDate) : List<HuecoAgenda>
+        + asignarHueco(idSolicitud : String, idHueco : String) : Cita
+    }
+
+    interface GestionCitasAdministrativo <<existente>> {
+        + consultarHuecosDisponibles(idMedico : String, fecha : LocalDate) : List<HuecoAgenda>
+        + asignarCita(idSolicitud : String, idHueco : String) : Cita
+    }
+
+    class ServicioSesiones <<ampliar>> {
+        + admitirPaciente(referencia : String) : Optional
+        + admitirAdministrativo(referencia : String) : boolean
+    }
+}
+
+package persistencia {
+
+    interface RepositorioSolicitudes <<ampliar>> {
+        + buscarPorId(idSolicitud : String) : SolicitudPrueba
+        + actualizar(solicitud : SolicitudPrueba) : void
+        + consultarPendientes() : List<SolicitudPrueba>
+    }
+
+    class RepositorioSolicitudesEnMemoria <<ampliar>>
+}
+
+package modelo {
+
+    class SolicitudPrueba <<ampliar>> {
+        - idSolicitud : String
+        - prioridad : Prioridad
+        - fechaSolicitud : LocalDateTime
+        - estado : String
+        + getPrioridad() : Prioridad
+        + getFechaSolicitud() : LocalDateTime
+        + getEstado() : String
+        + cambiarPrioridad(prioridad : Prioridad) : void
+    }
+
+    enum Prioridad <<existente>> {
+        URGENTE
+        PREFERENTE
+        ORDINARIO
+    }
+
+    class HuecoAgenda <<existente>>
+}
+
+class Cita <<existente>>
+
+GestionListasEsperaAdaptador ..|> GestionListasEspera
+GestionListasEsperaAdaptador --> ServicioListasEspera
+GestionListasEsperaAdaptador --> ServicioSesiones
+
+ServicioListasEspera --> RepositorioSolicitudes
+ServicioListasEspera --> GestionCitasAdministrativo
+
+RepositorioSolicitudesEnMemoria ..|> RepositorioSolicitudes
+RepositorioSolicitudes ..> SolicitudPrueba
+
+SolicitudPrueba --> Prioridad
+
+GestionCitasAdministrativo ..> HuecoAgenda
+GestionCitasAdministrativo ..> Cita
+
+GestionListasEspera ..> SolicitudPendienteDto
+GestionListasEspera ..> PrioridadDto
+GestionListasEspera ..> HuecoAgendaDto
+GestionListasEspera ..> CitaDto
+
+note right of ServicioListasEspera
+    Lista derivada de solicitudes
+    PENDIENTE_CITACION.
+    Orden por prioridad y antiguedad.
+    Reutilizacion de CU13.
+    Inyeccion por constructor.
+end note
+
+note right of ServicioSesiones
+    Reutilizar sesiones de CU01.
+    Ampliacion propuesta para
+    verificar el rol ADMINISTRATIVO.
+end note
+
+legend bottom
+    <<existente>> Reutilizar
+    <<nuevo>> Crear
+    <<ampliar>> Modificar justificadamente
+endlegend
+
+@enduml
+
+@startuml CU15-Secuencia
+
+title CU15 - Consulta y gestion de la lista de espera
+
+actor "Aplicacion cliente" as Cliente
+participant GestionListasEsperaAdaptador as Adaptador
+participant ServicioSesiones as Sesiones
+participant ServicioListasEspera as Servicio
+participant RepositorioSolicitudes as Repositorio
+participant GestionCitasAdministrativo as Citas
+
+Cliente -> Adaptador : consultarListaEspera()
+Adaptador -> Sesiones : admitirAdministrativo(referencia)
+
+alt Sesion no autorizada
+    Adaptador --> Cliente : SecurityException
+else Sesion autorizada
+    Adaptador -> Servicio : consultarListaEspera()
+    Servicio -> Repositorio : consultarPendientes()
+    Repositorio --> Servicio : solicitudes pendientes
+    Servicio -> Servicio : ordenar por prioridad y antiguedad
+    Servicio --> Adaptador : lista ordenada
+    Adaptador --> Cliente : List<SolicitudPendienteDto>
+end
+
+Cliente -> Adaptador : consultarHuecosDisponibles(medico, fecha)
+Adaptador -> Sesiones : admitirAdministrativo(referencia)
+
+alt Sesion autorizada
+    Adaptador -> Servicio : consultarHuecosDisponibles(medico, fecha)
+    Servicio -> Citas : consultarHuecosDisponibles(medico, fecha)
+    Citas --> Servicio : huecos disponibles
+    Servicio --> Adaptador : huecos
+    Adaptador --> Cliente : List<HuecoAgendaDto>
+else Sesion no autorizada
+    Adaptador --> Cliente : SecurityException
+end
+
+Cliente -> Adaptador : asignarHueco(idSolicitud, idHueco)
+Adaptador -> Sesiones : admitirAdministrativo(referencia)
+
+alt Sesion autorizada
+    Adaptador -> Servicio : asignarHueco(idSolicitud, idHueco)
+    Servicio -> Citas : asignarCita(idSolicitud, idHueco)
+    alt Asignacion correcta
+        Citas --> Servicio : cita creada
+        Servicio --> Adaptador : cita
+        Adaptador --> Cliente : CitaDto
+    else Solicitud o hueco no valido
+        Citas --> Servicio : IllegalArgumentException
+        Servicio --> Adaptador : IllegalArgumentException
+        Adaptador --> Cliente : error
+    end
+else Sesion no autorizada
+    Adaptador --> Cliente : SecurityException
+end
+
+@enduml

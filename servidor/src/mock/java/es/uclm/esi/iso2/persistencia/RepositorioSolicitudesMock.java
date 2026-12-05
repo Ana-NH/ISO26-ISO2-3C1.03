@@ -103,6 +103,15 @@ public class RepositorioSolicitudesMock implements RepositorioSolicitudes {
                 .toList();
     }
 
+    @Override
+    public List<SolicitudPrueba> consultarPendientes() {
+        comprobarDisponibilidad();
+        return solicitudes.stream()
+                .filter(solicitud -> SolicitudPrueba.PENDIENTE_CITACION.equals(solicitud.getEstado()))
+                .map(SolicitudPrueba::new)
+                .toList();
+    }
+
     private void comprobarDisponibilidad() {
         if (simularFallo) {
             throw new IllegalStateException("Repositorio de solicitudes no disponible.");

@@ -75,6 +75,14 @@ public class RepositorioSolicitudesEnMemoria implements RepositorioSolicitudes {
                 .toList();
     }
 
+    @Override
+    public synchronized List<SolicitudPrueba> consultarPendientes() {
+        return solicitudes.values().stream()
+                .filter(solicitud -> SolicitudPrueba.PENDIENTE_CITACION.equals(solicitud.getEstado()))
+                .map(SolicitudPrueba::new)
+                .toList();
+    }
+
     /** Restaura una solicitud existente si falla una escritura coordinada. */
     public final synchronized void restaurar(SolicitudPrueba original) {
         solicitudes.put(original.getIdSolicitud(), new SolicitudPrueba(original));
