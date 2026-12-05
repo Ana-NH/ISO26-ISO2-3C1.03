@@ -3,10 +3,13 @@
 **Destino:** `docs/pruebas/CU10-casos-prueba.md`
 **Trazabilidad:** RF10 · CU10 · issue de servidor #107 · caso de uso original #17
 **Planificación:** Construcción · iteración 4 · release `v0.4.0`
-**Línea base:** `feature/CU10-servidor`, commit `e002ee95c9cd945347ac011e920898797bec5e22`
-**Estado:** propuesta para revisión y aprobación antes de implementar las pruebas
+**Rama:** `feature/CU10-servidor`
+**Base de la rama:** `996627c2dc6a65379a15fd5494486c536a314bf3`
+**Inicio real:** 05/12/2026 a las 20:14:38, Europe/Madrid
+**Implementación de referencia:** `e002ee95c9cd945347ac011e920898797bec5e22`
+**Estado:** pruebas implementadas. La sección 14 documenta la ejecución de cierre.
 
-La propuesta sigue la estructura de CU01 para sesiones y concurrencia, la de CU07 para particiones, Pairwise y trazabilidad JUnit, y la de CU13 para consistencia y restauración. Las 1.866 pruebas superadas corresponden a la regresión previa. Los casos de este documento están diseñados y pendientes de ejecución. [Diseño de CU10](../diagramas/CU10-diseno-servidor.puml) · [Pruebas de CU01](CU01-casos-prueba.md) · [Pruebas de CU07](CU07-casos-prueba.md) · [Pruebas de CU13](CU13-casos-prueba.md)
+El diseño sigue la estructura de CU01 para sesiones y concurrencia, la de CU07 para particiones, Pairwise y trazabilidad JUnit, y la de CU13 para consistencia y restauración. Las 1.866 pruebas superadas corresponden a la regresión previa a las pruebas específicas de CU10. [Diseño de CU10](../diagramas/CU10-diseno-servidor.puml) · [Pruebas de CU01](CU01-casos-prueba.md) · [Pruebas de CU07](CU07-casos-prueba.md) · [Pruebas de CU13](CU13-casos-prueba.md)
 
 ## 1. Objetivo, alcance y trazabilidad
 
@@ -245,7 +248,7 @@ Usar JUnit Jupiter y el patrón preparación, acción y comprobación. Las parti
 - El registro tardío guarda el momento de registro. Una hora programada ambigua o inexistente se rechaza conforme a la política provisional. La selección tampoco distingue una reprogramación seguida de vuelta al mismo hueco y hora.
 - Las pruebas usan proveedores sintéticos de identidad y catálogo. Su éxito no acredita la conexión con proveedores reales. Siguen pendientes los acuerdos de consumo con CU08, CU09 y CU03.
 
-### Criterios de calidad del equipo para la futura ejecución
+### Criterios de calidad del equipo
 
 | Métrica | Criterio de aceptación |
 |---|---|
@@ -255,7 +258,7 @@ Usar JUnit Jupiter y el patrón preparación, acción y comprobación. Las parti
 | Duplicación | Inferior al **3 %**. |
 | Resultado de la suite | **Cero fallos, errores y omisiones injustificadas**. |
 
-Estos valores son criterios de aceptación pendientes de medir cuando se implementen y ejecuten las pruebas. Los **37/37 pares** describen la cobertura matemática del diseño y se registrarán independientemente de la futura cobertura de código.
+Estos valores son criterios de aceptación. Los **37/37 pares** describen la cobertura matemática del diseño. La sección 14 recoge por separado las métricas de código observadas.
 
 ### Acuerdos inter-CU pendientes
 
@@ -266,3 +269,80 @@ Estos valores son criterios de aceptación pendientes de medir cuando se impleme
 | CU03 | Consumo del mismo histórico, significado de la fecha de registro, modalidad histórica y visibilidad de incidencias clínicas. |
 
 Queda pendiente conectar un proveedor profesional autorizado para CU10 y un catálogo con modalidad y descripción. La reutilización del proveedor de CU07 requiere confirmar el alcance de su autorización y la equivalencia del ID con la agenda. CU17 no aporta esos metadatos de catálogo en la línea base.
+
+## 14. Resultados de ejecución
+
+### 14.1. Línea base y entorno
+
+La ejecución de cierre se realizó el 05/12/2026 y terminó a las 22:26:18, Europe/Madrid. El comando ejecutado desde la raíz fue `mvn -Djava.awt.headless=true clean verify`, con Java 21.0.13.1 y Maven 3.9.16, sobre `2c0da93d0a87617db7a4cad2f2f4dc988dff6944`.
+
+| Módulo | Versión efectiva | Resultado del reactor |
+|---|---|---|
+| Padre `radiodiagnostico` | `0.1.0-SNAPSHOT` | SUCCESS |
+| Contratos | `0.5.0-SNAPSHOT` | SUCCESS |
+| Cliente | `1.10.0-SNAPSHOT` | SUCCESS |
+| Servidor | `1.5.0-SNAPSHOT` | SUCCESS |
+
+La propiedad `contratos.version` vale `0.5.0-SNAPSHOT` para los consumidores del reactor. La release objetivo de la iteración es `v0.4.0`.
+
+### 14.2. Surefire y trazabilidad ejecutada
+
+| Módulo | Pruebas | Fallos | Errores | Omisiones |
+|---|---:|---:|---:|---:|
+| Padre | 0 | 0 | 0 | 0 |
+| Contratos | 0 | 0 | 0 | 0 |
+| Cliente | 705 | 0 | 0 | 0 |
+| Servidor | 1.302 | 0 | 0 | 0 |
+| **Total** | **2.007** | **0** | **0** | **0** |
+
+| Clase nueva de servidor | Trazabilidad | Pruebas superadas |
+|---|---|---:|
+| `GestionRealizacionPruebasAdaptadorTest` | `CP-A-01` a `CP-A-08` | 41 |
+| `ServicioRealizacionPruebasTest` | `CP-C-*`, `CP-PW-*`, `CP-R-*`, `CP-T-*`, `CP-I-*` y `CP-K-*` | 80 |
+| `RepositorioPruebasRealizadasTest` | `CP-P-01` y `CP-P-02` | 3 |
+| `CompatibilidadPruebaRealizadaCu10Test` | `CP-P-03` | 2 |
+| `RestauracionRealizacionPruebasTest` | `CP-F-01` a `CP-F-06` | 6 |
+| `ConcurrenciaRealizacionPruebasTest` | `CP-CON-01` a `CP-CON-06` | 6 |
+| `RealizacionPruebasCu10IntegracionTest` | `CP-INT-01` a `CP-INT-03` | 3 |
+| **Total CU10** | **60 identificadores funcionales** | **141** |
+
+`CP-REG-01` corresponde a la ejecución del reactor. Pasaron las 1.866 pruebas de regresión previas y las 141 nuevas. Los recuentos se obtuvieron de los XML de Surefire de cada módulo.
+
+- **Each-Use.** Los niveles de la sección 3 quedaron representados en las invocaciones parametrizadas y los casos dirigidos.
+- **Pairwise.** Pasaron las nueve combinaciones y la comprobación JUnit independiente de las seis proyecciones. Los recuentos fueron 6, 6, 4, 9, 6 y 6, para **37/37 pares factibles** del registro válido.
+- **Restauración.** Pasaron los seis fallos antes y después de escribir en cada almacén. En cada caso se comprobó la instantánea restaurada, la conservación de la realización testigo y el éxito del reintento.
+- **Concurrencia.** Pasaron los seis escenarios: registro duplicado, cancelación y reprogramación en ambos órdenes, y registros independientes. Se verificaron el monitor esperado, su propietario y los estados finales con esperas acotadas.
+
+### 14.3. JaCoCo
+
+Se consultaron los informes `target/site/jacoco/jacoco.xml` generados por el reactor, con JaCoCo 0.8.16. Los controles configurados para cliente y servidor se superaron.
+
+| Alcance | Líneas cubiertas | Ramas cubiertas |
+|---|---:|---:|
+| `ServicioRealizacionPruebas` | 80/82 | 84/88 |
+| `GestionRealizacionPruebasAdaptador` | 27/27 | 6/6 |
+| `RepositorioPruebasRealizadas` | 19/20 | 8/10 |
+| `ComposicionCitasAdministrativas.ConRealizacionPruebas` | 6/6 | 0/0 |
+| **Total de las cuatro clases medidas de CU10** | **132/135 (97,78 %)** | **98/104 (94,23 %)** |
+| Servidor global | 1.524/1.585 (96,15 %) | 684/766 (89,30 %) |
+| Cliente global | 3.443/3.618 (95,16 %) | 1.045/1.244 (84,00 %) |
+
+El total específico es la suma de las cuatro clases indicadas en el informe de la suite completa. Las clases compartidas y los DTO quedan fuera de ese subtotal. La cobertura de código y los 37/37 pares se miden por separado.
+
+### 14.4. Duplicación medida anteriormente
+
+Se conserva la medición obtenida al verificar el commit de pruebas con `mvn -o org.apache.maven.plugins:maven-pmd-plugin:3.26.0:cpd`, motor PMD 7.7.0. Entre ese commit y la ejecución de cierre, los cambios de producción se limitaron a las tres referencias de versión en los POM.
+
+Se contaron las líneas físicas únicas de los intervalos duplicados en `target/cpd.xml` frente a las líneas no vacías de Java de producción de cada módulo. El umbral es de 100 tokens. El análisis se hizo por módulo y excluye las pruebas, los fragmentos inferiores al umbral y la duplicación entre módulos.
+
+| Módulo | Líneas duplicadas / líneas contabilizadas | Duplicación |
+|---|---:|---:|
+| Contratos | 0/445 | 0 % |
+| Cliente | 38/5.822 | 0,65 % |
+| Servidor | 0/3.682 | 0 % |
+
+### 14.5. Correcciones y alcance de la evidencia
+
+Antes del cierre se corrigió la comparación de horas locales, que podía ordenar mal los instantes durante el cambio horario. El registro compara instantes en `Europe/Madrid` y rechaza horas programadas ambiguas o inexistentes antes de escribir. También se normalizaron las respuestas nulas y excepciones de los proveedores hacia rechazos de contrato sin exponer detalles internos. La consulta del catálogo quedó especificada como local y sin E/S durante la coordinación. El diagrama de registro representa una única escritura coordinada y detalla su salida excepcional en la secuencia de restauración.
+
+La ejecución de cierre no registró fallos. Las pruebas de integración usan proveedores sintéticos y repositorios en memoria. Sigue pendiente conectar los proveedores reales de identidad profesional y catálogo en la composición conjunta. La fecha guardada corresponde al momento del registro en el servidor, también en registros tardíos. El rechazo de horas ambiguas o inexistentes es una política provisional del modelo local de fecha. Los acuerdos con CU08, CU09 y CU03 siguen pendientes conforme a la sección 13.
