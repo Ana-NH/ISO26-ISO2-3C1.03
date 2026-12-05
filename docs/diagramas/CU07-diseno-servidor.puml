@@ -44,8 +44,13 @@ package integracion {
 package servicio {
     class ServicioSeguimientoPeriodico <<nuevo>> {
         - reloj : Clock
+        + registrarPrescripcion(...) : PrescripcionSeguimiento
+        ~ procesarOcurrenciasPendientes() : void
+        - emitirOcurrencia(prescripcion : PrescripcionSeguimiento, numeroOcurrencia : int) : SolicitudPrueba
     }
-    class ServicioSolicitudesMedico <<existente>>
+    class ServicioSolicitudesMedico <<existente>> {
+        ~ registrarORecuperarSolicitud(idSolicitud : String, ...) : SolicitudPrueba
+    }
     class ServicioListasEspera <<existente>>
     interface GestionCitasAdministrativo <<existente>>
 }
@@ -107,6 +112,7 @@ PrescripcionSeguimientoAdaptador ..|> GestionSeguimientoPeriodico
 PrescripcionSeguimientoAdaptador --> ServicioSeguimientoPeriodico
 PrescripcionSeguimientoAdaptador ..> IdentidadMedico : referencia de CU06
 ServicioSeguimientoPeriodico --> RepositorioPrescripcionesSeguimiento
+ServicioSeguimientoPeriodico --> RepositorioSolicitudes : valida referencias
 ServicioSeguimientoPeriodico --> ServicioSolicitudesMedico : alta diagnóstica de CU06
 RepositorioPrescripcionesSeguimiento --> PrescripcionSeguimiento : conserva en memoria
 PrescripcionSeguimiento --> UnidadPeriodicidad
@@ -130,9 +136,19 @@ end note
 note right of ServicioSeguimientoPeriodico
     El servicio valida al registrar que fechaInicio sea igual o posterior
     al día actual, obtenido mediante un Clock inyectado.
-    Si fechaInicio es hoy, corresponde generar la primera solicitud
-    al registrar. La coordinación queda pendiente de diseño detallado.
-    Si fechaInicio es futura, se generará cuando corresponda.
+    El registro toma una sola fecha de referencia y guarda el plan
+    bajo el monitor de prescripciones, incluida la elección del UUID.
+    Si comienza hoy, intenta emitir la primera solicitud tras liberar
+    ese monitor. Ante un fallo de emisión, conserva y devuelve el plan
+    registrado y deja constancia del fallo. Si comienza más adelante,
+    la emisión se difiere hasta su vencimiento.
+end note
+
+note right of ServicioSolicitudesMedico
+    CU07 y CU06 usan la misma instancia de RepositorioSolicitudes
+    que CU13 y CU15. Clave periódica SOL-SEG-{idPrescripcion}-{numeroOcurrencia}.
+    La búsqueda y el alta comparten el monitor de ese repositorio.
+    La garantía se limita a la instancia en memoria dentro de una JVM.
 end note
 
 note right of RepositorioPrescripcionesSeguimiento
@@ -177,23 +193,29 @@ alt Médico sin autorización
     Adaptador --> Medico : acceso denegado
 else Médico autorizado
     Adaptador -> Servicio : registrar los datos y la identidad verificada
-    Servicio -> Servicio : validar fechaInicio con el Clock inyectado\ny validar intervalo, unidad y numeroPruebas
+    Servicio -> Servicio : obtener fecha de referencia mediante Clock
+    group Bajo el monitor de prescripciones
+        Servicio -> Planes : comprobar disponibilidad del UUID
+        Servicio -> Servicio : construir el plan y validar fechaInicio y referencias
+        opt Datos válidos
+            Servicio -> Planes : guardar(prescripcion)
+            Planes --> Servicio : escritura completada o error
+        end
+    end
     alt Datos inválidos
         Servicio --> Adaptador : error de validación
         Adaptador --> Medico : prescripción rechazada
     else Datos válidos
-        note over Servicio, Planes
-            Si fechaInicio es hoy, corresponde emitir la primera solicitud
-            al registrar. Su coordinación con el alta queda pendiente.
-            Si fechaInicio es futura, se emitirá cuando corresponda.
-        end note
-        Servicio -> Planes : guardar(prescripcion)
         alt Alta guardada
-            Planes --> Servicio : escritura completada
-            Servicio --> Adaptador : resultado del registro
+            opt fechaInicio coincide con la fecha de referencia
+                Servicio -> Servicio : intentar emitir la ocurrencia 1
+                opt Fallo de emisión
+                    Servicio -> Servicio : registrar el fallo y conservar el plan recuperable
+                end
+            end
+            Servicio --> Adaptador : prescripción registrada
             Adaptador --> Medico : PrescripcionSeguimientoDto
         else Fallo de escritura
-            Planes --> Servicio : error de persistencia
             Servicio --> Adaptador : error de registro
             Adaptador --> Medico : error al registrar la prescripción
         end
@@ -211,42 +233,39 @@ participant "RepositorioPrescripcionesSeguimiento <<nuevo>>" as Planes
 participant "ServicioSolicitudesMedico <<existente>>" as Solicitudes
 participant "RepositorioSolicitudes <<existente>>" as Repositorio
 
-Ejecucion -> Servicio : iniciar revisión de ocurrencias
+Ejecucion -> Servicio : procesarOcurrenciasPendientes()
+Servicio -> Servicio : obtener fecha de referencia mediante Clock
 Servicio -> Planes : consultarTodas()
 Planes --> Servicio : prescripciones
 Servicio -> Servicio : obtener las fechas con calcularFechaOcurrencia\ny seleccionar las ocurrencias que corresponde emitir
 
-loop Por cada ocurrencia que corresponde emitir
-    note over Servicio, Planes
-        Una única solicitud por ocurrencia, incluso con reintentos o concurrencia.
-        Estrategia de idempotencia pendiente de concretar.
-    end note
-    alt La ocurrencia ya tiene solicitud
-        Servicio -> Servicio : conservar la solicitud existente
-    else Corresponde emitir la solicitud
-        Servicio -> Solicitudes : alta diagnóstica con los datos del plan\ny la identidad del prescriptor registrada
-        Solicitudes -> Solicitudes : aplicar las validaciones de CU06
-        alt Datos válidos para CU06
-            Solicitudes -> Repositorio : guardar la nueva solicitud en PENDIENTE_CITACION
-            alt Solicitud guardada
-                Repositorio --> Solicitudes : SolicitudPrueba
-                Solicitudes --> Servicio : solicitud registrada
-                note over Servicio, Repositorio
-                    Queda por concretar dónde registrar la emisión asociada
-                    a la ocurrencia, cómo coordinar ambos registros
-                    y cómo recuperar la operación ante un fallo parcial.
-                end note
-            else Fallo de persistencia de la solicitud
-                Repositorio --> Solicitudes : error de persistencia
-                Solicitudes --> Servicio : error de emisión
+loop Por cada ocurrencia con fecha igual o anterior a la fecha de referencia
+    Servicio -> Solicitudes : registrarORecuperarSolicitud con clave estable y datos del plan
+    group Bajo el monitor del repositorio de solicitudes
+        Solicitudes -> Repositorio : buscarPorId(idSolicitud)
+        Repositorio --> Solicitudes : solicitud existente o ausencia
+        alt La solicitud existe
+            Solicitudes -> Solicitudes : comprobar datos inmutables de origen
+        else La solicitud todavía no existe
+            Solicitudes -> Solicitudes : aplicar validaciones de alta de CU06
+            opt Datos válidos
+                Solicitudes -> Repositorio : guardar en PENDIENTE_CITACION
+                Repositorio --> Solicitudes : solicitud guardada o error
             end
-        else Datos rechazados por CU06
-            Solicitudes --> Servicio : error de validación
         end
+    end
+    alt Emisión resuelta
+        Solicitudes --> Servicio : solicitud nueva o copia de la existente
+    else Fallo de emisión
+        Solicitudes --> Servicio : error
+        Servicio -> Servicio : registrar el fallo y continuar con otras ocurrencias
     end
 end
 
 note over Solicitudes, Repositorio
+    Recuperar una solicitud conserva su prioridad, estado y fecha de alta.
+    Una revisión posterior reintenta las emisiones que falten.
+    La persistencia en memoria se pierde al reiniciar.
     CU15 obtiene las nuevas solicitudes pendientes en su consulta habitual.
     La asignación de huecos sigue el flujo administrativo existente de CU13 y CU15.
 end note
