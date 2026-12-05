@@ -14,6 +14,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
+import es.uclm.esi.iso2.cliente.vista.VistaGestionListasEspera;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
 import es.uclm.esi.iso2.contratos.Rol;
 
@@ -23,6 +24,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_GESTION_PACIENTES = "gestion-pacientes";
     private static final String TARJETA_GESTION_AGENDAS = "gestion-agendas";
     private static final String TARJETA_GESTION_CITAS = "gestion-citas";
+    private static final String TARJETA_GESTION_LISTAS_ESPERA = "gestion-listas-espera";
     private static final String TARJETA_CITAS_PACIENTE = "citas-paciente";
     private static final String TARJETA_CONFIGURACION_PARAMETROS = "configuracion-parametros";
     private static final String TARJETA_GESTION_INTEGRACIONES = "gestion-integraciones";
@@ -41,6 +43,8 @@ public class NavegadorAplicacion {
     private Runnable alSalirGestionPacientes;
     private Runnable alSalirGestionAgendas;
     private Runnable alSalirGestionCitas;
+    private Runnable alSalirGestionListasEspera;
+    private Runnable actualizarOpcionListasEspera;
     private Runnable alSalirCitasPaciente;
     private Runnable alSalirConfiguracionParametros;
     private Runnable alSalirGestionIntegraciones;
@@ -283,6 +287,43 @@ public class NavegadorAplicacion {
         panelPrincipal.add(tarjeta, TARJETA_GESTION_CITAS);
     }
 
+    /** Registra en el EDT la pantalla CU15 y sus acciones de entrada y salida. */
+    public void registrarGestionListasEspera(VistaGestionListasEspera vista, BooleanSupplier accesoAdministrativo,
+            Runnable alEntrar, Runnable alSalir) {
+        if (alSalirGestionListasEspera != null) {
+            throw new IllegalStateException("La gestión de listas de espera ya está registrada");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(accesoAdministrativo);
+        Objects.requireNonNull(alEntrar);
+        alSalirGestionListasEspera = Objects.requireNonNull(alSalir);
+
+        String tarjetaAdministrativa = tarjetasPorRol.get(Rol.ADMINISTRATIVO);
+        BooleanSupplier entradaDisponible = () -> tarjetaAdministrativa.equals(tarjetaActual)
+                && accesoAdministrativo.getAsBoolean();
+        JButton listasEspera = new JButton("Listas de espera");
+        listasEspera.addActionListener(evento -> {
+            if (entradaDisponible.getAsBoolean()) {
+                alEntrar.run();
+                mostrarTarjeta(TARJETA_GESTION_LISTAS_ESPERA);
+            }
+        });
+        accionesAdministrativo.add(listasEspera);
+        actualizarOpcionListasEspera = () -> listasEspera.setVisible(entradaDisponible.getAsBoolean());
+        actualizarOpcionListasEspera.run();
+
+        vista.alVolver(() -> {
+            if (TARJETA_GESTION_LISTAS_ESPERA.equals(tarjetaActual)) {
+                if (accesoAdministrativo.getAsBoolean()) {
+                    mostrarVistaSegunRol(Rol.ADMINISTRATIVO);
+                } else {
+                    mostrarInicioSesion();
+                }
+            }
+        });
+        panelPrincipal.add(vista, TARJETA_GESTION_LISTAS_ESPERA);
+    }
+
     /** Registra en el EDT la pantalla CU17 y sus acciones de entrada y salida. */
     public void registrarConfiguracionParametros(JPanel vista, BooleanSupplier accesoAdministrador,
             Runnable alEntrar, Runnable alSalir) {
@@ -425,6 +466,10 @@ public class NavegadorAplicacion {
         if (TARJETA_GESTION_CITAS.equals(tarjetaActual) && !TARJETA_GESTION_CITAS.equals(nombreTarjeta)) {
             alSalirGestionCitas.run();
         }
+        if (TARJETA_GESTION_LISTAS_ESPERA.equals(tarjetaActual)
+                && !TARJETA_GESTION_LISTAS_ESPERA.equals(nombreTarjeta)) {
+            alSalirGestionListasEspera.run();
+        }
         if (TARJETA_CONFIGURACION_PARAMETROS.equals(tarjetaActual)
                 && !TARJETA_CONFIGURACION_PARAMETROS.equals(nombreTarjeta)) {
             alSalirConfiguracionParametros.run();
@@ -437,6 +482,9 @@ public class NavegadorAplicacion {
         tarjetaActual = nombreTarjeta;
         if (saleDeCu06) {
             alSalirSolicitudPruebaDiagnostica.run();
+        }
+        if (actualizarOpcionListasEspera != null) {
+            actualizarOpcionListasEspera.run();
         }
     }
 
