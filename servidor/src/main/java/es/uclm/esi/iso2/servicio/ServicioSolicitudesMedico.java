@@ -25,42 +25,38 @@ public class ServicioSolicitudesMedico implements GestionSolicitudesMedico {
             String indicacionClinica,
             String justificacion,
             Prioridad prioridad) {
-        validarObligatorio(dniPaciente, "dniPaciente");
-        validarObligatorio(idMedico, "idMedico");
-        validarObligatorio(codigoTipoPrueba, "codigoTipoPrueba");
-        validarObligatorio(indicacionClinica, "indicacionClinica");
-        validarObligatorio(justificacion, "justificacion");
-        if (prioridad == null) {
-            throw new IllegalArgumentException("La prioridad no puede ser nula.");
-        }
+        validarDatosSolicitud(dniPaciente, idMedico, codigoTipoPrueba, indicacionClinica, justificacion, prioridad);
 
         try {
-            if (!repositorio.existePaciente(dniPaciente)) {
-                throw new IllegalArgumentException("El paciente no existe en el sistema.");
-            }
-            if (!repositorio.existeTipoPrueba(codigoTipoPrueba)) {
-                throw new IllegalArgumentException("El tipo de prueba no existe en el sistema.");
-            }
-
-            String idSolicitud = generarIdSolicitud();
-            SolicitudPrueba solicitud = new SolicitudPrueba(
-                    idSolicitud,
-                    dniPaciente,
-                    idMedico,
-                    codigoTipoPrueba,
-                    indicacionClinica,
-                    justificacion,
-                    prioridad);
-
-            SolicitudPrueba guardada = repositorio.guardar(solicitud);
-            if (guardada == null) {
-                throw new IllegalStateException("El repositorio no devolvió la solicitud registrada.");
-            }
-            return guardada;
+            validarReferenciasSolicitud(dniPaciente, codigoTipoPrueba);
+            return guardarNuevaSolicitud(generarIdSolicitud(), dniPaciente, idMedico, codigoTipoPrueba,
+                    indicacionClinica, justificacion, prioridad);
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (RuntimeException ex) {
             throw new IllegalStateException("No fue posible registrar la solicitud de prueba.", ex);
+        }
+    }
+
+    SolicitudPrueba registrarORecuperarSolicitud(String idSolicitud, String dniPaciente, String idMedico,
+            String codigoTipoPrueba, String indicacionClinica, String justificacion, Prioridad prioridad) {
+        validarObligatorio(idSolicitud, "idSolicitud");
+        synchronized (repositorio) {
+            SolicitudPrueba existente = repositorio.buscarPorId(idSolicitud);
+            if (existente != null) {
+                if (!existente.getDniPaciente().equals(dniPaciente)
+                        || !existente.getIdMedico().equals(idMedico)
+                        || !existente.getCodigoTipoPrueba().equals(codigoTipoPrueba)
+                        || !existente.getIndicacionClinica().equals(indicacionClinica)
+                        || !existente.getJustificacion().equals(justificacion)) {
+                    throw new IllegalArgumentException("El identificador corresponde a otra solicitud de prueba.");
+                }
+                return existente;
+            }
+            validarDatosSolicitud(dniPaciente, idMedico, codigoTipoPrueba, indicacionClinica, justificacion, prioridad);
+            validarReferenciasSolicitud(dniPaciente, codigoTipoPrueba);
+            return guardarNuevaSolicitud(idSolicitud, dniPaciente, idMedico, codigoTipoPrueba,
+                    indicacionClinica, justificacion, prioridad);
         }
     }
 
@@ -80,6 +76,38 @@ public class ServicioSolicitudesMedico implements GestionSolicitudesMedico {
             throw new IllegalStateException(
                     "No fue posible consultar las solicitudes del médico.", ex);
         }
+    }
+
+    private void validarDatosSolicitud(String dniPaciente, String idMedico, String codigoTipoPrueba,
+            String indicacionClinica, String justificacion, Prioridad prioridad) {
+        validarObligatorio(dniPaciente, "dniPaciente");
+        validarObligatorio(idMedico, "idMedico");
+        validarObligatorio(codigoTipoPrueba, "codigoTipoPrueba");
+        validarObligatorio(indicacionClinica, "indicacionClinica");
+        validarObligatorio(justificacion, "justificacion");
+        if (prioridad == null) {
+            throw new IllegalArgumentException("La prioridad no puede ser nula.");
+        }
+    }
+
+    private void validarReferenciasSolicitud(String dniPaciente, String codigoTipoPrueba) {
+        if (!repositorio.existePaciente(dniPaciente)) {
+            throw new IllegalArgumentException("El paciente no existe en el sistema.");
+        }
+        if (!repositorio.existeTipoPrueba(codigoTipoPrueba)) {
+            throw new IllegalArgumentException("El tipo de prueba no existe en el sistema.");
+        }
+    }
+
+    private SolicitudPrueba guardarNuevaSolicitud(String idSolicitud, String dniPaciente, String idMedico,
+            String codigoTipoPrueba, String indicacionClinica, String justificacion, Prioridad prioridad) {
+        SolicitudPrueba solicitud = new SolicitudPrueba(idSolicitud, dniPaciente, idMedico,
+                codigoTipoPrueba, indicacionClinica, justificacion, prioridad);
+        SolicitudPrueba guardada = repositorio.guardar(solicitud);
+        if (guardada == null) {
+            throw new IllegalStateException("El repositorio no devolvió la solicitud registrada.");
+        }
+        return guardada;
     }
 
     private String generarIdSolicitud() {

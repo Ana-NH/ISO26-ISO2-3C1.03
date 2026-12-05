@@ -1,0 +1,343 @@
+' RF07 - Issue #99 - Servidor - Construcción - Iteración 3 - v0.3.0
+' Referencias: DECISIONS.md (D-002, D-004, D-005, D-0012, D-0013).
+' Documentación provisional para revisión de la responsable antes de implementar.
+' La actualización de Visual Paradigm se realizará posteriormente.
+
+@startuml CU07-Clases
+title CU07 - Prescribir pruebas de seguimiento periódico\nDiseño preliminar del servidor - RF07 - Issue #99
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package contratos {
+    interface GestionSeguimientoPeriodico <<nuevo>>
+    class DatosPrescripcionSeguimientoDto <<nuevo>> {
+        dniPaciente : String
+        codigoTipoPrueba : String
+        indicacionClinica : String
+        justificacion : String
+        prioridad : PrioridadDto
+        fechaInicio : LocalDate
+        intervalo : int
+        unidad : UnidadPeriodicidadDto
+        numeroPruebas : int
+    }
+    class PrescripcionSeguimientoDto <<nuevo>> {
+        idPrescripcion : String
+    }
+    enum UnidadPeriodicidadDto <<nuevo>> {
+        DIAS
+        SEMANAS
+        MESES
+    }
+    enum PrioridadDto <<existente>>
+}
+
+package controlador {
+    class PrescripcionSeguimientoAdaptador <<nuevo>> {
+        + prescribirSeguimientoPeriodico(datos : DatosPrescripcionSeguimientoDto) : PrescripcionSeguimientoDto
+    }
+}
+
+package integracion {
+    interface IdentidadMedico <<existente>>
+    interface ResolutorIdentidadProfesional <<nuevo>> {
+        + resolverIdMedicoAutorizado(dniAutenticado : String) : Optional<String>
+    }
+}
+
+package configuracion {
+    class ComposicionCitasAdministrativas <<existente>> {
+        + {static} enMemoriaConSeguimientoPeriodico(...) : ConSeguimientoPeriodico
+    }
+    class ConSeguimientoPeriodico <<nuevo>> {
+        + citasConSesiones() : ConCitasPaciente
+        + seguimientoPeriodico(referenciaSesion : String) : GestionSeguimientoPeriodico
+        + iniciar() : void
+        + close() : void
+    }
+}
+
+package servicio {
+    class ProgramadorSeguimientoPeriodico <<nuevo>> {
+        + iniciar() : void
+        + close() : void
+    }
+    class ServicioSeguimientoPeriodico <<nuevo>> {
+        - reloj : Clock
+        + registrarPrescripcion(...) : PrescripcionSeguimiento
+        ~ procesarOcurrenciasPendientes() : void
+        - emitirOcurrencia(prescripcion : PrescripcionSeguimiento, numeroOcurrencia : int) : SolicitudPrueba
+    }
+    class ServicioSolicitudesMedico <<existente>> {
+        ~ registrarORecuperarSolicitud(idSolicitud : String, ...) : SolicitudPrueba
+    }
+    class ServicioSesiones <<existente>> {
+        + admitirMedico(referencia : String) : Optional<String>
+    }
+    class ServicioListasEspera <<existente>>
+    interface GestionCitasAdministrativo <<existente>>
+}
+
+package persistencia {
+    class RepositorioPrescripcionesSeguimiento <<nuevo>> {
+        - prescripciones : Map<String, PrescripcionSeguimiento>
+        + guardar(prescripcion : PrescripcionSeguimiento) : void
+        + buscarPorId(idPrescripcion : String) : PrescripcionSeguimiento
+        + existePorId(idPrescripcion : String) : boolean
+        + consultarTodas() : List<PrescripcionSeguimiento>
+    }
+    interface RepositorioSolicitudes <<existente>>
+    class RepositorioSolicitudesEnMemoria <<existente>>
+}
+
+package modelo {
+    class PrescripcionSeguimiento <<nuevo>> {
+        - idPrescripcion : String {readOnly}
+        - dniPaciente : String {readOnly}
+        - idMedico : String {readOnly}
+        - codigoTipoPrueba : String {readOnly}
+        - indicacionClinica : String {readOnly}
+        - justificacion : String {readOnly}
+        - prioridad : Prioridad {readOnly}
+        - fechaInicio : LocalDate {readOnly}
+        - intervalo : int {readOnly}
+        - unidad : UnidadPeriodicidad {readOnly}
+        - numeroPruebas : int {readOnly}
+        + getIdPrescripcion() : String
+        + getDniPaciente() : String
+        + getIdMedico() : String
+        + getCodigoTipoPrueba() : String
+        + getIndicacionClinica() : String
+        + getJustificacion() : String
+        + getPrioridad() : Prioridad
+        + getFechaInicio() : LocalDate
+        + getIntervalo() : int
+        + getUnidad() : UnidadPeriodicidad
+        + getNumeroPruebas() : int
+        + calcularFechaOcurrencia(numeroOcurrencia : int) : LocalDate
+    }
+    enum UnidadPeriodicidad <<nuevo>> {
+        DIAS
+        SEMANAS
+        MESES
+    }
+    class SolicitudPrueba <<existente>> {
+        {static} PENDIENTE_CITACION : String
+    }
+    enum Prioridad <<existente>>
+}
+
+GestionSeguimientoPeriodico ..> DatosPrescripcionSeguimientoDto : entrada
+GestionSeguimientoPeriodico ..> PrescripcionSeguimientoDto : resultado
+DatosPrescripcionSeguimientoDto --> UnidadPeriodicidadDto
+DatosPrescripcionSeguimientoDto --> PrioridadDto
+PrescripcionSeguimientoAdaptador ..|> GestionSeguimientoPeriodico
+PrescripcionSeguimientoAdaptador --> ServicioSeguimientoPeriodico
+PrescripcionSeguimientoAdaptador --> IdentidadMedico : obtiene el identificador médico autorizado
+ComposicionCitasAdministrativas ..> ConSeguimientoPeriodico : crea
+ConSeguimientoPeriodico --> ServicioSesiones
+ConSeguimientoPeriodico --> ResolutorIdentidadProfesional
+ConSeguimientoPeriodico --> ServicioSeguimientoPeriodico : comparte con el programador
+ConSeguimientoPeriodico --> ProgramadorSeguimientoPeriodico : posee y cierra
+ConSeguimientoPeriodico ..> PrescripcionSeguimientoAdaptador : vincula a la referencia de sesión
+ProgramadorSeguimientoPeriodico --> ServicioSeguimientoPeriodico : invoca
+ServicioSeguimientoPeriodico --> RepositorioPrescripcionesSeguimiento
+ServicioSeguimientoPeriodico --> RepositorioSolicitudes : valida referencias
+ServicioSeguimientoPeriodico --> ServicioSolicitudesMedico : alta diagnóstica de CU06
+RepositorioPrescripcionesSeguimiento --> PrescripcionSeguimiento : conserva en memoria
+PrescripcionSeguimiento --> UnidadPeriodicidad
+PrescripcionSeguimiento --> Prioridad : prioridad inicial
+PrescripcionSeguimiento "1" ..> "0..*" SolicitudPrueba : solicitudes emitidas
+SolicitudPrueba --> Prioridad : prioridad de la solicitud
+ServicioSolicitudesMedico --> RepositorioSolicitudes
+RepositorioSolicitudesEnMemoria ..|> RepositorioSolicitudes
+RepositorioSolicitudes ..> SolicitudPrueba
+ServicioListasEspera --> RepositorioSolicitudes : consulta y prioriza pendientes
+ServicioListasEspera --> GestionCitasAdministrativo : delega la asignación
+
+note right of PrescripcionSeguimiento
+    Entidad inmutable.
+    intervalo y numeroPruebas son estrictamente positivos.
+    Las ocurrencias se numeran de 1 a numeroPruebas.
+    Cada fecha se obtiene sumando (numeroOcurrencia - 1) × intervalo
+    en la unidad indicada a fechaInicio.
+end note
+
+note right of ServicioSeguimientoPeriodico
+    El servicio valida al registrar que fechaInicio sea igual o posterior
+    al día actual, obtenido mediante un Clock inyectado.
+    El registro toma una sola fecha de referencia y guarda el plan
+    bajo el monitor de prescripciones, incluida la elección del UUID.
+    Si comienza hoy, intenta emitir la primera solicitud tras liberar
+    ese monitor. Ante un fallo de emisión, conserva y devuelve el plan
+    registrado y deja constancia del fallo. Si comienza más adelante,
+    la emisión se difiere hasta su vencimiento.
+end note
+
+note right of ServicioSolicitudesMedico
+    CU07 y CU06 usan la misma instancia de RepositorioSolicitudes
+    que CU13 y CU15. Clave periódica SOL-SEG-{idPrescripcion}-{numeroOcurrencia}.
+    La búsqueda y el alta comparten el monitor de ese repositorio.
+    La garantía se limita a la instancia en memoria dentro de una JVM.
+end note
+
+note right of RepositorioPrescripcionesSeguimiento
+    Operaciones de acceso sincronizadas.
+    guardar rechaza identificadores duplicados.
+end note
+
+note right of ServicioListasEspera
+    CU06, CU13 y CU15 comparten el repositorio de solicitudes.
+    CU15 lista las solicitudes PENDIENTE_CITACION.
+    Cambiar su prioridad solo afecta a la solicitud seleccionada.
+end note
+
+note bottom of PrescripcionSeguimientoAdaptador
+    IdentidadMedico se consulta en cada registro.
+    La composición usa admitirMedico y el resolutor profesional
+    en cada llamada. La fuente profesional de confianza se inyecta.
+end note
+
+note right of ServicioSesiones
+    admitirMedico exige una referencia válida y una sesión
+    vigente con rol MEDICO. Actualiza la última actividad
+    y devuelve el DNI autenticado del registro de sesiones.
+    La correspondencia con el identificador profesional es externa.
+end note
+
+note bottom of ConSeguimientoPeriodico
+    El entorno de integración o demostración posee la composición.
+    Inyecta el reloj clínico del SESCAM (Europe/Madrid en ejecución)
+    y llama a iniciar() y close() de forma explícita.
+    Cada composición usa un repositorio de planes y el mismo
+    repositorio de solicitudes de CU06, CU13 y CU15.
+end note
+
+legend bottom
+    <<nuevo>> Componente previsto para CU07
+    <<existente>> Componente del repositorio
+    Los atributos de CU07 representan datos de diseño preliminar.
+endlegend
+
+@enduml
+
+@startuml CU07-Registro
+title CU07 - Registro de una prescripción de seguimiento
+
+actor "Médico" as Medico
+participant "PrescripcionSeguimientoAdaptador <<nuevo>>" as Adaptador
+participant "IdentidadMedico <<existente>>" as Identidad
+participant "ServicioSesiones <<existente>>" as Sesiones
+participant "ResolutorIdentidadProfesional <<nuevo>>" as Resolutor
+participant "ServicioSeguimientoPeriodico <<nuevo>>" as Servicio
+participant "RepositorioPrescripcionesSeguimiento <<nuevo>>" as Planes
+
+Medico -> Adaptador : enviar DatosPrescripcionSeguimientoDto\nmediante GestionSeguimientoPeriodico
+Adaptador -> Adaptador : rechazar DTO nulo
+Adaptador -> Identidad : obtenerIdMedicoAutenticado()
+Identidad -> Sesiones : admitirMedico(referenciaSesion)
+Sesiones --> Identidad : DNI autenticado o ausencia
+opt Sesión médica admitida
+    Identidad -> Resolutor : resolverIdMedicoAutorizado(dniAutenticado)
+    Resolutor --> Identidad : identificador profesional autorizado o ausencia
+end
+Identidad --> Adaptador : identificador autorizado, ausencia o denegación
+
+alt Médico sin autorización
+    Adaptador --> Medico : SecurityException
+else Médico autorizado
+    Adaptador -> Adaptador : convertir prioridad y unidad al dominio
+    Adaptador -> Servicio : registrar los datos y la identidad verificada
+    Servicio -> Servicio : obtener fecha de referencia mediante Clock
+    group Bajo el monitor de prescripciones
+        Servicio -> Planes : comprobar disponibilidad del UUID
+        Servicio -> Servicio : construir el plan y validar fechaInicio y referencias
+        opt Datos válidos
+            Servicio -> Planes : guardar(prescripcion)
+            Planes --> Servicio : escritura completada o error
+        end
+    end
+    alt Datos inválidos
+        Servicio --> Adaptador : error de validación
+        Adaptador --> Medico : prescripción rechazada
+    else Datos válidos
+        alt Alta guardada
+            opt fechaInicio coincide con la fecha de referencia
+                Servicio -> Servicio : intentar emitir la ocurrencia 1
+                opt Fallo de emisión
+                    Servicio -> Servicio : registrar el fallo y conservar el plan recuperable
+                end
+            end
+            Servicio --> Adaptador : prescripción registrada
+            Adaptador --> Medico : PrescripcionSeguimientoDto
+        else Fallo de escritura
+            Servicio --> Adaptador : error de registro
+            Adaptador --> Medico : error al registrar la prescripción
+        end
+    end
+end
+
+@enduml
+
+@startuml CU07-Generacion
+title CU07 - Generación automática de solicitudes periódicas
+
+participant "Entorno de integración o demostración" as Entorno
+participant "ConSeguimientoPeriodico <<nuevo>>" as Composicion
+participant "ProgramadorSeguimientoPeriodico <<nuevo>>" as Ejecucion
+participant "ServicioSeguimientoPeriodico <<nuevo>>" as Servicio
+participant "RepositorioPrescripcionesSeguimiento <<nuevo>>" as Planes
+participant "ServicioSolicitudesMedico <<existente>>" as Solicitudes
+participant "RepositorioSolicitudes <<existente>>" as Repositorio
+
+Entorno -> Composicion : iniciar()
+Composicion -> Ejecucion : iniciar()
+Ejecucion -> Ejecucion : programar una tarea de un solo hilo\ncon revisión inicial y demora fija configurable
+Ejecucion -> Servicio : procesarOcurrenciasPendientes()
+Servicio -> Servicio : obtener fecha de referencia mediante Clock
+Servicio -> Planes : consultarTodas()
+Planes --> Servicio : prescripciones
+Servicio -> Servicio : obtener las fechas con calcularFechaOcurrencia\ny seleccionar las ocurrencias que corresponde emitir
+
+loop Por cada ocurrencia con fecha igual o anterior a la fecha de referencia
+    Servicio -> Solicitudes : registrarORecuperarSolicitud con clave estable y datos del plan
+    group Bajo el monitor del repositorio de solicitudes
+        Solicitudes -> Repositorio : buscarPorId(idSolicitud)
+        Repositorio --> Solicitudes : solicitud existente o ausencia
+        alt La solicitud existe
+            Solicitudes -> Solicitudes : comprobar datos inmutables de origen
+        else La solicitud todavía no existe
+            Solicitudes -> Solicitudes : aplicar validaciones de alta de CU06
+            opt Datos válidos
+                Solicitudes -> Repositorio : guardar en PENDIENTE_CITACION
+                Repositorio --> Solicitudes : solicitud guardada o error
+            end
+        end
+    end
+    alt Emisión resuelta
+        Solicitudes --> Servicio : solicitud nueva o copia de la existente
+    else Fallo de emisión
+        Solicitudes --> Servicio : error
+        Servicio -> Servicio : registrar el fallo y continuar con otras ocurrencias
+    end
+end
+
+note over Solicitudes, Repositorio
+    Recuperar una solicitud conserva su prioridad, estado y fecha de alta.
+    Una revisión posterior reintenta las emisiones que falten.
+    La persistencia en memoria se pierde al reiniciar.
+    CU15 obtiene las nuevas solicitudes pendientes en su consulta habitual.
+    La asignación de huecos sigue el flujo administrativo existente de CU13 y CU15.
+end note
+
+note over Ejecucion, Servicio
+    El programador registra los fallos de la pasada para conservar
+    las revisiones posteriores. Los planes usan el prescriptor registrado.
+end note
+
+Entorno -> Composicion : close()
+Composicion -> Ejecucion : close()
+Ejecucion -> Ejecucion : cancelar futuras revisiones y cerrar el ejecutor\ncon espera acotada
+
+@enduml
