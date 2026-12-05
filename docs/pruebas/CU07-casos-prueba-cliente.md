@@ -163,3 +163,193 @@ Reutilizar `ControladorAutenticacionTest`, `AutenticacionCu00IntegracionTest`, `
 | MAN-01 | Flujo completo · aceptación manual | Datos ficticios I, programador iniciado y reloj clínico conocido. Preparar F con fecha del día y total 1. | Iniciar sesión como médico, comprobar CU06 y CU07, entrar en CU07, rellenar el formulario, registrar, anotar el identificador, cerrar sesión y entrar como administrativo. Consultar CU15 y comprobar la ausencia de la opción médica. | Se ven ambas opciones en el área médica, se confirma el ID del plan y aparece una única solicitud pendiente con la clave derivada en CU15. El rol administrativo carece de acceso a CU07. 1 registro de prescripción. Cerrar la aplicación y la composición explícitamente fuera del EDT. | Manual, sin método JUnit previsto |
 
 El propietario de la demostración futura conserva abierta la composición durante la vida de la ventana Swing y cierra servidor y programador al finalizar. Este apartado documenta el escenario pendiente de revisión; no incorpora la demostración.
+
+## 13. Implementación, trazabilidad y resultados de calidad
+
+Los apartados 1 a 12 conservan el diseño original de los **48 casos** de CU07 cliente, issue #102. Se automatizaron 42 casos de cliente y composición y 5 de integración cliente-servidor. Sus variantes produjeron **117 ejecuciones JUnit**. MAN-01 es el caso manual restante y tiene un registro de comprobaciones separado.
+
+### 13.1. Implementación y correspondencia con JUnit
+
+| Clase JUnit | Casos diseñados | Ejecuciones globales |
+|---|---:|---:|
+| `EstadoSeguimientoPeriodicoTest` | 3 | 8 |
+| `VistaSeguimientoPeriodicoTest` | 5 | 14 |
+| `ControladorSeguimientoPeriodicoTest` | 24 | 64 |
+| `AutenticacionSeguimientoPeriodicoTest` | 4 | 8 |
+| `NavegadorSeguimientoPeriodicoTest` | 3 | 4 |
+| `AplicacionClienteSeguimientoPeriodicoTest` | 3 | 12 |
+| `SeguimientoPeriodicoClienteCu07IntegracionTest` | 5 | 7 |
+| **Total automatizado** | **47** | **117** |
+
+Las seis clases de cliente usan el modelo, la vista, el controlador o la composición reales según el caso. Los dobles de los contratos permiten capturar DTO y referencias de sesión, controlar respuestas y retener trabajadores. En integración, la composición real usa `ServicioSesiones`, CU07, CU15, el programador y repositorios en memoria. Se controlan el SSO, el catálogo, la fuente profesional y los relojes. Los decoradores delegan en los contratos reales.
+
+La tabla abrevia las clases como Estado, Vista, Controlador, Autenticación, Navegador, Aplicación e Integración, en el orden de la tabla anterior.
+
+| Caso | Clase | Método JUnit | Variantes ejecutadas | Ejec. |
+|---|---|---|---|---:|
+| MO-01 | Estado | `cicloDelMensaje` | Estado inicial, sustitución y limpieza | 1 |
+| MO-02 | Estado | `conservaTipoYTexto` | INFORMACION, CONFIRMACION, VALIDACION, ERROR y RESULTADO_INCIERTO | 5 |
+| MO-03 | Estado | `rechazaMensajeNulo` | Texto nulo y tipo nulo por separado | 2 |
+| VS-01 | Vista | `iniciaYLimpiaSinSelecciones` | Estado inicial y limpieza tras rellenar | 1 |
+| VS-02 | Vista | `capturaLosNueveCampos` | URGENTE/DIAS, PREFERENTE/SEMANAS y ORDINARIO/MESES | 3 |
+| VS-03 | Vista | `notificaAccionesYConservaMensajeAlEditar` | Registrar, Limpiar y edición posterior | 1 |
+| VS-04 | Vista | `muestraTiposDeMensaje` | Los cinco tipos, con texto, RGB exacto y solo lectura | 5 |
+| VS-05 | Vista | `actualizaDisponibilidadYTexto` | Los cuatro pares acceso/ocupación | 4 |
+| PW-01 | Controlador | `delegaMatrizValida` | URGENTE, DIAS, `2027-01-31` | 1 |
+| PW-02 | Controlador | `delegaMatrizValida` | URGENTE, SEMANAS, ` 2028-02-29 ` | 1 |
+| PW-03 | Controlador | `delegaMatrizValida` | URGENTE, MESES, `2000-01-01` | 1 |
+| PW-04 | Controlador | `delegaMatrizValida` | PREFERENTE, DIAS, ` 2028-02-29 ` | 1 |
+| PW-05 | Controlador | `delegaMatrizValida` | PREFERENTE, SEMANAS, `2000-01-01` | 1 |
+| PW-06 | Controlador | `delegaMatrizValida` | PREFERENTE, MESES, `2027-01-31` | 1 |
+| PW-07 | Controlador | `delegaMatrizValida` | ORDINARIO, DIAS, `2000-01-01` | 1 |
+| PW-08 | Controlador | `delegaMatrizValida` | ORDINARIO, SEMANAS, `2027-01-31` | 1 |
+| PW-09 | Controlador | `delegaMatrizValida` | ORDINARIO, MESES, ` 2028-02-29 ` | 1 |
+| VA-01 | Controlador | `rechazaTextoObligatorio` | Vacío y blanco para DNI, código, indicación y justificación | 8 |
+| VA-02 | Controlador | `rechazaSeleccionAusente` | Prioridad ausente y unidad ausente por separado | 2 |
+| VA-03 | Controlador | `rechazaFechaInvalida` | Vacío, blanco, `31/01/2027`, `2027-1-31`, `2027-04-31` y `2027-02-29` | 6 |
+| VA-04 | Controlador | `rechazaEnteroInvalido` | Vacío, blanco, `abc`, `1.5`, `-1`, `0` y `2147483648` para intervalo y total por separado | 14 |
+| VA-05 | Controlador | `delegaLimitesEnterosValidos` | `1` y ` 2147483647 ` para intervalo y total por separado | 4 |
+| RE-01 | Controlador | `conservaFormularioAnteRechazo` | Rechazo funcional con detalle interno oculto | 1 |
+| RE-02 | Controlador | `informaRespuestaIncompleta` | DTO nulo e identificador nulo, vacío o blanco | 4 |
+| RE-03 | Controlador | `soloRepiteTrasNuevoEnvioExplicito` | Fallo técnico y segundo envío explícito | 1 |
+| CL-01 | Controlador | `iniciaUnaSolaVez` | Dos inicializaciones y una sola alta de listener por botón | 1 |
+| CL-02 | Controlador | `exigeSesionMedicaConContrato` | Sesión ausente, PACIENTE y MEDICO sin contrato | 3 |
+| CL-03 | Controlador | `desactivaYLimpiaAlVolver` | Desactivación y reentrada con formulario limpio | 1 |
+| CC-01 | Controlador | `bloqueaDobleEnvioYLimpiezaSinBloquearEdt` | Pulsaciones y listeners forzados durante un registro retenido | 1 |
+| CC-02 | Controlador | `descartaResultadoAlReentrarConLaMismaSesion` | Éxito, rechazo y fallo técnico tardíos | 3 |
+| CC-03 | Controlador | `separaOperacionesDeSesionesIgualesPorValor` | Éxito, rechazo, fallo técnico y denegación tardíos | 4 |
+| CC-04 | Controlador | `terminaAccesoVigenteAunqueCambieElContexto` | Permanencia y reentrada con la misma sesión | 2 |
+| CC-05 | Aplicación | `terminaAccesoMedicoDesdeOtraTarjeta` | Denegación tardía desde el área médica y desde CU06 | 2 |
+| AU-01 | Autenticación | `vinculaSoloMedicoConLaReferenciaEmitida` | MEDICO, PACIENTE, ADMINISTRATIVO y ADMINISTRADOR | 4 |
+| AU-02 | Autenticación | `revocaSiFallaElEnlace` | Enlace nulo y enlace que lanza excepción | 2 |
+| AU-03 | Autenticación | `invalidaAccesoAnteriorAlCerrar` | Cierre de A, acceso B y aviso tardío de A | 1 |
+| AU-04 | Autenticación | `revocaAccesoMedicoObsoleto` | Cierre mientras el enlace sigue retenido | 1 |
+| NA-01 | Navegador | `coexisteConCu06YDesactivaAlSalir` | Entradas y salidas de CU06 y CU07, incluido cambio de tarjeta | 1 |
+| NA-02 | Navegador | `revalidaTarjetaYAccesoAlEntrar` | Tarjeta ajena con acceso y tarjeta médica sin acceso | 2 |
+| NA-03 | Navegador | `impideRegistroDuplicadoDeTarjeta` | Segundo registro de tarjeta CU07 | 1 |
+| CO-01 | Aplicación | `conservaFactoriasSinCu07` | Tres factorías previas por los roles MEDICO, PACIENTE y ADMINISTRATIVO | 9 |
+| CO-02 | Aplicación | `cierraDesdeCu07YRechazaOtrosRoles` | Cierre en CU07 y acceso posterior como ADMINISTRATIVO | 1 |
+| IT-01 | Integración | `registraHoyDesdeSwingYPublicaEnCu15` | Registro Swing y emisión de la primera solicitud hoy | 1 |
+| IT-02 | Integración | `emiteAlVencerYSinSesionMedica` | Cinco pasadas reales sin sesión médica, con recuentos 0, 1, 1, 2 y 2 | 1 |
+| IT-03 | Integración | `rechazaReferenciasClinicasReales` | Paciente inexistente y tipo inexistente | 2 |
+| IT-04 | Integración | `rechazaSesionRevocadaOExpiradaDesdeSwing` | Revocación y expiración por inactividad | 2 |
+| IT-05 | Integración | `rechazaIdentidadProfesionalAusente` | Sesión médica admitida sin correspondencia profesional | 1 |
+
+La matriz Pairwise ejecutó las nueve filas de PW y cubrió 9/9 pares para cada combinación de factores: prioridad–unidad, prioridad–fecha y unidad–fecha. Las variantes Each-Use ejercitaron los niveles del apartado 8.
+
+### 13.2. Resultados de Surefire
+
+`mvn clean verify -B` terminó con `BUILD SUCCESS`. Los datos se obtuvieron de los XML originales `target/surefire-reports/TEST-*.xml` de cada módulo. Contratos carece de suites JUnit. Los informes con sufijos `cu07-rep1` y `cu07-rep2` corresponden a ejecuciones específicas y se contabilizan aparte.
+
+| Módulo | Regresión anterior | Nuevas CU07 cliente | Total global | Fallos | Errores | Omitidas |
+|---|---:|---:|---:|---:|---:|---:|
+| Contratos | 0 | 0 | 0 | 0 | 0 | 0 |
+| Cliente | 595 | 110 | 705 | 0 | 0 | 0 |
+| Servidor | 1154 | 7 de integración | 1161 | 0 | 0 | 0 |
+| **Proyecto** | **1749** | **117** | **1866** | **0** | **0** | **0** |
+
+| Repetición específica | CC-01–04 | CC-05 | IT-01–05 | Total | Fallos | Errores | Omitidas |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `cu07-rep1` | 10 | 2 | 7 | 19 | 0 | 0 | 0 |
+| `cu07-rep2` | 10 | 2 | 7 | 19 | 0 | 0 | 0 |
+
+### 13.3. Resultados de JaCoCo
+
+Datos de los XML globales `target/site/jacoco/jacoco.xml` de cliente y servidor. Cada celda indica **cubiertos / total y porcentaje**. Las clases incluyen sus internas. El agregado MVC suma los contadores de las tres clases nuevas. La cobertura corresponde a la suite global, incluida la regresión previa.
+
+| Ámbito | Instrucciones | Líneas | Ramas | Métodos |
+|---|---:|---:|---:|---:|
+| Cliente global | 15 776 / 16 429 · 96,03 % | 3443 / 3618 · 95,16 % | 1045 / 1244 · 84,00 % | 725 / 750 · 96,67 % |
+| Servidor global | 5753 / 6052 · 95,06 % | 1354 / 1417 · 95,55 % | 572 / 642 · 89,10 % | 377 / 391 · 96,42 % |
+| `EstadoSeguimientoPeriodico` | 67 / 67 · 100 % | 16 / 16 · 100 % | No aplicable | 6 / 6 · 100 % |
+| `VistaSeguimientoPeriodico` | 695 / 695 · 100 % | 136 / 136 · 100 % | 12 / 12 · 100 % | 18 / 18 · 100 % |
+| `ControladorSeguimientoPeriodico` | 534 / 569 · 93,85 % | 129 / 142 · 90,85 % | 54 / 62 · 87,10 % | 25 / 25 · 100 % |
+| **MVC nuevo CU07** | **1296 / 1331 · 97,37 %** | **281 / 294 · 95,58 %** | **66 / 74 · 89,19 %** | **49 / 49 · 100 %** |
+
+| Clase compartida modificada | Instrucciones | Líneas | Ramas | Métodos |
+|---|---:|---:|---:|---:|
+| `ControladorAutenticacion` | 696 / 755 · 92,19 % | 156 / 175 · 89,14 % | 88 / 104 · 84,62 % | 32 / 33 · 96,97 % |
+| `NavegadorAplicacion` | 1421 / 1505 · 94,42 % | 338 / 357 · 94,68 % | 111 / 148 · 75,00 % | 37 / 42 · 88,10 % |
+| `AplicacionCliente` | 819 / 907 · 90,30 % | 160 / 179 · 89,39 % | 29 / 36 · 80,56 % | 33 / 38 · 86,84 % |
+
+Entre las rutas pendientes de cobertura del controlador CU07 están la interrupción o cancelación de `SwingWorker`, un fallo al iniciarlo y la defensa frente a invocaciones fuera del EDT.
+
+### 13.4. Duplicación de código
+
+Los XML de `target/cpd.xml` se generaron con:
+
+```powershell
+mvn org.apache.maven.plugins:maven-pmd-plugin:3.26.0:cpd
+```
+
+Se aplicó el procedimiento de [CU07 servidor](CU07-casos-prueba.md#65-duplicación-de-código). El denominador cuenta líneas físicas no vacías, incluidos los comentarios no vacíos, de los archivos Java en `src/main/java`. Se excluyen pruebas y fuentes generadas. Para el numerador se incluyen ambos extremos de cada intervalo del XML y se cuenta una sola vez cada pareja archivo–línea, aunque aparezca en varios bloques. El porcentaje del proyecto divide la suma de las líneas duplicadas únicas por la suma de las líneas no vacías.
+
+| Módulo | Archivos Java | Bloques | Líneas duplicadas únicas / líneas no vacías | Duplicación |
+|---|---:|---:|---:|---:|
+| Contratos | 34 | 0 | 0 / 409 | 0,00 % |
+| Cliente | 30 | 1 | 38 / 5822 | 0,65 % |
+| Servidor | 71 | 0 | 0 / 3300 | 0,00 % |
+| **Proyecto ponderado** | **135** | **1** | **38 / 9531** | **0,40 %** |
+
+CPD usa Maven PMD Plugin 3.26.0 y motor PMD 7.7.0. La configuración efectiva usa lenguaje Java, formato XML, `minimumTokens=100`, `includeTests=false` y `aggregate=false`. `ignoreIdentifiers`, `ignoreLiterals` e `ignoreAnnotations` valen `false`. El análisis por módulo deja fuera coincidencias cruzadas entre módulos y fragmentos inferiores a 100 tokens.
+
+El único bloque detectado contiene 112 tokens. Sus dos apariciones se encuentran en `VistaGestionIntegraciones.java`, líneas 110–128, y `VistaGestionPacientes.java`, líneas 114–132. Las dos ya constaban en la base `300a78d`. Dentro del alcance de CPD, no se detectaron bloques nuevos que afecten a archivos de CU07 cliente ni coincidencias entre `VistaSeguimientoPeriodico` y `VistaSolicitudPruebaDiagnostica`.
+
+### 13.5. Correcciones tras la auditoría
+
+| Hallazgo | Casos | Corrección verificada |
+|---|---|---|
+| H1 | VS-04 | Oráculo independiente con RGB (31, 78, 95) para información y confirmación y RGB (169, 50, 50) para validación, error y resultado incierto. Se comprueban texto y solo lectura. |
+| H2 | CL-02 | Se carga F con controles deshabilitados y se ejercitan la pulsación y el listener real. Se comprueba que se conservan formulario y aviso, que no hay envíos observados y que el recuento de enlaces es el esperado. |
+| H3 | VA-01–04, CL-02 y CC-01–03 | Cada entrada al contrato publica un permiso para JUnit. Se comprueban DTO, recuentos y una ventana de 150 ms para detectar envíos inesperados. En concurrencia se comprueban también los recuentos antes de liberar y después de procesar los resultados. |
+| H4 | CC-02 y CC-03 | Se usan F y F2 para distinguir envíos. CC-02 exige una señal del clic explícito para el segundo DTO. CC-03 registra cada contrato por separado y comprueba la independencia de A y B por identidad. |
+| H5 | CC-01–05 | La retención expone entrada, liberación, resultado nominal y errores al hilo JUnit. Los fallos del doble se observan fuera del trabajador y las retenciones se liberan al salir, también ante fallos. |
+| H6 | CC-05, CO-01 y CO-02 | Se verifica la tarjeta real de CU06, la visibilidad y habilitación por rol, y los contadores separados de registros y enlaces CU07. |
+| H7 | IT-02 | El reloj instrumentado distingue el hilo del programador y publica errores y vencimientos a JUnit. Se conserva la revocación médica previa y la comprobación de las cinco pasadas mediante CU15 real. |
+| H8 | IT-04 | La misma referencia se admite antes de revocarla o avanzar al umbral de inactividad. El registro denegado no llega al resolutor y la consulta usa una sesión administrativa recién abierta. |
+| H9 | Utilidades Swing de cliente e integración | Las esperas se realizan fuera del EDT. Se intenta cancelar la tarea pendiente y se encola la detención del temporizador detrás de su posible creación. Los errores del predicado llegan a JUnit y se restaura la interrupción. |
+
+Las confirmaciones automatizadas verifican el mensaje completo de registro del plan y su identificador.
+
+**Límites de observación.** Las pruebas ejercitan órdenes concretos de concurrencia. Las ventanas finitas y las dos repeticiones observan esos escenarios sin cubrir todos los entrelazados posibles. La señal de descarte usa la consulta de sesión desde `done()` y las aserciones se encolan después de ese turno del EDT. Una cancelación de `FutureTask` no detiene una tarea ya iniciada. La parada del temporizador depende de que el EDT procese la limpieza encolada. En IT-02, la siguiente lectura acredita la pasada anterior porque el programador usa un solo hilo, demora fija y una lectura clínica inicial por pasada. CU15 permite comprobar las solicitudes visibles y sus identificadores. Los intentos internos de escritura quedan fuera de esa observación.
+
+### 13.6. Demostración manual MAN-01
+
+Lanzador: [DemostracionSeguimientoPeriodicoCu07.java](../../servidor/src/test/java/es/uclm/esi/iso2/integracion/cu07/DemostracionSeguimientoPeriodicoCu07.java). Usa la ventana común de `AplicacionCliente`, una composición real con repositorios en memoria y el programador iniciado explícitamente. Al cerrarse la ventana, el lanzador libera la composición fuera del EDT.
+
+Desde la raíz, en PowerShell con Java 21 y un escritorio gráfico:
+
+```powershell
+mvn -B -pl servidor -am test-compile
+if ($LASTEXITCODE -ne 0) { throw 'La compilación de MAN-01 ha fallado' }
+$classpathCu07 = 'servidor/target/test-classes;servidor/target/classes;cliente/target/classes;contratos/target/classes'
+java '-Djava.awt.headless=false' -cp $classpathCu07 es.uclm.esi.iso2.integracion.cu07.DemostracionSeguimientoPeriodicoCu07
+```
+
+| Rol | DNI ficticio | Contraseña ficticia |
+|---|---|---|
+| Médico | `87654321B` | `clave-ficticia` |
+| Administrativo | `11111111H` | `clave-ficticia` |
+
+| Comprobación manual | Resultado comunicado por la responsable |
+|---|---|
+| Autenticación como médico y coexistencia de CU06 y CU07 | Confirmadas |
+| Registro de la prescripción, confirmación y limpieza del formulario | Confirmados. ID real del plan `8124c0ec-cd14-4c95-95e4-bb8d1933d1f5` |
+| Acceso posterior como administrativo | Confirmado |
+| Aparición de una solicitud pendiente en CU15 | Confirmada. Paciente `12345678Z`, tipo `ECO`, médico `MED-101`, prioridad `ORDINARIO`, fecha `2026-12-05` |
+| Identificador completo de la solicitud y unicidad de la fila | Confirmados. La solicitud tiene el identificador `SOL-SEG-8124c0ec-cd14-4c95-95e4-bb8d1933d1f5-1`, formado por el prefijo `SOL-SEG-`, el identificador del plan y el sufijo `-1`. Al actualizar la lista sigue apareciendo una única solicitud. La captura muestra el identificador parcialmente truncado por el ancho de columna. |
+| Ausencia de CU07 en el área administrativa | Confirmada. El área administrativa no ofrece CU07. |
+| Cierre de la ventana y terminación del programa | Confirmados. Al cerrar la ventana, el programa termina y se recupera el control de la terminal. |
+
+### 13.7. Cumplimiento y conclusión
+
+| Criterio | Resultado | Evaluación |
+|---|---|---|
+| Líneas ≥ 75 % y objetivo deseable > 80 % | Cliente 95,16 %, servidor 95,55 % y MVC CU07 95,58 % | Cumple ambos |
+| Ramas ≥ 65 % | Cliente 84,00 %, servidor 89,10 % y MVC CU07 89,19 % | Cumple |
+| Duplicación < 3 % | Mayor valor por módulo 0,65 %, global ponderado 0,40 % | Cumple con el alcance modular de CPD |
+| Cero fallos, errores y omisiones injustificadas | 1866 ejecuciones globales, 0 fallos, 0 errores y 0 omitidas | Cumple |
+| Trazabilidad de casos automatizables | 47 de 47 casos ejecutados, 117 ejecuciones | Cumple |
+| Aceptación manual MAN-01 | La responsable confirmó expresamente todas las comprobaciones manuales | Superado |
+
+Resultado final: **48 de 48 casos de prueba superados**. Los 47 casos automatizados produjeron 117 ejecuciones JUnit nuevas y la responsable confirmó que el caso manual MAN-01 está superado. Se satisfacen todos los criterios de aceptación y calidad.
