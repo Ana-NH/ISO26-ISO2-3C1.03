@@ -111,6 +111,32 @@ public final class ServicioSesiones implements GestionSesiones {
         }
     }
 
+    /** Admite operaciones administrativas mientras la sesión siga vigente. */
+    public boolean admitirAdministrativo(String referencia) {
+        if (!formatoValido(referencia)) {
+            return false;
+        }
+
+        String clave = huella(referencia);
+        synchronized (sesiones) {
+            Sesion sesion = sesiones.get(clave);
+            if (sesion == null) {
+                return false;
+            }
+            long ahoraNanos = nanoTiempo.getAsLong();
+            if (expirada(sesion, ahoraNanos)) {
+                sesiones.remove(clave);
+                return false;
+            }
+            if (sesion.principal().rol() != Rol.ADMINISTRATIVO) {
+                return false;
+            }
+            sesiones.put(clave, new Sesion(sesion.principal(), sesion.creada(), reloj.instant(),
+                    sesion.creadaNanos(), ahoraNanos));
+            return true;
+        }
+    }
+
     @Override
     public void cerrarSesion(String referencia) {
         if (formatoValido(referencia)) {

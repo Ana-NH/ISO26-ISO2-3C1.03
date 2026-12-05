@@ -6,12 +6,14 @@ import java.util.function.Predicate;
 import es.uclm.esi.iso2.contratos.CitasPaciente;
 import es.uclm.esi.iso2.contratos.GestionAgendas;
 import es.uclm.esi.iso2.contratos.GestionCitasAdministrativas;
+import es.uclm.esi.iso2.contratos.GestionListasEspera;
 import es.uclm.esi.iso2.contratos.GestionPacientes;
 import es.uclm.esi.iso2.contratos.GestionSesiones;
 import es.uclm.esi.iso2.contratos.SolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.controlador.CitasPacienteAdaptador;
 import es.uclm.esi.iso2.controlador.GestionAgendasAdaptador;
 import es.uclm.esi.iso2.controlador.GestionCitasAdministrativasAdaptador;
+import es.uclm.esi.iso2.controlador.GestionListasEsperaAdaptador;
 import es.uclm.esi.iso2.controlador.GestionPacientesAdaptador;
 import es.uclm.esi.iso2.controlador.SolicitudPruebaDiagnosticaAdaptador;
 import es.uclm.esi.iso2.integracion.IdentidadMedico;
@@ -24,6 +26,7 @@ import es.uclm.esi.iso2.servicio.GestionCitasAdministrativoImpl;
 import es.uclm.esi.iso2.servicio.GestionCitasPacienteService;
 import es.uclm.esi.iso2.servicio.GestionPacientesAdministrativoImpl;
 import es.uclm.esi.iso2.servicio.OperacionesCitas;
+import es.uclm.esi.iso2.servicio.ServicioListasEspera;
 import es.uclm.esi.iso2.servicio.ServicioSesiones;
 import es.uclm.esi.iso2.servicio.ServicioSolicitudesMedico;
 
@@ -48,18 +51,21 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
         var agendas = new RepositorioAgendasMedicos();
         var solicitudes = new RepositorioSolicitudesEnMemoria(pacientes, catalogoTiposPrueba);
         var operaciones = new OperacionesCitas(new RepositorioCitas(), solicitudes, agendas);
+        var servicioCitas = new GestionCitasAdministrativoImpl(operaciones, pacientes);
+        var servicioListasEspera = new ServicioListasEspera(solicitudes, servicioCitas);
 
         var administrativa = new ComposicionCitasAdministrativas(
                 new GestionCitasAdministrativasAdaptador(
-                        new GestionCitasAdministrativoImpl(operaciones, pacientes)),
+                        servicioCitas),
                 new SolicitudPruebaDiagnosticaAdaptador(new ServicioSolicitudesMedico(solicitudes), identidadMedico),
                 new GestionPacientesAdaptador(new GestionPacientesAdministrativoImpl(pacientes)),
                 new GestionAgendasAdaptador(new GestionAgendasMedicosImpl(agendas)));
         var servicioPaciente = new GestionCitasPacienteService(operaciones);
-        return new Flujo(administrativa, servicioPaciente);
+        return new Flujo(administrativa, servicioPaciente, servicioListasEspera);
     }
 
-    private record Flujo(ComposicionCitasAdministrativas administrativa, GestionCitasPacienteService paciente) {
+    private record Flujo(ComposicionCitasAdministrativas administrativa, GestionCitasPacienteService paciente,
+            ServicioListasEspera listasEspera) {
     }
 
     public static final class ConCitasPaciente {
@@ -81,6 +87,10 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
 
         public CitasPaciente citasPaciente(String referencia) {
             return new CitasPacienteAdaptador(flujo.paciente(), () -> sesiones.admitirPaciente(referencia));
+        }
+
+        public GestionListasEspera listasEspera(String referencia) {
+            return new GestionListasEsperaAdaptador(flujo.listasEspera(), sesiones, referencia);
         }
     }
 }
