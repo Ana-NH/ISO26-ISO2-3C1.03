@@ -2,7 +2,7 @@
 
 RF09 · Issue #112 · Issue original #16 · Construcción, iteración 4 · Release objetivo `v0.4.0`.
 
-Propuesta pendiente de ratificación. Se han diseñado **51 casos dirigidos** y **20 filas Pairwise**. Las variantes parametrizadas de un caso dirigido comparten su identificador. No representan un recuento de futuras invocaciones JUnit. Este documento no registra pruebas funcionales ejecutadas. [Diseño de servidor](../diagramas/CU09-diseno-servidor.md) · [Referencia CU01](CU01-casos-prueba.md) · [Referencia CU10](CU10-casos-prueba.md)
+Propuesta pendiente de ratificación. Se han diseñado **51 casos dirigidos** y **20 filas Pairwise**. Las variantes parametrizadas de un caso dirigido comparten su identificador. Las evidencias de implementación y ejecución se recogen en §6. [Diseño de servidor](../diagramas/CU09-diseno-servidor.md) · [Referencia CU01](CU01-casos-prueba.md) · [Referencia CU10](CU10-casos-prueba.md)
 
 ## 1. Trazabilidad y preparación
 
@@ -182,4 +182,62 @@ Para PW-A, la paridad de la suma de los índices de vínculo y operación determ
 | `ConsistenciaCu09Test` | L, M y carreras N. Repositorios instrumentados y barreras deterministas. |
 | `IntegracionInformesCu09Test` | O y P. Composición real con CU10 y regresión de contratos y modelo. |
 
-Al implementar y aprobar las pruebas, ejecutar `mvn -o -Djava.awt.headless=true clean verify` tras preparar la caché necesaria. Registrar pruebas reales por módulo y clase, cobertura JaCoCo y duplicación. Referencia anterior de `develop`: **2.130 pruebas superadas**. Criterios de aceptación: **líneas globales > 80 %, ramas ≥ 65 %, duplicación < 3 %, Each-Use 100 %, Pairwise 100 % de pares factibles**, y **0 fallos, errores u omisiones**. El objetivo de diseño se acreditará con los informes de ejecución y el recuento de niveles y pares observados.
+Referencia anterior de `develop`: **2.130 pruebas superadas**. Criterios de aceptación: **líneas globales > 80 %, ramas ≥ 65 %, duplicación < 3 %, Each-Use 100 %, Pairwise 100 % de pares factibles**, y **0 fallos, errores u omisiones**.
+
+## 6. Implementación, trazabilidad y ejecución
+
+Las pruebas de CU09 se han implementado en [InformesImagenesCu09Test](../../servidor/src/test/java/es/uclm/esi/iso2/servicio/InformesImagenesCu09Test.java). Los identificadores dirigidos se agrupan en métodos y variantes parametrizadas. El flujo de integración usa sesiones reales, una solicitud de CU06 y una realización de CU10 obtenidas por los contratos del ensamblaje. Los fixtures DICOM se escriben y leen con dcm4che y la consulta compara los bytes completos y la secuencia de píxeles.
+
+| Casos de diseño | Evidencia y distribución |
+|---|---|
+| A01–A06, B01–B04 | Seis operaciones bajo sesión y roles no admitidos, pruebas parciales o ajenas, resolución no acreditada, listas inmutables, reevaluación tras perder el vínculo y fallo después de proyectar una candidata. La variante de ambos vínculos se ejecuta en PW-A. A04 usa la fuente canónica común de O01 como caso positivo y un resolutor que atribuye una clave válida a otro DNI como caso negativo. No se implementó un cruce de directorios externos. B01 comprueba orden por fecha y desempate ascendente por identificador con entradas insertadas en orden inverso. |
+| C01–C04, D01–D02, E01–E02 | Normalización, campos inválidos por separado, límites con caracteres suplementarios, precedencia, informe ausente y existente, lecturas fallidas, transición de disponibilidad y dos variantes de histórico. |
+| F01–F02, G01–G03, H01–H05, I01–I05, J01–J02 | Incorporación y descarga, permiso de solicitante, aislamiento, copias, rechazos de perfil y procedencia, límites de dimensiones, bytes, cantidad, referencias y capacidad. H01 incluye el rechazo de la longitud de metainformación Part 10 incoherente. I02 usa un flujo sin tamaño anunciado, que es lo que admite el puerto. I03 e I05 se combinan con M03 y M02 respectivamente. |
+| K01–K03, L01–L03 | Reintentos, conflictos por contenido, aliases y colisiones entre pruebas, fallos de lectura, plazo, fallos de publicación y cuota conservada. En L02 y L03 se inyecta el fallo previo a la única publicación. El diseño ejecutado carece de un índice secundario mutable o de una segunda escritura que permitan inyectar un fallo intermedio real. |
+| M01–M04, N01–N02 | Dos altas simultáneas de informes, dos incorporaciones equivalentes o incompatibles, competencia por cuota de bytes y consulta mientras el proveedor está bloqueado. Se cubren revocación, expiración y sustitución de identidad antes de publicar, y revocación tras la admisión decisiva. La cuota de cantidad se prueba además secuencialmente en I04. |
+| O01–O02, P01–P02 | CU00/CU06/CU10/CU09 compuesto con directorio único; bytes y píxeles recuperados con proveedor indisponible tras la alta; regresión por el reactor completo. O02 interpreta el dataset con `dcm4che-core`; la demostración Swing separada pertenece al estudio de viabilidad. |
+
+| Factores dirigidos Each-Use | Niveles acreditados por invocaciones |
+|---|---|
+| D1–D3 | 5 + 4 + 6 · sesiones, roles y resolución en A01–A04 y O01 |
+| D4–D6 | 6 + 4 + 3 · coherencia, informe e identidad de imagen en A05, E02, F01, G01–G02, K01 y O01 |
+| D7–D9 | 5 + 6 + 6 · selector, procedencia y objeto en F01, H01–H05 y J01–J02 |
+| D10–D12 | 5 + 6 + 6 · unicidad, fallos y orden en F01, K02–K03, L01–L03, M01–M03 y N01–N02 |
+
+Las matrices registran cada fila superada y comparan las proyecciones observadas en `@AfterAll`. Los 62 niveles dirigidos se trazan por casos y variantes; se suman los 21 niveles de las matrices. El recuento Each-Use se refiere a los **83 niveles definidos**, mientras que los límites y fallos adicionales tienen oráculos propios.
+
+### Resultados del reactor
+
+En la auditoría final se ejecutó `mvn -Djava.awt.headless=true clean verify` en el repositorio original con Maven 3.10.0 y Temurin 21.0.4. Antes del versionado pasaron 2.243 pruebas. Tras actualizar servidor a `1.6.0-SNAPSHOT` y contratos a `0.6.0-SNAPSHOT`, pasaron 2.244. La segunda ejecución incluye la regresión adicional para una longitud de metainformación Part 10 demasiado corta. El borrado de artefactos `target` se completó mediante la fase `clean` de Maven. El fallo previo de clases inválidas no se reprodujo en ninguna de las dos ejecuciones en el original. La resolución de dcm4che y sus transitivas se verificó previamente con una caché Maven temporal vacía. No se ejecutó el workflow remoto.
+
+| Ámbito | Ejecutadas | Superadas | Fallos | Errores | Omitidas |
+|---|---:|---:|---:|---:|---:|
+| Contratos | 0 | 0 | 0 | 0 | 0 |
+| Cliente | 823 | 823 | 0 | 0 | 0 |
+| Servidor | 1.421 | 1.421 | 0 | 0 | 0 |
+| **Reactor** | **2.244** | **2.244** | **0** | **0** | **0** |
+| CU09, incluido en servidor | 114 | 114 | 0 | 0 | 0 |
+
+CU09 ejecutó 94 invocaciones dirigidas y 20 filas Pairwise. La auditoría añadió al conjunto previo de 111 ejecuciones el desempate de fecha y dos variantes de longitud incoherente de metainformación. Se acreditaron **83/83 niveles Each-Use** por trazabilidad de las variantes. Las comprobaciones de las filas ejecutadas acreditaron **26/26 pares PW-A**, **12/12 PW-R** y **12/12 PW-D**. El reactor mantuvo las 2.130 pruebas previas a CU09.
+
+### JaCoCo y duplicación
+
+JaCoCo 0.8.16 cargó `target/jacoco.exec` en cliente y servidor para el informe y el control. Ambos módulos superaron los umbrales bloqueantes del reactor, 75 % de líneas y 65 % de ramas. La cobertura de CU09 suma los contadores de las clases nuevas del servidor, sus tipos anidados y `ConInformesImagenes`. Excluye las clases compartidas de CU10 y los DTO del módulo contratos.
+
+| Ámbito | Líneas | Ramas |
+|---|---:|---:|
+| Cliente | 3.843/4.039 · 95,15 % | 1.212/1.440 · 84,17 % |
+| Servidor | 1.926/2.020 · 95,35 % | 899/1.028 · 87,45 % |
+| Reactor instrumentado | 5.769/6.059 · 95,21 % | 2.111/2.468 · 85,53 % |
+| CU09 servidor | 390/423 · 92,20 % | 215/262 · 82,06 % |
+
+Se ejecutó `mvn org.apache.maven.plugins:maven-pmd-plugin:3.26.0:cpd`. Para reproducir el porcentaje, contar las líneas físicas de cada `*.java` de `src/main/java`, incluyendo líneas en blanco y comentarios. En cada `target/cpd.xml`, formar la unión de pares (ruta, línea) de todos los bloques detectados por el plugin. Cada ocurrencia aporta desde `line` hasta `endline`, o hasta `line + duplication.lines - 1` cuando falta el extremo. Dividir esa unión por el total de líneas físicas del mismo ámbito y multiplicar por cien. Para el reactor se suman numeradores y denominadores de los tres módulos.
+
+| Ámbito | Grupos CPD | Líneas duplicadas / físicas | Duplicación CPD |
+|---|---:|---:|---:|
+| Contratos | 0 | 0 / 635 | 0,000 % |
+| Cliente | 1 | 38 / 7.548 | 0,503 % |
+| Servidor | 0 | 0 / 5.328 | 0,000 % |
+| **Reactor** | **1** | **38 / 13.511** | **0,281 %** |
+
+El grupo de cliente corresponde a `VistaGestionIntegraciones.java:110–128` y `VistaGestionPacientes.java:114–132`. El porcentaje usa bloques detectados por CPD y líneas físicas como denominador. SonarQube emplea sus propios criterios.

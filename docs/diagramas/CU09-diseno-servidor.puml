@@ -42,7 +42,10 @@ package servidor {
     interface RepositorioImagenesMedicas
     interface OrigenImagenesDicom
     interface ValidadorDicom
-    class "ComposicionCitasAdministrativas\n.ConRealizacionPruebas" as Composicion
+    class "ComposicionCitasAdministrativas\n.ConInformesImagenes" as Composicion
+    class DirectorioMedicoCu09
+    class CatalogoImagenesSinteticas
+    class ValidadorDicomDcm4che
 }
 package reutilizados {
     class ServicioSesiones
@@ -71,6 +74,10 @@ ServicioInformesImagenes --> RepositorioInformesMedicos
 ServicioInformesImagenes --> RepositorioImagenesMedicas
 ServicioInformesImagenes --> OrigenImagenesDicom
 ServicioInformesImagenes --> ValidadorDicom
+ServicioInformesImagenes --> CatalogoImagenesSinteticas
+ValidadorDicomDcm4che ..|> ValidadorDicom
+DirectorioMedicoCu09 ..|> ResolutorIdentidadRealizacion
+PoliticaAccesoInformesImagenes --> DirectorioMedicoCu09
 PoliticaAccesoInformesImagenes --> LecturaPruebasRealizadas
 PoliticaAccesoInformesImagenes --> RepositorioSolicitudes
 RepositorioPruebasRealizadas ..|> LecturaPruebasRealizadas
@@ -81,6 +88,7 @@ PruebaRealizada "1" -- "0..1" InformeMedico : idPrueba
 PruebaRealizada "1" -- "0..*" ImagenMedica : idPrueba
 Composicion ..> GestionInformesImagenesAdaptador
 Composicion ..> RepositorioPruebasRealizadas : misma instancia de CU10
+Composicion ..> DirectorioMedicoCu09 : mismo directorio en CU06, CU10 y CU09
 @enduml
 
 @startuml CU09-autorizacion
@@ -100,6 +108,7 @@ alt sesión inválida, expirada, revocada o rol ajeno
     A --> C : ACCESO_DENEGADO
 else DNI autenticado
     A -> R : resolverIdMedicoAutorizado(dni)
+    A -> A : acreditar equivalencia en el directorio canónico
     alt identidad ausente, inválida o fallo
         A --> C : ACCESO_DENEGADO
     else identidad acreditada
