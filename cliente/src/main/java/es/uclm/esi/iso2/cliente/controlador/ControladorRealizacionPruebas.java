@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -39,6 +40,7 @@ public final class ControladorRealizacionPruebas {
     private final Function<SesionUsuario, Optional<GestionRealizacionPruebas>> realizacionDe;
     private final BiConsumer<SesionUsuario, Boolean> accesoTerminado;
     private final Clock reloj;
+    private final Consumer<SwingWorker<?, ?>> lanzarTrabajo;
     private final Map<SesionUsuario, Trabajo> registrosPendientes = new IdentityHashMap<>();
 
     private Contexto activo;
@@ -50,11 +52,20 @@ public final class ControladorRealizacionPruebas {
             Supplier<Optional<SesionUsuario>> sesionActual,
             Function<SesionUsuario, Optional<GestionRealizacionPruebas>> realizacionDe,
             BiConsumer<SesionUsuario, Boolean> accesoTerminado, Clock reloj) {
+        this(vista, sesionActual, realizacionDe, accesoTerminado, reloj, SwingWorker::execute);
+    }
+
+    public ControladorRealizacionPruebas(VistaRealizacionPruebas vista,
+            Supplier<Optional<SesionUsuario>> sesionActual,
+            Function<SesionUsuario, Optional<GestionRealizacionPruebas>> realizacionDe,
+            BiConsumer<SesionUsuario, Boolean> accesoTerminado, Clock reloj,
+            Consumer<SwingWorker<?, ?>> lanzarTrabajo) {
         this.vista = Objects.requireNonNull(vista);
         this.sesionActual = Objects.requireNonNull(sesionActual);
         this.realizacionDe = Objects.requireNonNull(realizacionDe);
         this.accesoTerminado = Objects.requireNonNull(accesoTerminado);
         this.reloj = Objects.requireNonNull(reloj);
+        this.lanzarTrabajo = Objects.requireNonNull(lanzarTrabajo);
     }
 
     public void iniciar() {
@@ -280,9 +291,9 @@ public final class ControladorRealizacionPruebas {
         vista.renderizar(estado);
     }
 
-    private static <T> void ejecutar(Supplier<T> llamada, BiConsumer<T, Throwable> terminado) {
+    private <T> void ejecutar(Supplier<T> llamada, BiConsumer<T, Throwable> terminado) {
         try {
-            new SwingWorker<T, Void>() {
+            lanzarTrabajo.accept(new SwingWorker<T, Void>() {
                 @Override
                 protected T doInBackground() {
                     return llamada.get();
@@ -304,7 +315,7 @@ public final class ControladorRealizacionPruebas {
                     }
                     terminado.accept(resultado, fallo);
                 }
-            }.execute();
+            });
         } catch (RuntimeException fallo) {
             terminado.accept(null, new TrabajoNoIniciado());
         }

@@ -6,6 +6,7 @@ import java.awt.Font;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.function.IntConsumer;
+import java.util.function.Predicate;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -44,12 +45,18 @@ public final class VistaRealizacionPruebas extends JPanel {
         }
     };
     private final JTable tabla = new JTable(modelo);
+    private final Predicate<CitaRealizacionDto> confirmacion;
     private List<CitaRealizacionDto> filas = List.of();
     private boolean renderizando;
     private JDialog dialogo;
 
     public VistaRealizacionPruebas() {
+        this(null);
+    }
+
+    public VistaRealizacionPruebas(Predicate<CitaRealizacionDto> confirmacion) {
         super(new BorderLayout(0, 12));
+        this.confirmacion = confirmacion == null ? this::mostrarConfirmacion : confirmacion;
         setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
 
         var titulo = new JLabel("Registrar realización de pruebas");
@@ -137,6 +144,10 @@ public final class VistaRealizacionPruebas extends JPanel {
     }
 
     public boolean confirmarRegistro(CitaRealizacionDto cita) {
+        return confirmacion.test(cita);
+    }
+
+    private boolean mostrarConfirmacion(CitaRealizacionDto cita) {
         var pregunta = new JTextArea("¿Registrar la realización de la cita " + cita.idCita()
                 + " del " + FECHA.format(cita.fechaProgramada()) + " a las "
                 + HORA.format(cita.fechaProgramada()) + "?", 2, 32);

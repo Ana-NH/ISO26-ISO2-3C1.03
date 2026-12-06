@@ -77,10 +77,13 @@ package controlador {
         - realizacionDe : Function<SesionUsuario, Optional<GestionRealizacionPruebas>>
         - accesoTerminado : BiConsumer<SesionUsuario, Boolean>
         - reloj : Clock
+        - lanzarTrabajo : Consumer<SwingWorker<?, ?>> {readOnly}
         - activo : Contexto [0..1]
         - trabajoVisible : Trabajo [0..1]
         - confirmacionPendiente : Confirmacion [0..1]
         - registrosPendientes : IdentityHashMap<SesionUsuario, Trabajo>
+        + ControladorRealizacionPruebas(vista : VistaRealizacionPruebas, sesionActual : Supplier<Optional<SesionUsuario>>, realizacionDe : Function<SesionUsuario, Optional<GestionRealizacionPruebas>>, accesoTerminado : BiConsumer<SesionUsuario, Boolean>, reloj : Clock)
+        + ControladorRealizacionPruebas(vista : VistaRealizacionPruebas, sesionActual : Supplier<Optional<SesionUsuario>>, realizacionDe : Function<SesionUsuario, Optional<GestionRealizacionPruebas>>, accesoTerminado : BiConsumer<SesionUsuario, Boolean>, reloj : Clock, lanzarTrabajo : Consumer<SwingWorker<?, ?>>)
         + iniciar() : void
         + activar() : void
         + desactivar() : void
@@ -134,6 +137,9 @@ package modelo {
 package vista {
     class VistaInicioSesion <<existente>>
     class VistaRealizacionPruebas <<nuevo>> {
+        - confirmacion : Predicate<CitaRealizacionDto> {readOnly}
+        + VistaRealizacionPruebas()
+        + VistaRealizacionPruebas(confirmacion : Predicate<CitaRealizacionDto>)
         + leerFecha() : String
         + leerIncidencias() : String
         + filaSeleccionada() : int
@@ -147,6 +153,20 @@ package vista {
         + alRegistrar(accion : Runnable) : void
     }
 }
+
+note right of ControladorRealizacionPruebas
+  La composición usa el constructor original,
+  que fija SwingWorker::execute como lanzador.
+  La sobrecarga permite observar el worker e
+  inyectar un fallo local de lanzamiento en pruebas.
+end note
+
+note right of VistaRealizacionPruebas
+  El constructor sin argumentos conserva el diálogo
+  Swing nativo. La sobrecarga usa el mismo diálogo
+  si recibe null y permite controlar la respuesta
+  de confirmación en pruebas headless.
+end note
 
 AplicacionCliente ..> ControladorAutenticacion : ensambla
 AplicacionCliente ..> NavegadorAplicacion : ensambla
