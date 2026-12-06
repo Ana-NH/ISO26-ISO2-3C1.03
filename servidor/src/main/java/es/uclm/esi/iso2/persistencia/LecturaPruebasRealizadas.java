@@ -12,4 +12,6 @@ public interface LecturaPruebasRealizadas {
     Optional<PruebaRealizada> buscarPorCita(String idCita);
 
     List<PruebaRealizada> consultarPorPaciente(String dniPaciente);
+
+    List<PruebaRealizada> listarRealizaciones();
 }

@@ -16,7 +16,19 @@
     <artifactId>servidor</artifactId>
     <version>1.6.0-SNAPSHOT</version>
 
+    <repositories>
+        <repository>
+            <id>dcm4che</id>
+            <url>https://www.dcm4che.org/maven2</url>
+        </repository>
+    </repositories>
+
     <dependencies>
+        <dependency>
+            <groupId>org.dcm4che</groupId>
+            <artifactId>dcm4che-core</artifactId>
+            <version>5.34.3</version>
+        </dependency>
         <dependency>
             <groupId>es.uclm.esi.iso2</groupId>
             <artifactId>contratos</artifactId>
@@ -24,7 +36,7 @@
         <dependency>
             <groupId>es.uclm.esi.iso2</groupId>
             <artifactId>cliente</artifactId>
-            <version>1.11.0-SNAPSHOT</version>
+            <version>1.12.0-SNAPSHOT</version>
             <scope>test</scope>
         </dependency>
         <dependency>

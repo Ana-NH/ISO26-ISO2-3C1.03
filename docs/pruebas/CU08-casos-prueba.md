@@ -279,7 +279,7 @@ Las pruebas podrán cubrir varios identificadores del diseño cuando compartan l
 
 ## 16. Resultados
 
-## Resultados de la ejecución de las pruebas del servidor
+### 16.1. Resultados de la ejecución inicial de las pruebas del servidor
 
 **Fecha de ejecución:** 06/12/2026.
 
@@ -369,6 +369,59 @@ Quedan pendientes la revisión independiente del código, la comprobación media
 
 ## 17. Evidencias y revisión
 
-Los informes de Surefire, JaCoCo y los resultados de la verificación se incorporarán una vez implementado y probado el caso de uso.
+Los informes de Surefire, JaCoCo y PMD CPD se han generado
+correctamente y sus resultados se recogen en este documento.
 
-La actualización de los diagramas de Visual Paradigm y la revisión independiente quedan pendientes.
+La actualización de los diagramas de Visual Paradigm,
+la comprobación mediante SonarQube y la revisión
+independiente quedan pendientes.
+
+## 18. Verificación posterior a la integración con develop
+
+**Fecha:** 06/12/2026.
+
+**Rama:** `feature/CU08-servidor`.
+
+**Versión del servidor:** 1.6.0-SNAPSHOT.
+
+**Versión de contratos:** 0.6.0-SNAPSHOT.
+
+**Versión del cliente:** 1.12.0-SNAPSHOT.
+
+**Referencia de develop integrada:** `1ac80fd`.
+
+Tras la incorporación de CU09 a develop, se detectó un conflicto en el archivo `servidor/pom.xml`. Se resolvió conservando las dependencias DICOM y las versiones de los módulos presentes en develop. Asimismo, se revisó la integración de los cambios de CU08 y CU09 en la clase `ComposicionCitasAdministrativas`.
+
+Se ejecutó `mvn clean verify` para comprobar la compilación, las pruebas y la ausencia de regresiones detectadas por la batería de pruebas existente.
+
+| Indicador | Resultado |
+|---|---|
+| Compilación global | BUILD SUCCESS |
+| Pruebas del servidor | 1510 |
+| Fallos | 0 |
+| Errores | 0 |
+| Pruebas omitidas | 0 |
+| Cobertura de instrucciones | 95,72 % |
+| Cobertura de líneas | 95,54 % |
+| Cobertura de ramas | 87,60 % |
+| Cobertura de métodos | 96,92 % |
+| Cobertura de clases | 100 % |
+| Comprobaciones automáticas de JaCoCo | Superadas |
+| Duplicaciones detectadas mediante PMD CPD | Ninguna |
+| Duración de la verificación global | 3 minutos y 3 segundos |
+### Cobertura específica tras la integración
+
+| Clase | Cobertura de instrucciones | Cobertura de líneas | Cobertura de ramas |
+|---|---:|---:|---:|
+| ServicioConsultaSolicitudesAgendas | 100 % | 100 % | 100 % |
+| ConsultaSolicitudesAgendasAdaptador | 100 % | 100 % | 100 % |
+| ComposicionCitasAdministrativas | 100 % | 100 % | No aplica |
+| ComposicionCitasAdministrativas.ConConsultaSolicitudesAgendas | 100 % | 100 % | No aplica |
+
+Tras la integración con develop, las clases correspondientes a CU08 mantienen el 100 % de cobertura de instrucciones y líneas, así como de ramas cuando resulta aplicable. El paquete de configuración también mantiene una cobertura completa, incluyendo los cambios incorporados por CU09.
+
+Los resultados cumplen los umbrales de cobertura establecidos en el Plan de Gestión de la Calidad. No se han detectado regresiones mediante las pruebas ejecutadas tras la integración.
+
+El análisis de duplicación se ha realizado mediante `mvn -pl servidor -am pmd:cpd`, obteniendo un resultado satisfactorio.
+
+Quedan pendientes la comprobación específica mediante SonarQube, la revisión independiente de la Pull Request, la integración de la fuente real de identidad profesional autorizada y la actualización de Visual Paradigm conforme a la organización acordada por el equipo.
