@@ -30,6 +30,11 @@ public class RepositorioPruebasRealizadas implements LecturaPruebasRealizadas {
                 .toList();
     }
 
+    @Override
+    public synchronized List<PruebaRealizada> listarRealizaciones() {
+        return List.copyOf(realizacionesPorCita.values());
+    }
+
     public synchronized void insertar(PruebaRealizada prueba) {
         Objects.requireNonNull(prueba);
         if (prueba.getIdCita() == null) {
