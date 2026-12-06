@@ -1,4 +1,4 @@
-# CU10 · RF10 · Diseño de pruebas del cliente
+# CU10 · RF10 · Diseño y resultados de pruebas del cliente
 
 ## 1. Identificación y alcance
 
@@ -6,8 +6,9 @@
 - **Planificación:** Construcción, iteración 4, release objetivo `v0.4.0`.
 - **Rama y base:** `feature/CU10-cliente`, base `3e0871d6429327fcf1902b21f04be8eb213d2c3c`.
 - **Diseño:** `7b6bd8a`. **Implementación auditada:** `f84130bd2d3015339e6921b21987f351b8913da7`.
-- **Versiones:** cliente `1.10.0-SNAPSHOT` (objetivo `1.11.0-SNAPSHOT`), servidor `1.5.0-SNAPSHOT` y contratos `0.5.0-SNAPSHOT`.
-- **Estado:** propuesta para revisión humana. Ejecuciones automáticas y manuales pendientes.
+- **Inicio de la rama:** 05/12/2026 a las 22:55:54, Europe/Madrid.
+- **Versiones verificadas:** padre `0.1.0-SNAPSHOT`, contratos `0.5.0-SNAPSHOT`, cliente `1.11.0-SNAPSHOT` y servidor `1.5.0-SNAPSHOT`.
+- **Estado:** pruebas automáticas superadas y recorridos gráficos confirmados por la responsable. Revisión independiente e integración del cliente pendientes.
 
 Se verifican la vista, el estado, el controlador, el enlace autenticado, la navegación y la composición cliente-servidor. El servidor conserva la responsabilidad sobre autorización, elegibilidad, persistencia y restauración. Los recorridos conjuntos comprueban efectos observables de RF10 desde el cliente y el estado compartido sin repetir la matriz de 141 pruebas del servidor. [Decisiones](../../DECISIONS.md) · [Diseño cliente](../diagramas/CU10-diseno-cliente.puml) · [Diseño servidor](../diagramas/CU10-diseno-servidor.puml) · [Pruebas servidor](CU10-casos-prueba.md) · [CU01 cliente](CU01-casos-prueba-cliente.md) · [CU07 cliente](CU07-casos-prueba-cliente.md) · [CU13 cliente](CU13-casos-prueba-cliente.md)
 
@@ -31,7 +32,7 @@ Se verifican la vista, el estado, el controlador, el enlace autenticado, la nave
 
 **Dobles del cliente.** Usar dobles de `GestionRealizacionPruebas` que capturen fecha, DTO, orden y número de llamadas, y programen listas, excepciones o esperas. Para la vinculación, usar un doble de `GestionSesiones` con referencias distinguibles y registro de revocaciones. El cliente no debe reproducir reglas de elegibilidad en esos dobles. La integración usa `ServicioSesiones` y servicios y repositorios reales, con SSO, resolutor, catálogo y reloj controlados.
 
-**Modal y lanzamiento.** El flujo de diálogo no dispone actualmente de un puerto de sustitución. Con entorno gráfico automatizable, operar el `JOptionPane` real en el EDT mediante sus eventos de apertura, valor y cierre. `HeadlessException` permite cubrir el fallo de apertura en headless. Para automatizar allí la aceptación, la cancelación, la reentrada modal y el fallo local de lanzamiento de `SwingWorker` se requeriría aprobar un punto de inyección mínimo para diálogo y lanzamiento, o disponer de instrumentación de prueba compatible. No se presupone esa aprobación ni se agregan componentes de prueba a producción en esta fase. Los casos que dependan de ella se dejan identificados como pendientes de mecanismo, sin sustituir el fallo local por una excepción del servidor.
+**Modal y lanzamiento.** El diseño requería puntos de inyección autorizados para automatizar en headless la aceptación, la cancelación, la reentrada modal y el fallo local de lanzamiento de `SwingWorker`. La sección 15.6 describe los dos mecanismos implantados. El fallo de apertura se sigue comprobando con `HeadlessException` y el comportamiento visual se verifica con el diálogo real.
 
 **Oráculos comunes.**
 
@@ -216,15 +217,15 @@ Ensamblar desde las pruebas del servidor con `ComposicionCitasAdministrativas`, 
 
 ## 11. Recorridos gráficos manuales
 
-Preparar cada recorrido en un futuro lanzador de pruebas con un reloj clínico controlado, citas reales generadas sobre repositorios compartidos y cuentas, DNI y tipos sintéticos. El login M1 puede consultar las citas C1 y C2 programadas para una hora alcanzada. La cita de M2 queda fuera de su consulta. Reiniciar los datos antes de cada recorrido que realice escrituras. Las capturas excluyen contraseñas y referencias de sesión.
+Preparar cada recorrido con el lanzador descrito en la sección 15.5, que usa reloj clínico controlado, citas reales generadas sobre repositorios compartidos y cuentas, DNI y tipos sintéticos. El login M1 puede consultar las citas C1 y C2 programadas para una hora alcanzada. La cita de M2 queda fuera de su consulta. Reiniciar los datos antes de cada recorrido que realice escrituras. Las capturas previstas excluyen contraseñas y referencias de sesión.
 
 | ID | Precondición y pasos | Resultado esperado y captura | Estado |
 |---|---|---|---|
-| `MAN-01` | Abrir ventana, entrar como M1, verificar opciones médicas, abrir CU10 y pulsar Consultar. Recorrer con teclado y ajustar el tamaño de ventana. | Fecha inicial de Madrid, opción visible y seis columnas legibles con solo citas propias. Capturas `CU10-cliente-01-area-medica.png` y `CU10-cliente-02-listado.png`. | Pendiente |
-| `MAN-02` | Seleccionar C1, escribir dos líneas sintéticas, pulsar Registrar y cancelar. Volver a confirmar. | Tras cancelar persisten la fila y el borrador. Tras aceptar se ve confirmación con ID y fecha, y el refresco retira C1. Capturas `CU10-cliente-03-confirmacion.png` y `CU10-cliente-04-registro-con-incidencias.png`. | Pendiente |
-| `MAN-03` | Seleccionar C2 en una preparación con C2 elegible, dejar incidencias vacías y confirmar. | Registro confirmado y nuevo listado correcto, incluso si queda vacío. Captura `CU10-cliente-05-registro-sin-incidencias.png`. | Pendiente |
-| `MAN-04` | Consultar una fecha inválida. Corregirla, seleccionar una cita y reprogramarla desde CU13 en el mismo montaje antes de confirmar la selección anterior. | Validación local en el primer intento. En el segundo, rechazo genérico y lista invalidada. La consulta de recuperación muestra el nuevo hueco y horario. Capturas `CU10-cliente-06-validacion.png` y `CU10-cliente-07-rechazo.png`. | Pendiente |
-| `MAN-05` | Con listado y borrador visibles, pulsar Volver, reentrar y cerrar sesión. Entrar después con otro rol. | Área médica al volver, panel limpio al reentrar y login al cerrar. CU10 no aparece para el otro rol. Capturas `CU10-cliente-08-volver.png` y `CU10-cliente-09-cierre.png`. | Pendiente |
+| `MAN-01` | Abrir ventana, entrar como M1, verificar opciones médicas, abrir CU10 y pulsar Consultar. Recorrer con teclado y ajustar el tamaño de ventana. | Fecha inicial de Madrid, opción visible y seis columnas legibles con solo citas propias. Capturas `CU10-cliente-01-area-medica.png` y `CU10-cliente-02-listado.png`. | Superado (confirmación humana) |
+| `MAN-02` | Seleccionar C1, escribir dos líneas sintéticas, pulsar Registrar y cancelar. Volver a confirmar. | Tras cancelar persisten la fila y el borrador. Tras aceptar se ve confirmación con ID y fecha, y el refresco retira C1. Capturas `CU10-cliente-03-confirmacion.png` y `CU10-cliente-04-registro-con-incidencias.png`. | Superado (confirmación humana) |
+| `MAN-03` | Seleccionar C2 en una preparación con C2 elegible, dejar incidencias vacías y confirmar. | Registro confirmado y nuevo listado correcto, incluso si queda vacío. Captura `CU10-cliente-05-registro-sin-incidencias.png`. | Superado (confirmación humana) |
+| `MAN-04` | Consultar una fecha inválida. Corregirla, seleccionar una cita y reprogramarla desde CU13 en el mismo montaje antes de confirmar la selección anterior. | Validación local en el primer intento. En el segundo, rechazo genérico y lista invalidada. La consulta de recuperación muestra el nuevo hueco y horario. Capturas `CU10-cliente-06-validacion.png` y `CU10-cliente-07-rechazo.png`. | Superado (confirmación humana) |
+| `MAN-05` | Con listado y borrador visibles, pulsar Volver, reentrar y cerrar sesión. Entrar después con otro rol. | Área médica al volver, panel limpio al reentrar y login al cerrar. CU10 no aparece para el otro rol. Capturas `CU10-cliente-08-volver.png` y `CU10-cliente-09-cierre.png`. | Superado (confirmación humana) |
 
 ## 12. Trazabilidad RF10 – requisito específico – caso – JUnit
 
@@ -262,19 +263,122 @@ Preparar cada recorrido en un futuro lanzador de pruebas con un reloj clínico c
 
 **Referencia previa a las pruebas específicas de cliente.** `clean verify` de la auditoría de la implementación superó 2.007 pruebas existentes, 705 de cliente y 1.302 de servidor. JaCoCo global registró en cliente 3.458/4.033 líneas y 1.053/1.438 ramas, y en servidor 1.524/1.585 líneas y 684/766 ramas. Estas cifras son una línea base de regresión. Las proyecciones Pairwise describen la cobertura matemática del diseño, y la ejecución de código se medirá aparte.
 
-**Limitaciones.** Los proveedores de catálogo e identidad profesional reales siguen pendientes de conexión en la composición conjunta. Los almacenes de integración son en memoria. El contrato agrupa causas de rechazo y una lista posterior no acredita por sí sola el resultado de un registro incierto. El modal y el fallo local de lanzamiento requieren los mecanismos de la sección 3. Un proveedor retenido sin respuesta mantiene pendiente su operación hasta que termine; en pruebas se liberará siempre de forma controlada. Las comprobaciones visuales y capturas quedan pendientes del futuro lanzador gráfico.
+**Limitaciones.** La integración cliente-servidor se ejecuta en una misma JVM y usa persistencia en memoria. Los proveedores reales de identidad profesional y catálogo siguen pendientes de conexión en la composición conjunta. El contrato carece de plazo máximo de espera, por lo que un proveedor que retenga la respuesta mantiene pendiente la operación. Las causas de rechazo se agrupan por tipo de excepción y una consulta posterior no acredita por sí sola el resultado de un registro incierto. Las limitaciones de headless y la evidencia manual se recogen en las secciones 15.2 y 15.5.
 
-## 15. Plantilla de resultados pendiente de ejecución
+## 15. Resultados de ejecución
 
-| Evidencia | Resultado |
+### 15.1. Maven, Surefire e historial
+
+La verificación del versionado, registrado posteriormente en `9ba20d9`, terminó el 06/12/2026 a las 09:06:29, Europe/Madrid. Se ejecutó `mvn -Djava.awt.headless=true clean verify` desde la raíz con Java 21.0.13.1. Maven devolvió **BUILD SUCCESS** en **1 min 25 s**. Los cuatro proyectos del reactor finalizaron correctamente.
+
+| Módulo | Ejecuciones | Nuevas para CU10 cliente | Fallos | Errores | Omisiones |
+|---|---:|---:|---:|---:|---:|
+| Padre y contratos | 0 | 0 | 0 | 0 | 0 |
+| Cliente | 823 | 118 | 0 | 0 | 0 |
+| Servidor | 1.307 | 5 | 0 | 0 | 0 |
+| **Total** | **2.130** | **123** | **0** | **0** | **0** |
+
+| Clase | Ejecuciones | Casos |
+|---|---:|---|
+| `AplicacionClienteRealizacionPruebasTest` | 5 | CP-A-02, CP-A-07 a CP-A-09 |
+| `AutenticacionRealizacionPruebasTest` | 8 | CP-A-01, CP-A-03, CP-A-05 y CP-A-06 |
+| `ConcurrenciaRealizacionPruebasClienteTest` | 24 | CP-X-01 a CP-X-07 y CP-X-09 |
+| `ControladorRealizacionPruebasTest` | 75 | CP-A-04, CP-C-01 a CP-C-07, CP-S-02 a CP-S-05, CP-R-01 a CP-R-08, CP-F-01 a CP-F-04, CP-X-08 y ambas matrices |
+| `EstadoRealizacionPruebasTest` | 2 | CP-C-07, CP-S-01 y CP-S-02 |
+| `NavegadorRealizacionPruebasTest` | 1 | CP-A-07 y CP-A-08 |
+| `VistaRealizacionPruebasTest` | 3 | CP-S-01, CP-S-05 y CP-S-06 |
+| `RealizacionPruebasClienteCu10IntegracionTest` | 5 | CP-INT-01 a CP-INT-04 |
+
+`EntornoRealizacion.java` es un auxiliar. CP-REG-01 corresponde a la ejecución del reactor.
+
+| Hito | Commit |
 |---|---|
-| Commit, fecha y entorno de ejecución | Pendiente |
-| Comando de Maven y resultado por módulo | Pendiente |
-| Surefire por clase y módulo, fallos, errores y omisiones | Pendiente |
-| Each-Use ejecutado y variantes | Pendiente |
-| Pairwise ejecutado, filas y proyecciones | Pendiente |
-| Concurrencia, integración y observación del EDT | Pendiente |
-| JaCoCo por clases de CU10 y global | Pendiente |
-| Duplicación, alcance y procedimiento | Pendiente |
-| MAN-01 a MAN-05, responsable de ejecución y capturas | Pendiente |
-| Incidencias, correcciones y acuerdos de revisión | Pendiente |
+| Diseño MVC | `7b6bd8a20af3776d9c3d7701b9e6ed2903f066de` |
+| Implementación auditada | `f84130bd2d3015339e6921b21987f351b8913da7` |
+| Diseño de pruebas | `8158544be684165ba7dea0627b65bb413096006e` |
+| Pruebas y testabilidad | `b85b3bb83498e1a1cae752721ddd20f7eb3d456a` |
+| Demostración gráfica | `d4527e9114b85d7952ad4ee45890b113807a33de` |
+| Versionado a cliente `1.11.0-SNAPSHOT` | `9ba20d94a40cae663643c4003b1e8de0719aec37` |
+
+### 15.2. Cobertura estructural JaCoCo
+
+| Alcance | Líneas | Ramas |
+|---|---:|---:|
+| `VistaRealizacionPruebas` | 120/131 · 91,60 % | 22/26 · 84,62 % |
+| `EstadoRealizacionPruebas` | 52/52 · 100 % | 16/16 · 100 % |
+| `ControladorRealizacionPruebas` | 190/197 · 96,45 % | 111/132 · 84,09 % |
+| **CU10 cliente** | **362/380 · 95,26 %** | **149/174 · 85,63 %** |
+| Cliente global | 3.843/4.039 · 95,15 % | 1.212/1.440 · 84,17 % |
+| Servidor global | 1.524/1.585 · 96,15 % | 684/766 · 89,30 % |
+
+La medición específica incluye las clases internas de cada fuente y se agrega sumando contadores. El reactor generó y cargó `cliente/target/jacoco.exec` (57.200 bytes) y `servidor/target/jacoco.exec` (62.310 bytes). Se cumplen el mínimo del 75 % y el objetivo superior al 80 % en líneas, y el mínimo del 65 % en ramas.
+
+En la vista, el tramo del diálogo posterior a su apertura y parte de su cierre (líneas 159–176) requieren entorno gráfico. CP-R-01 automatiza el retorno de cancelación mediante inyección, CP-R-02 verifica el fallo nativo de apertura y CP-S-06 comprueba la presentación literal en la tabla. En el controlador quedaron sin ejecutar la rama que muestra el aviso de espera al consultar con un registro pendiente (líneas 120–121), las salidas por interrupción o cancelación del worker (310–314), la excepción por invocar el ciclo de vida fuera del EDT (325–326) y algunas alternativas defensivas de vigencia. Las pruebas ejercitan el ciclo de vida desde el EDT y coordinan el final de los workers sin interrumpirlos.
+
+### 15.3. Cobertura combinatoria, concurrencia e integración
+
+Each-Use ejercitó los niveles de los 12 factores de la sección 6. Pasaron las 6 filas de PW-C y las 9 de PW-R. La comprobación de JUnit proyectó los pares de las filas que superaron sus aserciones y confirmó **16/16** y **21/21** pares factibles, respectivamente (**37/37** en total). Esta es cobertura combinatoria. JaCoCo mide la ejecución de líneas y ramas.
+
+Pasaron los nueve escenarios de concurrencia CP-X-01 a CP-X-09, incluido CP-X-08 en la suite del controlador. Se coordinaron los callbacks y los resultados tardíos con esperas acotadas y se verificó la ejecución de las llamadas fuera del EDT y de las actualizaciones Swing en el EDT. CP-X-04 acredita el descarte de respuestas tardías con filas o denegación. La revocación y el retorno al login se comprobaron en pruebas separadas.
+
+Pasaron los cuatro recorridos de integración en cinco ejecuciones. Emplearon servicios, repositorios y sesiones reales, con SSO, identidad profesional y catálogo sintéticos y relojes controlados. CP-INT-01 ejercitó `AplicacionCliente` y la composición `ConRealizacionPruebas`. Los demás recorridos ensamblaron los servicios reales para observar los almacenes compartidos y controlar la revocación entre llamadas.
+
+### 15.4. Duplicación PMD CPD
+
+Se ejecutó `mvn -o org.apache.maven.plugins:maven-pmd-plugin:3.26.0:cpd -DminimumTokens=100 -DincludeTests=false` con PMD 7.7.0 y **BUILD SUCCESS**. Se contaron las líneas físicas únicas de los intervalos publicados en cada `target/cpd.xml` y se dividieron por las líneas no vacías del Java de producción del módulo. Se excluyeron pruebas, archivos generados, `target`, fragmentos de menos de 100 tokens y coincidencias entre módulos. El global se calculó sumando numeradores y denominadores.
+
+| Módulo | Duplicadas/analizadas | Bloques | Duplicación |
+|---|---:|---:|---:|
+| Contratos | 0/445 | 0 | 0,00 % |
+| Cliente | 38/6.494 | 1 | 0,59 % |
+| Servidor | 0/3.682 | 0 | 0,00 % |
+| **Global ponderado** | **38/10.621** | **1** | **0,36 %** |
+
+El único bloque tiene 112 tokens y dos ocurrencias de 19 líneas, en `VistaGestionIntegraciones.java` (110–128) y `VistaGestionPacientes.java` (114–132). Se cumple el objetivo inferior al 3 %.
+
+### 15.5. Demostración gráfica
+
+La responsable confirmó como **superados MAN-01 a MAN-05** tras ejecutar personalmente el lanzador. La confirmación disponible carece de fechas concretas de ejecución y de archivos o rutas de capturas. Los nombres de la sección 11 son los previstos para las evidencias.
+
+Con `JAVA_HOME` apuntando a Java 21, ejecutar desde la raíz en PowerShell:
+
+```powershell
+mvn -pl servidor -am clean test-compile
+if ($LASTEXITCODE -ne 0) { throw 'Falló la compilación del lanzador CU10.' }
+$cp = 'servidor\target\test-classes;servidor\target\classes;cliente\target\classes;contratos\target\classes'
+& "$env:JAVA_HOME\bin\java.exe" '-Djava.awt.headless=false' -cp $cp es.uclm.esi.iso2.integracion.cu10.DemoRealizacionPruebasCu10
+```
+
+La clave ficticia es `clave-ficticia`. M1 usa el DNI `87654321B` y el ID profesional `MED-101`. M2 usa `22222222J` y `MED-202`. El administrativo usa `11111111H`. La fecha a consultar es **2028-02-29** y el reloj clínico de servidor marca **12:00, Europe/Madrid**. El campo inicial usa la fecha actual de Madrid, por lo que se debe introducir la fecha de demostración.
+
+| Cita | Médico | DNI sintético del paciente | Hora | Estado inicial |
+|---|---|---|---|---|
+| C1 | M1 | `12345678Z` | 09:00 | PROGRAMADA |
+| C2 | M1 | `33333333P` | 10:00 | CONFIRMADA |
+| C3 | M2 | `44444444A` | 09:30 | PROGRAMADA |
+
+La consola muestra los identificadores generados. C1 usa el código literal `<html><b>RX-DEMO</b></html>` y las demás citas usan `RX-DEMO`. Para recuperar los datos iniciales, cerrar la ventana y volver a ejecutar el comando Java.
+
+- **MAN-01.** Entrar como M1, abrir CU10 y consultar el día de demostración. Verificar las seis columnas, la navegación por teclado y la legibilidad al ajustar la ventana. Deben aparecer C1 y C2, con las etiquetas del código de C1 visibles literalmente.
+- **MAN-02.** Seleccionar C1, escribir dos líneas y cancelar la confirmación. Repetir cerrando con la X. La selección y el borrador se conservan. Aceptar después y comprobar el ID y la fecha de registro, y que C1 desaparece al refrescar.
+- **MAN-03.** Seleccionar C2 y aceptar con incidencias vacías. La confirmación permanece visible y C2 desaparece. El listado puede quedar vacío si C1 ya se registró.
+- **MAN-04.** Reiniciar, consultar `2028-02-30` y observar el rechazo local. Corregir a `2028-02-29` y seleccionar C1. Pulsar Intro en la consola y esperar que CU13 confirme su traslado a las 11:00. Confirmar en Swing la selección anterior. Se espera un rechazo genérico, lista invalidada y sesión conservada. Una nueva consulta muestra C1 a las 11:00.
+- **MAN-05.** Consultar como M1 y preparar un borrador. Volver al área médica, reentrar y comprobar que el panel está limpio. Cerrar sesión y entrar como administrativo. La opción de CU10 queda fuera de su navegación.
+
+### 15.6. Auditoría y testabilidad
+
+| Defecto de producción corregido | Comportamiento verificado |
+|---|---|
+| Fallo al abrir el diálogo de confirmación | Se libera la confirmación pendiente, se conservan selección y borrador y se muestra aviso genérico sin enviar el registro (CP-R-02). |
+| Respuestas de consulta incoherentes | El controlador rechaza listas o filas inválidas y evita que aparezcan resultados parciales (CP-C-04 y CP-C-05). |
+| Interpretación HTML en Swing | Las celdas y el texto de confirmación se presentan como texto plano (CP-S-06 y recorrido gráfico). |
+| Clasificación incorrecta de fallos locales de lanzamiento | Se informa del fallo de inicio y se restablece el flujo para consultar de nuevo. El contrato de registro no llega a invocarse (CP-R-06). |
+| Tratamiento incorrecto de excepciones al vincular el contrato | Un fallo de vinculación, incluida `IllegalArgumentException`, se trata como error técnico y revoca la referencia emitida (CP-A-05). |
+
+Los puntos de inyección autorizados fueron `Predicate<CitaRealizacionDto>` en `VistaRealizacionPruebas` y `Consumer<SwingWorker<?, ?>>` en `ControladorRealizacionPruebas`. Los constructores originales conservan el diálogo Swing nativo y `SwingWorker::execute`, respectivamente. Las sobrecargas permiten controlar la confirmación, observar la finalización e inyectar el fallo local en pruebas.
+
+Durante la preparación de las pruebas se corrigió una espera que buscaba el botón de login por una etiqueta que cambia durante la operación. La espera pasó a observar el componente y su estado habilitado. Ese ajuste pertenece al código de prueba.
+
+### 15.7. Pendientes de cierre
+
+Siguen pendientes la revisión independiente, la actualización de Visual Paradigm, la publicación de evidencias en la Wiki y la integración del cliente. El montaje gráfico y las pruebas conjuntas usan proveedores sintéticos y almacenes en memoria. La confirmación humana de los cinco recorridos acredita el funcionamiento del montaje de demostración.
