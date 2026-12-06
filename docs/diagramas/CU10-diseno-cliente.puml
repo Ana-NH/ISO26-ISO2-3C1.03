@@ -1,0 +1,516 @@
+' RF10 - Issue cliente #109 - Servidor #107 - Caso de uso original #17
+' Construcción - Iteración 4 - Release objetivo v0.4.0
+' Rama: feature/CU10-cliente - Creación: 2026-12-05 22:55:54 Europe/Madrid (reflog).
+' Base: 3e0871d6429327fcf1902b21f04be8eb213d2c3c - Integración del servidor: PR #108.
+' Referencias: DECISIONS.md (D-004, D-0012, D-0013 y propuesta D-0014).
+' Diseño preliminar pendiente de revisión de la responsable.
+
+@startuml CU10-Cliente-Clases
+title CU10 - Registrar la realización de la prueba e incidencias\nDiseño del cliente Swing - RF10 - Issue #109
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package contratos {
+    interface GestionSesiones <<existente>> {
+        + abrirSesion(dni : String, contrasena : String) : Optional<SesionAutenticadaDto>
+        + cerrarSesion(referencia : String) : void
+    }
+    class SesionAutenticadaDto <<existente>> {
+        referencia : String
+        rol : Rol
+    }
+    interface GestionRealizacionPruebas <<existente>> {
+        + consultarCitas(fecha : LocalDate) : List<CitaRealizacionDto>
+        + registrarRealizacion(datos : DatosRealizacionPruebaDto) : RegistroRealizacionDto
+    }
+    class CitaRealizacionDto <<existente>> {
+        idCita : String
+        idHueco : String
+        dniPaciente : String
+        codigoTipoPrueba : String
+        fechaProgramada : LocalDateTime
+        estado : EstadoCitaDto
+    }
+    class DatosRealizacionPruebaDto <<existente>> {
+        idCita : String
+        idHuecoObservado : String
+        fechaProgramadaObservada : LocalDateTime
+        descripcionIncidencias : String [0..1]
+    }
+    class RegistroRealizacionDto <<existente>> {
+        idPrueba : String
+        fechaRealizacion : LocalDateTime
+    }
+    enum EstadoCitaDto <<existente>>
+    enum Rol <<existente>>
+}
+
+package configuracion {
+    class AplicacionCliente <<modificado>> {
+        - vincularRealizacion : Function<String, GestionRealizacionPruebas> [0..1]
+        + iniciar() : void
+    }
+}
+
+package navegacion {
+    class NavegadorAplicacion <<modificado>> {
+        + mostrarVistaSegunRol(rol : Rol) : boolean
+        + mostrarInicioSesion() : void
+        + registrarRealizacionPruebas(vista : JPanel, accesoMedico : BooleanSupplier, alEntrar : Runnable, alSalir : Runnable, cerrarSesion : Runnable) : void
+    }
+}
+
+package controlador {
+    class ControladorAutenticacion <<modificado>> {
+        + getSesionActual() : Optional<SesionUsuario>
+        + realizacionDe(sesion : SesionUsuario) : Optional<GestionRealizacionPruebas>
+        + accesoRealizacionTerminado(usuario : SesionUsuario, operacionCompletada : boolean) : void
+        + cerrarSesion() : void
+    }
+    class "ControladorAutenticacion.Acceso" as Acceso <<modificado>> {
+        usuario : SesionUsuario
+        referencia : String [0..1]
+        realizacion : GestionRealizacionPruebas [0..1]
+    }
+    class ControladorRealizacionPruebas <<nuevo>> {
+        - sesionActual : Supplier<Optional<SesionUsuario>>
+        - realizacionDe : Function<SesionUsuario, Optional<GestionRealizacionPruebas>>
+        - accesoTerminado : BiConsumer<SesionUsuario, Boolean>
+        - reloj : Clock
+        - lanzarTrabajo : Consumer<SwingWorker<?, ?>> {readOnly}
+        - activo : Contexto [0..1]
+        - trabajoVisible : Trabajo [0..1]
+        - confirmacionPendiente : Confirmacion [0..1]
+        - registrosPendientes : IdentityHashMap<SesionUsuario, Trabajo>
+        + ControladorRealizacionPruebas(vista : VistaRealizacionPruebas, sesionActual : Supplier<Optional<SesionUsuario>>, realizacionDe : Function<SesionUsuario, Optional<GestionRealizacionPruebas>>, accesoTerminado : BiConsumer<SesionUsuario, Boolean>, reloj : Clock)
+        + ControladorRealizacionPruebas(vista : VistaRealizacionPruebas, sesionActual : Supplier<Optional<SesionUsuario>>, realizacionDe : Function<SesionUsuario, Optional<GestionRealizacionPruebas>>, accesoTerminado : BiConsumer<SesionUsuario, Boolean>, reloj : Clock, lanzarTrabajo : Consumer<SwingWorker<?, ?>>)
+        + iniciar() : void
+        + activar() : void
+        + desactivar() : void
+        - consultar() : void
+        - cambiarFecha() : void
+        - seleccionar(filaModelo : int) : void
+        - registrar() : void
+    }
+    class Contexto <<nuevo>> {
+        sesion : SesionUsuario
+        contrato : GestionRealizacionPruebas
+    }
+    class Trabajo <<nuevo>> {
+        contexto : Contexto
+        fecha : LocalDate
+    }
+    class Confirmacion <<nuevo>> {
+        contexto : Contexto
+        fechaConsultada : LocalDate
+        seleccion : CitaRealizacionDto
+    }
+}
+
+package modelo {
+    class SesionUsuario <<existente>>
+    class EstadoRealizacionPruebas <<nuevo>> {
+        - fechaEntrada : String
+        - fechaConsultada : LocalDate [0..1]
+        - citas : List<CitaRealizacionDto>
+        - seleccion : CitaRealizacionDto [0..1]
+        - confirmacion : RegistroRealizacionDto [0..1]
+        - fase : Fase
+        - mensaje : String [0..1]
+    }
+    enum Fase <<nuevo>> {
+        INACTIVA
+        INICIAL
+        ESPERANDO_REGISTRO
+        CONSULTANDO
+        SIN_CITAS
+        DISPONIBLE
+        CONFIRMANDO
+        REGISTRANDO
+        REFRESCANDO
+        RECHAZADA
+        INCIERTA
+        ERROR_CONSULTA
+    }
+}
+
+package vista {
+    class VistaInicioSesion <<existente>>
+    class VistaRealizacionPruebas <<nuevo>> {
+        - confirmacion : Predicate<CitaRealizacionDto> {readOnly}
+        + VistaRealizacionPruebas()
+        + VistaRealizacionPruebas(confirmacion : Predicate<CitaRealizacionDto>)
+        + leerFecha() : String
+        + leerIncidencias() : String
+        + filaSeleccionada() : int
+        + confirmarRegistro(cita : CitaRealizacionDto) : boolean
+        + cerrarConfirmacion() : void
+        + limpiarIncidencias() : void
+        + renderizar(estado : EstadoRealizacionPruebas) : void
+        + alConsultar(accion : Runnable) : void
+        + alCambiarFecha(accion : Runnable) : void
+        + alSeleccionar(accion : IntConsumer) : void
+        + alRegistrar(accion : Runnable) : void
+    }
+}
+
+note right of ControladorRealizacionPruebas
+  La composición usa el constructor original,
+  que fija SwingWorker::execute como lanzador.
+  La sobrecarga permite observar el worker e
+  inyectar un fallo local de lanzamiento en pruebas.
+end note
+
+note right of VistaRealizacionPruebas
+  El constructor sin argumentos conserva el diálogo
+  Swing nativo. La sobrecarga usa el mismo diálogo
+  si recibe null y permite controlar la respuesta
+  de confirmación en pruebas headless.
+end note
+
+AplicacionCliente ..> ControladorAutenticacion : ensambla
+AplicacionCliente ..> NavegadorAplicacion : ensambla
+AplicacionCliente ..> ControladorRealizacionPruebas : habilita CU10
+AplicacionCliente ..> VistaRealizacionPruebas : crea
+ControladorAutenticacion --> "1" NavegadorAplicacion
+ControladorAutenticacion --> "1" VistaInicioSesion
+ControladorAutenticacion --> "0..1" GestionSesiones : modo autenticado
+ControladorAutenticacion *-- "0..1" Acceso
+Acceso --> "1" SesionUsuario
+Acceso --> "0..1" GestionRealizacionPruebas : contrato ligado
+NavegadorAplicacion --> "1" VistaInicioSesion
+NavegadorAplicacion --> "0..1" VistaRealizacionPruebas : tarjeta médica
+ControladorRealizacionPruebas ..> ControladorAutenticacion : callbacks inyectados
+ControladorRealizacionPruebas --> "1" VistaRealizacionPruebas
+ControladorRealizacionPruebas *-- "1" EstadoRealizacionPruebas
+ControladorRealizacionPruebas --> "0..1" Contexto : activación vigente
+ControladorRealizacionPruebas --> "0..1" Confirmacion : diálogo pendiente
+ControladorRealizacionPruebas --> "0..1" Trabajo : operación visible
+ControladorRealizacionPruebas --> "0..*" Trabajo : registros pendientes por sesión
+Trabajo --> "1" Contexto
+Confirmacion --> "1" Contexto
+Confirmacion --> "1" CitaRealizacionDto
+Contexto --> "1" SesionUsuario
+Contexto --> "1" GestionRealizacionPruebas
+EstadoRealizacionPruebas --> "0..*" CitaRealizacionDto : listado
+EstadoRealizacionPruebas --> "0..1" CitaRealizacionDto : selección del listado
+EstadoRealizacionPruebas --> "0..1" RegistroRealizacionDto : confirmación de servidor
+EstadoRealizacionPruebas --> "1" Fase
+VistaRealizacionPruebas ..> EstadoRealizacionPruebas : presenta
+GestionSesiones ..> SesionAutenticadaDto
+SesionAutenticadaDto --> Rol
+GestionRealizacionPruebas ..> CitaRealizacionDto
+GestionRealizacionPruebas ..> DatosRealizacionPruebaDto
+GestionRealizacionPruebas ..> RegistroRealizacionDto
+CitaRealizacionDto --> EstadoCitaDto
+
+note right of Contexto
+  Su identidad distingue cada activación.
+  Cada Trabajo y Confirmacion tienen identidad propia.
+  El contrato procede de la sesión autenticada.
+end note
+note bottom of EstadoRealizacionPruebas
+  La lista, la selección y la fase se gestionan en el EDT.
+  Registrar exige una consulta vigente y una fila seleccionada.
+  El borrador de incidencias pertenece a esa fila.
+  El hueco se conserva en el DTO, fuera de las columnas visibles.
+  Los valores de las citas se presentan como texto plano.
+end note
+note right of ControladorAutenticacion
+  La reautenticación afecta solo al Acceso vigente.
+  El mensaje común de denegación debe ser genérico para CU10,
+  incluso si la misma sesión tiene ligado el contrato de CU07.
+end note
+note bottom of AplicacionCliente
+  Se amplía la composición autenticada, conservando entradas previas.
+  Cliente de producción depende de los contratos compartidos.
+  El lanzador gráfico futuro vive en pruebas de servidor y usa
+  el mismo flujo de citación, sesiones reales y repositorios compartidos.
+  Inyecta ConRealizacionPruebas::realizacionPruebas con un Clock
+  controlado y proveedores sintéticos de identidad y catálogo.
+end note
+legend bottom
+  <<existente>> componente reutilizado
+  <<modificado>> componente existente con ampliación propuesta
+  <<nuevo>> componente de CU10 cliente
+endlegend
+@enduml
+
+@startuml CU10-Cliente-Acceso
+title CU10 - Acceso desde el área médica y vinculación a sesión
+actor "Médico" as Medico
+participant "VistaInicioSesion <<existente>>" as Login
+participant "ControladorAutenticacion <<modificado>>" as A
+participant "SwingWorker de login" as W
+participant "GestionSesiones <<existente>>" as S
+participant "Function<String, GestionRealizacionPruebas>" as Enlace
+participant "NavegadorAplicacion <<modificado>>" as N
+participant "ControladorRealizacionPruebas <<nuevo>>" as C
+participant "VistaRealizacionPruebas <<nuevo>>" as V
+
+Medico -> Login : iniciar sesión
+Login -> A : solicitar autenticación (EDT)
+A -> W : execute()
+W -> S : abrirSesion(dni, contrasena) fuera del EDT
+S --> W : Optional<SesionAutenticadaDto>
+opt Sesión MEDICO emitida y factoría configurada
+  W -> Enlace : apply(referencia emitida)
+  Enlace --> W : contrato ligado o fallo
+end
+W --> A : done() en EDT
+alt Intento vigente y acceso válido
+  A -> A : instalar Acceso con contratos ligados
+  A -> N : mostrarVistaSegunRol(rol)
+  opt Rol MEDICO y contrato CU10 presente
+    Medico -> N : abrir Registrar realización de pruebas
+    N -> C : activar()
+    C -> A : getSesionActual()
+    C -> A : realizacionDe(sesion)
+    C -> C : crear Contexto y preparar hoy en Europe/Madrid
+    C -> V : renderizar estado inicial
+    N -> N : mostrar tarjeta CU10
+  end
+else Intento obsoleto o fallo de enlace con referencia emitida
+  A ->> S : revocar referencia fuera del EDT mediante el flujo común
+else Credenciales rechazadas
+  A -> Login : mostrar error de autenticación
+end
+@enduml
+
+@startuml CU10-Cliente-Consulta
+title CU10 - Consulta asíncrona de citas por fecha
+actor "Médico" as Medico
+participant "VistaRealizacionPruebas <<nuevo>>" as V
+participant "ControladorRealizacionPruebas <<nuevo>>" as C
+participant "EstadoRealizacionPruebas <<nuevo>>" as E
+participant "SwingWorker de consulta" as W
+participant "GestionRealizacionPruebas <<existente>>" as G
+
+opt Cambiar fecha en un contexto disponible
+  Medico -> V : editar fecha (AAAA-MM-DD)
+  V -> C : cambiarFecha() en EDT
+  C -> E : invalidar lista, fecha consultada y selección
+  C -> V : limpiarIncidencias() y deshabilitar registro
+end
+Medico -> V : pulsar Consultar
+V -> C : consultar() en EDT
+break Contexto inactivo o interacción pendiente
+  C -> C : descartar acción
+end
+C -> V : leerFecha()
+alt Fecha inválida
+  C -> V : mostrar validación y mantener selección invalidada
+else Fecha válida
+  C -> E : invalidar lista anterior y marcar CONSULTANDO
+  C -> V : limpiarIncidencias() y renderizar estado
+  C -> W : execute() con sesión, activación, trabajo y fecha capturados
+  W -> G : consultarCitas(fecha) fuera del EDT
+  G --> W : List<CitaRealizacionDto> o excepción
+  W --> C : done() en EDT
+  alt Resultado vigente con lista válida
+    C -> E : guardar lista inmutable y fecha consultada
+    C -> E : marcar DISPONIBLE o SIN_CITAS
+    C -> V : renderizar filas o mensaje de lista vacía
+  else Resultado vigente con fallo
+    ref over V, C
+      CU10-Cliente-Errores - fallo de consulta
+    end ref
+  else Contexto u operación obsoletos
+    C -> C : descartar datos y mensajes de la respuesta
+  end
+end
+note over C, W
+  La copia de la respuesta valida sus campos y la fecha consultada.
+  Un fallo de lanzamiento sigue la recuperación de error de carga.
+end note
+
+note over V, E
+  Tabla no editable con selección única.
+  Columnas: ID de cita, DNI del paciente, código de prueba,
+  fecha, hora y estado. La fecha inicial se muestra sin consultar.
+end note
+@enduml
+
+@startuml CU10-Cliente-Registro
+title CU10 - Selección, confirmación y registro
+actor "Médico" as Medico
+participant "VistaRealizacionPruebas <<nuevo>>" as V
+participant "ControladorRealizacionPruebas <<nuevo>>" as C
+participant "EstadoRealizacionPruebas <<nuevo>>" as E
+participant "SwingWorker de registro" as W
+participant "GestionRealizacionPruebas <<existente>>" as G
+
+Medico -> V : seleccionar fila
+V -> C : seleccionar(filaModelo) en EDT
+C -> E : guardar DTO completo de la fila o limpiar selección
+C -> V : limpiar incidencias si cambió la fila
+Medico -> V : escribir incidencias opcionales y pulsar Registrar realización
+V -> C : registrar() en EDT
+break Sin consulta vigente, sin selección o con interacción pendiente
+  C -> V : mantener el registro deshabilitado
+end
+C -> V : leerIncidencias()
+C -> C : capturar sesión, activación, fecha consultada y DTO\ncrear operación Confirmacion e instalarla como pendiente
+C -> E : marcar CONFIRMANDO
+C -> V : confirmarRegistro(citaSeleccionada)
+V --> C : aceptar, cancelar o fallo al mostrar el diálogo
+C -> C : revalidar sesión, activación, identidad de Confirmacion,\nfecha consultada y DTO seleccionado
+alt Confirmación obsoleta al volver del diálogo
+  C -> C : descartar el resultado del diálogo
+else Contexto vigente y fallo del diálogo
+  C -> C : retirar Confirmacion pendiente
+  C -> E : recuperar estado DISPONIBLE
+  C -> V : conservar selección y borrador y mostrar un aviso genérico
+else Contexto vigente y médico cancela
+  C -> C : retirar Confirmacion pendiente
+  C -> E : recuperar estado DISPONIBLE
+  C -> V : conservar selección y borrador
+else Contexto vigente y médico acepta
+  C -> C : retirar Confirmacion y anotar registro pendiente por sesión
+  C -> E : marcar REGISTRANDO y bloquear otro envío
+  C -> W : execute() con DatosRealizacionPruebaDto capturado
+  W -> G : registrarRealizacion(datos) fuera del EDT
+  G --> W : RegistroRealizacionDto o excepción
+  W --> C : done() en EDT
+  ref over V, C
+    CU10-Cliente-CicloSesion - verificar vigencia antes de presentar
+  end ref
+end
+
+note over C, W
+  El DTO contiene idCita, idHuecoObservado,
+  fechaProgramadaObservada y descripcionIncidencias.
+  El EDT conserva los valores exactos observados.
+end note
+@enduml
+
+@startuml CU10-Cliente-Errores
+title CU10 - Gestión de errores y refresco posterior
+participant "VistaRealizacionPruebas <<nuevo>>" as V
+participant "ControladorRealizacionPruebas <<nuevo>>" as C
+participant "EstadoRealizacionPruebas <<nuevo>>" as E
+participant "ControladorAutenticacion <<modificado>>" as A
+participant "SwingWorker de refresco" as W
+participant "GestionRealizacionPruebas <<existente>>" as G
+
+alt Fallo de consulta vigente
+  alt SecurityException de consulta
+    C -> E : limpiar datos clínicos
+    C -> A : accesoRealizacionTerminado(sesion, false)
+  else Error técnico de carga
+    C -> E : invalidar lista, fecha consultada y selección\nmarcar ERROR_CONSULTA
+    C -> V : mostrar error y habilitar Consultar
+  end
+else Resultado vigente de registro
+  alt Confirmación válida
+    C -> E : conservar idPrueba y fechaRealizacion\ninvalidar lista y marcar REFRESCANDO
+    C -> V : limpiar selección e incidencias y renderizar confirmación
+    C -> W : execute() con sesión, activación, trabajo y fecha capturados
+    W -> G : consultarCitas(fecha original del registro) fuera del EDT
+    G --> W : lista o excepción
+    W --> C : done() en EDT
+    alt Refresco obsoleto
+      C -> C : descartar respuesta
+    else Refresco vigente correcto
+      C -> E : instalar lista y conservar confirmación
+      C -> V : renderizar resultado
+    else Refresco vigente denegado
+      C -> E : limpiar datos clínicos, incluida la confirmación
+      C -> A : accesoRealizacionTerminado(sesion, true)
+      note right of A
+        Aviso genérico de operación completada.
+        La pantalla de login queda libre de datos clínicos.
+      end note
+    else Refresco vigente con error técnico
+      C -> E : conservar confirmación, invalidar lista y marcar ERROR_CONSULTA
+      C -> V : mostrar confirmación y aviso de actualización\nhabilitar Consultar
+    end
+  else Registro rechazado, resultado incierto o fallo de lanzamiento
+    C -> E : invalidar listado, fecha consultada y selección
+    C -> V : limpiarIncidencias() y deshabilitar registro
+    alt No se pudo iniciar el SwingWorker
+      C -> E : marcar ERROR_CONSULTA y liberar el registro pendiente
+      C -> V : informar fallo de inicio y ofrecer Consultar
+    else SecurityException en registro
+      C -> E : marcar RECHAZADA y conservar la sesión
+      C -> V : informar denegación y ofrecer Consultar
+    else IllegalArgumentException en registro
+      C -> E : marcar RECHAZADA
+      C -> V : informar rechazo de datos y ofrecer Consultar
+    else IllegalStateException en registro
+      C -> E : marcar RECHAZADA
+      C -> V : informar rechazo genérico y ofrecer Consultar
+    else Fallo técnico o respuesta de registro no verificable
+      C -> E : marcar INCIERTA
+      C -> V : informar incertidumbre y ofrecer Consultar
+    end
+  end
+end
+
+note over V, A
+  Solo una nueva consulta correcta y una nueva selección
+  habilitan otro registro. El cliente no reenvía el intento previo.
+  Usa mensajes propios y genéricos, sin analizar textos del servidor.
+  El mecanismo común verifica que la sesión sigue siendo la vigente.
+end note
+@enduml
+
+@startuml CU10-Cliente-CicloSesion
+title CU10 - Operaciones pendientes, respuestas obsoletas y cierre de sesión
+actor "Médico" as Medico
+participant "NavegadorAplicacion <<modificado>>" as N
+participant "ControladorRealizacionPruebas <<nuevo>>" as C
+participant "EstadoRealizacionPruebas <<nuevo>>" as E
+participant "VistaRealizacionPruebas <<nuevo>>" as V
+participant "ControladorAutenticacion <<modificado>>" as A
+participant "SwingWorker de registro" as W
+participant "GestionSesiones <<existente>>" as S
+
+note over C, W
+  El registro pendiente se indexa por identidad de sesión.
+  La desactivación invalida el trabajo visible y el diálogo,
+  pero conserva el registro pendiente hasta su finalización.
+  Solo el dueño de la entrada puede retirarla.
+end note
+alt Volver al área médica con registro en curso
+  Medico -> N : Volver
+  N -> C : desactivar()
+  C -> E : limpiar datos clínicos e invalidar activación
+  Medico -> N : volver a entrar en CU10
+  N -> C : activar()
+  C -> C : identificar activación nueva y pendiente de la misma sesión
+  C -> E : marcar ESPERANDO_REGISTRO
+  C -> V : mostrar espera y mantener bloqueado el envío
+  W --> C : done() del contexto anterior
+  C -> C : retirar pendiente de ese trabajo y descartar su resultado
+  C -> E : pasar a INICIAL si la activación nueva sigue vigente
+  C -> V : habilitar consulta para la activación vigente
+else Cerrar sesión con una operación en curso
+  Medico -> A : cerrarSesion()
+  A -> A : retirar Acceso e invalidar el contexto autenticado
+  A -> N : mostrarInicioSesion()
+  N -> C : desactivar()
+  C -> E : limpiar datos clínicos
+  C -> V : renderizar panel vacío
+  A ->> S : revocar referencia fuera del EDT mediante el flujo común
+  W --> C : done() de la sesión anterior
+  C -> C : retirar pendiente anterior\ndescartar datos, mensajes y callbacks
+else Operación finaliza con el contexto vigente
+  W --> C : done() en EDT
+  C -> C : retirar pendiente si corresponde al trabajo\ncomprobar sesión, activación y operación
+  ref over C, V
+    CU10-Cliente-Errores - aplicar resultado vigente
+  end ref
+end
+
+note over C, W
+  Salir o cerrar sesión no cancela ni reenvía el registro.
+  Una respuesta de otra sesión nunca modifica la vista actual.
+end note
+@enduml
+
+' Pendiente de ratificación: política de mensajes genéricos y reautenticación,
+' incluido el aviso de operación completada si se deniega el refresco.
+' El contrato agrupa causas de rechazo y no proporciona un código de selección obsoleta.
+' Una consulta de recuperación no acredita por sí sola el resultado de un registro incierto.
+' La conexión real de identidad profesional y catálogo queda para la composición conjunta.

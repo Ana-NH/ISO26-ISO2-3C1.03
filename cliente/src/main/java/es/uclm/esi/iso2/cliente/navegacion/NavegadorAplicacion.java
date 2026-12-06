@@ -31,6 +31,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_GESTION_INTEGRACIONES = "gestion-integraciones";
     private static final String TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA = "solicitud-prueba-diagnostica";
     private static final String TARJETA_SEGUIMIENTO_PERIODICO = "seguimiento-periodico";
+    private static final String TARJETA_REALIZACION_PRUEBAS = "realizacion-pruebas";
 
     private final CardLayout gestorTarjetas;
     private final JPanel panelPrincipal;
@@ -54,6 +55,8 @@ public class NavegadorAplicacion {
     private Runnable alSalirSolicitudPruebaDiagnostica;
     private Runnable alSalirSeguimiento;
     private Runnable actualizarOpcionSeguimiento;
+    private Runnable alSalirRealizacion;
+    private Runnable actualizarOpcionRealizacion;
 
     public NavegadorAplicacion(VistaInicioSesion vistaInicioSesion) {
         gestorTarjetas = new CardLayout();
@@ -460,28 +463,47 @@ public class NavegadorAplicacion {
         if (alSalirSeguimiento != null) {
             throw new IllegalStateException("El seguimiento periódico ya está registrado");
         }
+        Objects.requireNonNull(alSalir);
+        actualizarOpcionSeguimiento = registrarTarjetaMedica(TARJETA_SEGUIMIENTO_PERIODICO,
+                "Prescribir seguimiento periódico", vista, accesoMedico, alEntrar, cerrarSesion);
+        alSalirSeguimiento = alSalir;
+    }
+
+    /** Registra en el EDT la pantalla CU10 y sus acciones de entrada y salida. */
+    public void registrarRealizacionPruebas(JPanel vista, BooleanSupplier accesoMedico,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirRealizacion != null) {
+            throw new IllegalStateException("El registro de realizaciones ya está registrado");
+        }
+        Objects.requireNonNull(alSalir);
+        actualizarOpcionRealizacion = registrarTarjetaMedica(TARJETA_REALIZACION_PRUEBAS,
+                "Registrar realización de pruebas", vista, accesoMedico, alEntrar, cerrarSesion);
+        alSalirRealizacion = alSalir;
+    }
+
+    private Runnable registrarTarjetaMedica(String nombreTarjeta, String etiqueta, JPanel vista,
+            BooleanSupplier accesoMedico, Runnable alEntrar, Runnable cerrarSesion) {
         Objects.requireNonNull(vista);
         Objects.requireNonNull(accesoMedico);
         Objects.requireNonNull(alEntrar);
         Objects.requireNonNull(cerrarSesion);
-        alSalirSeguimiento = Objects.requireNonNull(alSalir);
 
         String tarjetaMedica = tarjetasPorRol.get(Rol.MEDICO);
         BooleanSupplier entradaDisponible = () -> tarjetaMedica.equals(tarjetaActual) && accesoMedico.getAsBoolean();
-        JButton entrar = new JButton("Prescribir seguimiento periódico");
+        JButton entrar = new JButton(etiqueta);
         entrar.addActionListener(evento -> {
             if (entradaDisponible.getAsBoolean()) {
                 alEntrar.run();
-                mostrarTarjeta(TARJETA_SEGUIMIENTO_PERIODICO);
+                mostrarTarjeta(nombreTarjeta);
             }
         });
         accionesMedico.add(entrar);
-        actualizarOpcionSeguimiento = () -> entrar.setVisible(entradaDisponible.getAsBoolean());
-        actualizarOpcionSeguimiento.run();
+        Runnable actualizarOpcion = () -> entrar.setVisible(entradaDisponible.getAsBoolean());
+        actualizarOpcion.run();
 
         JButton volver = new JButton("Volver al área del médico");
         volver.addActionListener(evento -> {
-            if (TARJETA_SEGUIMIENTO_PERIODICO.equals(tarjetaActual)) {
+            if (nombreTarjeta.equals(tarjetaActual)) {
                 if (accesoMedico.getAsBoolean()) {
                     mostrarVistaSegunRol(Rol.MEDICO);
                 } else {
@@ -491,7 +513,7 @@ public class NavegadorAplicacion {
         });
         JButton cerrar = new JButton("Cerrar sesión");
         cerrar.addActionListener(evento -> {
-            if (TARJETA_SEGUIMIENTO_PERIODICO.equals(tarjetaActual)) {
+            if (nombreTarjeta.equals(tarjetaActual)) {
                 cerrarSesion.run();
             }
         });
@@ -502,7 +524,8 @@ public class NavegadorAplicacion {
         tarjeta.setBackground(Color.WHITE);
         tarjeta.add(cabecera, BorderLayout.NORTH);
         tarjeta.add(vista, BorderLayout.CENTER);
-        panelPrincipal.add(tarjeta, TARJETA_SEGUIMIENTO_PERIODICO);
+        panelPrincipal.add(tarjeta, nombreTarjeta);
+        return actualizarOpcion;
     }
 
     private void mostrarTarjeta(String nombreTarjeta) {
@@ -514,6 +537,10 @@ public class NavegadorAplicacion {
         if (TARJETA_SEGUIMIENTO_PERIODICO.equals(tarjetaActual)
                 && !TARJETA_SEGUIMIENTO_PERIODICO.equals(nombreTarjeta)) {
             alSalirSeguimiento.run();
+        }
+        if (TARJETA_REALIZACION_PRUEBAS.equals(tarjetaActual)
+                && !TARJETA_REALIZACION_PRUEBAS.equals(nombreTarjeta)) {
+            alSalirRealizacion.run();
         }
         if (TARJETA_GESTION_PACIENTES.equals(tarjetaActual) && !TARJETA_GESTION_PACIENTES.equals(nombreTarjeta)) {
             alSalirGestionPacientes.run();
@@ -547,6 +574,9 @@ public class NavegadorAplicacion {
         }
         if (actualizarOpcionSeguimiento != null) {
             actualizarOpcionSeguimiento.run();
+        }
+        if (actualizarOpcionRealizacion != null) {
+            actualizarOpcionRealizacion.run();
         }
     }
 
