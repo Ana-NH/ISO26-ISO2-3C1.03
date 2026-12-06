@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 import es.uclm.esi.iso2.contratos.CitasPaciente;
+import es.uclm.esi.iso2.contratos.ConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.contratos.GestionAgendas;
 import es.uclm.esi.iso2.contratos.GestionCitasAdministrativas;
 import es.uclm.esi.iso2.contratos.GestionListasEspera;
@@ -15,6 +16,7 @@ import es.uclm.esi.iso2.contratos.GestionSeguimientoPeriodico;
 import es.uclm.esi.iso2.contratos.GestionSesiones;
 import es.uclm.esi.iso2.contratos.SolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.controlador.CitasPacienteAdaptador;
+import es.uclm.esi.iso2.controlador.ConsultaSolicitudesAgendasAdaptador;
 import es.uclm.esi.iso2.controlador.GestionAgendasAdaptador;
 import es.uclm.esi.iso2.controlador.GestionCitasAdministrativasAdaptador;
 import es.uclm.esi.iso2.controlador.GestionListasEsperaAdaptador;
@@ -24,6 +26,7 @@ import es.uclm.esi.iso2.controlador.PrescripcionSeguimientoAdaptador;
 import es.uclm.esi.iso2.controlador.SolicitudPruebaDiagnosticaAdaptador;
 import es.uclm.esi.iso2.integracion.CatalogoTiposPrueba;
 import es.uclm.esi.iso2.integracion.IdentidadMedico;
+import es.uclm.esi.iso2.integracion.ResolutorIdentidadConsulta;
 import es.uclm.esi.iso2.integracion.ResolutorIdentidadProfesional;
 import es.uclm.esi.iso2.integracion.ResolutorIdentidadRealizacion;
 import es.uclm.esi.iso2.persistencia.RepositorioAgendasMedicos;
@@ -38,6 +41,7 @@ import es.uclm.esi.iso2.servicio.GestionCitasPacienteService;
 import es.uclm.esi.iso2.servicio.GestionPacientesAdministrativoImpl;
 import es.uclm.esi.iso2.servicio.OperacionesCitas;
 import es.uclm.esi.iso2.servicio.ProgramadorSeguimientoPeriodico;
+import es.uclm.esi.iso2.servicio.ServicioConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.servicio.ServicioListasEspera;
 import es.uclm.esi.iso2.servicio.ServicioRealizacionPruebas;
 import es.uclm.esi.iso2.servicio.ServicioSeguimientoPeriodico;
@@ -86,22 +90,25 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
         var servicioCitas = new GestionCitasAdministrativoImpl(operaciones, pacientes);
         var servicioListasEspera = new ServicioListasEspera(solicitudes, servicioCitas);
         var servicioSolicitudes = new ServicioSolicitudesMedico(solicitudes);
+        var servicioAgendas = new GestionAgendasMedicosImpl(agendas);
 
         var administrativa = new ComposicionCitasAdministrativas(
                 new GestionCitasAdministrativasAdaptador(
                         servicioCitas),
                 new SolicitudPruebaDiagnosticaAdaptador(servicioSolicitudes, identidadMedico),
                 new GestionPacientesAdaptador(new GestionPacientesAdministrativoImpl(pacientes)),
-                new GestionAgendasAdaptador(new GestionAgendasMedicosImpl(agendas)));
+                new GestionAgendasAdaptador(servicioAgendas));
+
         var servicioPaciente = new GestionCitasPacienteService(operaciones);
+
         return new Flujo(administrativa, servicioPaciente, servicioListasEspera, solicitudes, servicioSolicitudes,
-                operaciones, new RepositorioPruebasRealizadas());
+                servicioAgendas, operaciones, new RepositorioPruebasRealizadas());
     }
 
     private record Flujo(ComposicionCitasAdministrativas administrativa, GestionCitasPacienteService paciente,
             ServicioListasEspera listasEspera, RepositorioSolicitudesEnMemoria repositorioSolicitudes,
-            ServicioSolicitudesMedico servicioSolicitudes, OperacionesCitas operaciones,
-            RepositorioPruebasRealizadas realizaciones) {
+            ServicioSolicitudesMedico servicioSolicitudes, GestionAgendasMedicosImpl servicioAgendas,
+            OperacionesCitas operaciones, RepositorioPruebasRealizadas realizaciones) {
     }
 
     public static final class ConCitasPaciente {
@@ -130,6 +137,18 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
         }
 
         /**
+         * Habilita CU08 en el mismo flujo de citación,
+         * reutilizando los servicios y las sesiones existentes.
+         *
+         * @param resolutor resolutor de identidad autorizada
+         * @return composición de consultas del CU08
+         */
+        public ConConsultaSolicitudesAgendas conConsultaSolicitudesAgendas(
+                ResolutorIdentidadConsulta resolutor) {
+            return new ConConsultaSolicitudesAgendas(flujo, sesiones, resolutor);
+        }
+
+        /**
          * Habilita CU10 en este flujo, también disponible desde la composición de CU07.
          * El catálogo inyectado debe consultar datos locales previamente disponibles,
          * sin red, E/S ni bloqueos incompatibles con la coordinación de los almacenes.
@@ -138,6 +157,50 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
         public ConRealizacionPruebas conRealizacionPruebas(ResolutorIdentidadRealizacion resolutor,
                 CatalogoTiposPrueba catalogo, Clock relojClinico) {
             return new ConRealizacionPruebas(flujo, sesiones, resolutor, catalogo, relojClinico);
+        }
+    }
+
+    /**
+     * Composición del CU08 sobre los servicios compartidos
+     * del flujo de citación.
+     */
+    public static final class ConConsultaSolicitudesAgendas {
+
+        private final ServicioSesiones sesiones;
+        private final ResolutorIdentidadConsulta resolutor;
+        private final ServicioConsultaSolicitudesAgendas servicio;
+
+        private ConConsultaSolicitudesAgendas(
+                Flujo flujo,
+                ServicioSesiones sesiones,
+                ResolutorIdentidadConsulta resolutor) {
+
+            this.sesiones = Objects.requireNonNull(sesiones);
+
+            this.resolutor = Objects.requireNonNull(
+                    resolutor,
+                    "El resolutor de identidad es obligatorio.");
+
+            this.servicio = new ServicioConsultaSolicitudesAgendas(
+                    flujo.servicioSolicitudes(),
+                    flujo.servicioAgendas());
+        }
+
+        /**
+         * Obtiene el contrato de consultas vinculado
+         * a una sesión autenticada.
+         *
+         * @param referenciaSesion referencia de la sesión
+         * @return contrato de consultas del CU08
+         */
+        public ConsultaSolicitudesAgendas consultaSolicitudesAgendas(
+                String referenciaSesion) {
+
+            return new ConsultaSolicitudesAgendasAdaptador(
+                    servicio,
+                    sesiones,
+                    resolutor,
+                    referenciaSesion);
         }
     }
 

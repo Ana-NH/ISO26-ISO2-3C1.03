@@ -1,0 +1,119 @@
+
+@startuml CU08-Diseno-Servidor
+
+title CU08 - Consultar estado de solicitudes y agendas disponibles
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "Contratos" {
+
+    interface ConsultaSolicitudesAgendas {
+        + consultarSolicitudes() : List<SolicitudPruebaDto>
+        + consultarAgendaDisponible(fecha : LocalDate) : List<HuecoAgendaDto>
+    }
+
+    class SolicitudPruebaDto <<existente>>
+    class HuecoAgendaDto <<existente>>
+}
+
+package "Servidor - Controlador" {
+
+    class ConsultaSolicitudesAgendasAdaptador {
+        - servicio : ServicioConsultaSolicitudesAgendas
+        - sesiones : ServicioSesiones
+        - resolutor : ResolutorIdentidadConsulta
+        - referenciaSesion : String
+        + consultarSolicitudes() : List<SolicitudPruebaDto>
+        + consultarAgendaDisponible(fecha : LocalDate) : List<HuecoAgendaDto>
+    }
+}
+
+package "Servidor - Servicio" {
+
+    class ServicioConsultaSolicitudesAgendas {
+        - solicitudes : GestionSolicitudesMedico
+        - agendas : GestionAgendasMedicos
+        + consultarSolicitudes(idMedico : String) : List<SolicitudPrueba>
+        + consultarAgendaDisponible(idMedico : String, fecha : LocalDate) : List<HuecoAgenda>
+    }
+
+    interface GestionSolicitudesMedico <<existente>>
+    interface GestionAgendasMedicos <<existente>>
+
+    class ServicioSolicitudesMedico <<existente>>
+    class GestionAgendasMedicosImpl <<existente>>
+    class ServicioSesiones <<existente>>
+}
+
+package "Servidor - Integracion" {
+
+    interface ResolutorIdentidadConsulta {
+        + resolverIdMedicoSolicitudes(dniAutenticado : String) : Optional<String>
+        + resolverIdMedicoAgenda(dniAutenticado : String) : Optional<String>
+    }
+}
+
+package "Servidor - Modelo" {
+
+    class SolicitudPrueba <<existente>>
+    class HuecoAgenda <<existente>>
+    enum EstadoHueco <<existente>> {
+        DISPONIBLE
+        OCUPADO
+        BLOQUEADO
+    }
+}
+
+package "Servidor - Persistencia" {
+
+    interface RepositorioSolicitudes <<existente>>
+    class RepositorioSolicitudesEnMemoria <<existente>>
+    class RepositorioAgendasMedicos <<existente>>
+}
+
+package "Servidor - Configuracion" {
+
+    class ComposicionCitasAdministrativas <<existente>>
+}
+
+ConsultaSolicitudesAgendasAdaptador ..|> ConsultaSolicitudesAgendas
+
+ConsultaSolicitudesAgendasAdaptador --> ServicioConsultaSolicitudesAgendas
+ConsultaSolicitudesAgendasAdaptador --> ServicioSesiones
+ConsultaSolicitudesAgendasAdaptador --> ResolutorIdentidadConsulta
+
+ConsultaSolicitudesAgendas ..> SolicitudPruebaDto
+ConsultaSolicitudesAgendas ..> HuecoAgendaDto
+
+ServicioConsultaSolicitudesAgendas --> GestionSolicitudesMedico
+ServicioConsultaSolicitudesAgendas --> GestionAgendasMedicos
+
+ServicioSolicitudesMedico ..|> GestionSolicitudesMedico
+GestionAgendasMedicosImpl ..|> GestionAgendasMedicos
+
+ServicioConsultaSolicitudesAgendas ..> SolicitudPrueba
+ServicioConsultaSolicitudesAgendas ..> HuecoAgenda
+
+ServicioSolicitudesMedico --> RepositorioSolicitudes
+RepositorioSolicitudesEnMemoria ..|> RepositorioSolicitudes
+GestionAgendasMedicosImpl --> RepositorioAgendasMedicos
+
+HuecoAgenda --> EstadoHueco
+
+ComposicionCitasAdministrativas ..> ConsultaSolicitudesAgendasAdaptador : ensambla
+ComposicionCitasAdministrativas ..> ServicioConsultaSolicitudesAgendas : ensambla
+
+note right of ConsultaSolicitudesAgendasAdaptador
+    Valida la sesion en cada operacion.
+    Resuelve la identidad autorizada.
+    Convierte entidades a DTO.
+end note
+
+note right of ServicioConsultaSolicitudesAgendas
+    Reutiliza los servicios reales.
+    Filtra los huecos DISPONIBLES.
+    No modifica los datos.
+end note
+
+@enduml
