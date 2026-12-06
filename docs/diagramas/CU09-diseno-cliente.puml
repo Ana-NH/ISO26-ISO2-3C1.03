@@ -1,0 +1,285 @@
+@startuml CU09-cliente-mvc
+title CU09 · Componentes del cliente Swing
+package configuracion {
+  class AplicacionCliente
+}
+package navegacion {
+  class NavegadorAplicacion
+}
+package controlador {
+  class ControladorAutenticacion
+  class ControladorInformesImagenes {
+    +activar()
+    +desactivar()
+  }
+}
+package modelo {
+  class EstadoInformesImagenes
+  class SesionUsuario
+  interface DecodificadorImagenDicom {
+    +imageIo()
+    +decodificar(contenido)
+  }
+}
+package vista {
+  class VistaInformesImagenes
+  class VisorImagenDicom
+}
+package contratos {
+  interface GestionInformesImagenes
+  interface GestionSesiones
+}
+AplicacionCliente --> ControladorInformesImagenes : ensambla
+AplicacionCliente --> NavegadorAplicacion : registra tarjeta
+NavegadorAplicacion --> ControladorInformesImagenes : activa y desactiva
+ControladorAutenticacion --> GestionSesiones
+ControladorAutenticacion --> SesionUsuario
+ControladorInformesImagenes --> SesionUsuario : contexto
+ControladorInformesImagenes --> ControladorAutenticacion : termina acceso vigente
+ControladorInformesImagenes --> GestionInformesImagenes : enlazado a sesión
+ControladorInformesImagenes --> EstadoInformesImagenes
+ControladorInformesImagenes --> VistaInformesImagenes
+ControladorInformesImagenes --> DecodificadorImagenDicom
+DecodificadorImagenDicom ..> DicomImageReaderSpi : fotograma 0
+VistaInformesImagenes *-- VisorImagenDicom
+@enduml
+
+@startuml CU09-cliente-navegacion
+title CU09 · Autenticación y navegación
+actor Usuario
+participant ControladorAutenticacion as A
+participant GestionSesiones as S
+participant NavegadorAplicacion as N
+participant ControladorInformesImagenes as C
+participant GestionInformesImagenes as G
+Usuario -> A : iniciar sesión en formulario existente
+A -> S : abrir sesión
+S --> A : sesión autenticada
+A -> N : mostrar área del rol
+alt Médico y tarjeta configurada
+  Usuario -> N : Informes e imágenes
+  N -> C : activar()
+  C -> G : consultarPruebas() en worker
+  opt Volver al área médica
+    Usuario -> N : Volver
+    N -> C : desactivar y limpiar
+    N --> Usuario : área médica
+  end
+else otro rol
+  N --> Usuario : área de su rol
+end
+opt Cerrar sesión
+  Usuario -> A : cerrar sesión
+  A -> N : salir de tarjeta y mostrar inicio
+  N -> C : desactivar e invalidar contexto si estaba activo
+  A -> S : revocar sesión según flujo común
+end
+@enduml
+
+@startuml CU09-cliente-consultar-pruebas
+title CU09 · Consulta y selección de pruebas autorizadas
+actor Medico
+boundary Vista
+control Controlador as C
+entity Estado
+participant GestionInformesImagenes as G
+Medico -> Vista : entrar o Actualizar
+Vista -> C : solicitar listado
+C -> Estado : marcar carga y capturar contexto
+C -> G : consultarPruebas() en worker
+G --> C : lista, error o sin resultados
+alt contexto vigente y lista recibida
+  C -> Estado : reemplazar listado y conservar ID autorizado si procede
+  C -> Vista : mostrar lista o estado vacío
+  Medico -> Vista : seleccionar una prueba
+  Vista -> C : nueva selección por ID
+  C -> Estado : invalidar detalle y limpiar borradores e imagen
+  C -> G : consultarInforme(idPrueba) y listarImagenes(idPrueba)
+  G --> C : resultados de detalle
+  C -> Vista : aplicar resultados vigentes y permisos informativos
+else respuesta antigua
+  C -> C : descartar resultado y dar turno a la última lectura
+else error vigente
+  C -> Vista : mostrar error sin confundirlo con lista vacía
+end
+@enduml
+
+@startuml CU09-cliente-informes
+title CU09 · Consulta y creación de informes
+actor Medico
+boundary Vista
+control Controlador as C
+participant GestionInformesImagenes as G
+Medico -> Vista : Consultar informe
+Vista -> C : consulta por ID actual
+C -> G : consultarInforme(idPrueba) en worker
+G --> C : Optional de informe
+C -> Vista : mostrar contenido en solo lectura o ausencia
+opt puedeCrear y sin informe disponible
+  Medico -> Vista : hallazgos, conclusiones y Crear informe
+  Vista -> C : enviar datos
+  C -> C : validar borrador y capturar contexto
+  C -> Vista : pedir confirmación
+  opt confirmación y contexto aún vigente
+  C -> C : revalidar contexto y reservar escritura
+  C -> G : crearInforme(idPrueba, datos) en worker
+  alt éxito vigente
+    G --> C : InformeMedicoDto
+    C -> Vista : mostrar confirmado y actualizar disponibilidad
+  else conflicto vigente
+    G --> C : CONFLICTO
+    C -> G : volver a consultar informe
+    C -> Vista : informar del conflicto
+  else resultado obsoleto o fallo
+    C -> C : descartar si obsoleto o traducir error vigente
+  end
+  C -> C : liberar reserva al terminar la operación
+  end
+end
+@enduml
+
+@startuml CU09-cliente-dicom
+title CU09 · Incorporación y visualización DICOM
+actor Medico
+boundary Vista
+control Controlador as C
+participant GestionInformesImagenes as G
+participant DecodificadorImagenDicom as D
+boundary VisorImagenDicom as V
+opt puedeCrear
+  Medico -> Vista : referencia opaca e Incorporar
+  Vista -> C : enviar referencia
+  C -> C : validar referencia, contexto y reservar escritura
+  C -> G : incorporarImagen(idPrueba, datos) en worker
+  G --> C : confirmación o error
+  C -> C : liberar reserva al terminar la operación
+  alt confirmación vigente
+    C -> G : listarImagenes(idPrueba)
+    C -> Vista : actualizar lista o informar fallo de lectura
+  else fallo vigente
+    C -> Vista : mostrar mensaje del contrato
+  else efecto fuera de la activación original
+    C -> C : descartar respuesta clínica
+  end
+end
+Medico -> Vista : seleccionar y Ver imagen
+Vista -> C : solicitar el par prueba e imagen
+C -> G : obtenerImagen(idPrueba, idImagen) en worker
+G --> C : ContenidoImagenDicomDto
+C -> D : validar perfil y decodificar fotograma 0 fuera del EDT
+D --> C : BufferedImage o error
+alt sesión, tarjeta y selecciones vigentes
+  C -> V : presentar raster o limpiar y avisar
+  Medico -> V : Ajustar o zoom
+  V -> V : pintar raster con ajuste proporcional o zoom de 25 a 400 %
+else contexto obsoleto
+  C -> C : descartar raster y referencias
+end
+@enduml
+
+@startuml CU09-cliente-errores
+title CU09 · Gestión de fallos y denegaciones
+start
+if (¿Respuesta del contexto activo?) then (sí)
+  if (¿ACCESO_DENEGADO?) then (sí)
+    :Limpiar datos clínicos;
+    if (¿Denegación de consulta global?) then (sí)
+      :Terminar acceso mediante autenticación común;
+    else (no)
+      :Consultar pruebas una vez con el mismo contexto;
+      if (¿Sesión y activación vigentes?) then (sí)
+        if (¿Consulta global admitida?) then (sí)
+          :Reconstruir listado autorizado;
+        else (no)
+          if (¿Denegación?) then (sí)
+            :Terminar acceso mediante autenticación común;
+          else (fallo técnico)
+            :Mantener vista vacía y permitir actualizar;
+          endif
+        endif
+      else (no)
+        :Descartar comprobación obsoleta;
+      endif
+    endif
+  else (error técnico o funcional)
+    :Traducir código a mensaje de interfaz;
+    :Conservar confirmación de alta si ya fue recibida;
+    :Liberar solo la reserva de la operación finalizada;
+  endif
+else (no)
+  :Liberar su reserva y descartar sin afectar a la sesión actual;
+endif
+stop
+@enduml
+
+@startuml CU09-cliente-estados
+title CU09 · Estados de la tarjeta y del visor
+state Inactiva
+state "Tarjeta activa" as Activa {
+  state Entrada <<choice>>
+  [*] --> Entrada
+  Entrada --> CargandoPruebas : sin escritura de esta sesión
+  Entrada --> EsperaEscrituraAnterior : escritura de esta sesión en curso
+  EsperaEscrituraAnterior --> CargandoPruebas : termina la escritura / lectura nueva
+  CargandoPruebas --> Lista : lista recibida
+  CargandoPruebas --> SinDatos : lista vacía
+  CargandoPruebas --> ErrorCarga : fallo de consulta
+  Lista --> CargandoDetalle : seleccionar
+  CargandoDetalle --> Detalle : lecturas vigentes
+  CargandoDetalle --> CargandoDetalle : nueva selección
+  Detalle --> Escritura : alta reservada
+  Escritura --> Detalle : resultado vigente
+  Detalle --> CargandoPruebas : Actualizar
+  Lista --> CargandoPruebas : Actualizar
+  SinDatos --> CargandoPruebas : Actualizar
+  ErrorCarga --> CargandoPruebas : Reintentar
+  Detalle --> CargandoDetalle : cambiar prueba
+  Detalle --> CargandoImagen : Ver imagen
+  CargandoImagen --> ImagenVisible : raster vigente
+  CargandoImagen --> Detalle : fallo o cambio de imagen
+  ImagenVisible --> Detalle : cambiar imagen
+  ImagenVisible --> CargandoDetalle : cambiar prueba
+  ImagenVisible --> CargandoPruebas : Actualizar
+}
+[*] --> Inactiva
+Inactiva --> Activa : sesión médica y activar
+Activa --> Inactiva : volver, cerrar sesión o acceso terminado
+note right of Activa
+  Solo se aplican transiciones de resultados vigentes.
+  La escritura pendiente sobrevive a la tarjeta
+  únicamente como reserva de la sesión.
+  Un resultado incierto conserva el bloqueo de alta
+  para esa sesión y prueba hasta releer el detalle.
+end note
+@enduml
+
+@startsalt CU09-cliente-boceto
+{
+  {^ "Informes e imágenes"
+    [Actualizar] | [Volver] | [Cerrar sesión]
+  }
+  {#
+    Prueba | Fecha | Modalidad | Informe
+    PRUEBA-SINT-01 | 06/12/2026 10:30 | Radiografía | No disponible
+    PRUEBA-SINT-02 | 06/12/2026 09:00 | TAC | Disponible
+  }
+  {
+    {/ Informe | Imágenes }
+    {^ "Pestaña Informe"
+      Hallazgos | "                               "
+      Conclusiones | "                             "
+      [Crear informe]
+    } |
+    {^ "Pestaña Imágenes"
+      {# ID | Fecha | Tamaño | Origen }
+      Referencia de origen | "                        "
+      [Incorporar] | [Ver imagen]
+      {^ "Visor DICOM"
+        "Área de visualización"
+        [Ajustar] | [-] | [+] | [100 %]
+      }
+    }
+  }
+  "Estado de la consulta o de la operación"
+}
+@endsalt
