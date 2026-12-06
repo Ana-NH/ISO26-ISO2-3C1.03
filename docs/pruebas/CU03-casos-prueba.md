@@ -44,7 +44,14 @@
 | **CP-AD-06** | Sesión `PACIENTE` válida | `consultarDetallePrueba("PRU-01")` (propia) y `consultarDetallePrueba("PRU-02")` (ajena) | Devuelve `Optional` con DTO si es propia y `Optional.empty()` si es ajena o no existe | Seguridad D-009 / Pairwise |
 
 ## 4. Trazabilidad y resultados reales
+- **Fecha de ejecución:** 06/12/2026
+- **Comando:** `mvn clean verify` → **BUILD SUCCESS** (0 fallos, 0 errores, 0 omitidos).
+- **Cobertura JaCoCo (clases propias CU03):**
+  - `GestionHistorialPruebasPacienteService`: **19/19 líneas (100 %)**, **0 ramas perdidas (100 %)**.
+  - `HistorialPruebasPacienteAdaptador`: **33/33 líneas (100 %)**, **0 ramas perdidas (100 %)**.
+  - **Total CU03 servidor:** **52/52 líneas (100 %)**, **100 % de ramas**.
+
 | Caso(s) de prueba | Clase de test JUnit 6 | Resultado |
 |---|---|---|
-| CP-SV-01 .. CP-SV-09 | `GestionHistorialPruebasPacienteServiceTest` | Pendiente de ejecución |
-| CP-AD-01 .. CP-AD-06 | `HistorialPruebasPacienteAdaptadorTest` | Pendiente de ejecución |
+| CP-SV-01 .. CP-SV-09 | `GestionHistorialPruebasPacienteServiceTest` | Superado (0 fallos, 0 errores) |
+| CP-AD-01 .. CP-AD-06 | `HistorialPruebasPacienteAdaptadorTest` | Superado (0 fallos, 0 errores) |
