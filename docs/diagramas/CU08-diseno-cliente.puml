@@ -1,0 +1,126 @@
+@startuml
+
+title CU08 - Diseño de clases del cliente
+
+skinparam classAttributeIconSize 0
+
+package "Cliente" {
+
+    package "vista" {
+
+        class VistaConsultaSolicitudesAgendas {
+            +alConsultarSolicitudes(accion)
+            +alConsultarAgenda(accion)
+            +alCambiarFecha(accion)
+            +leerFecha() : String
+            +renderizar(estado)
+        }
+
+        class VistaInicioSesion
+    }
+
+    package "controlador" {
+
+        class ControladorConsultaSolicitudesAgendas {
+            -vista : VistaConsultaSolicitudesAgendas
+            -estado : EstadoConsultaSolicitudesAgendas
+            +iniciar()
+            +activar()
+            +desactivar()
+            -consultarSolicitudes()
+            -consultarAgenda()
+            -cambiarFecha()
+        }
+
+        class ControladorAutenticacion {
+            +getSesionActual()
+            +consultaDe(sesion)
+            +cerrarSesion()
+        }
+    }
+
+    package "modelo" {
+
+        class EstadoConsultaSolicitudesAgendas {
+            -solicitudes : List<SolicitudPruebaDto>
+            -huecos : List<HuecoAgendaDto>
+            -fechaEntrada : String
+            -consultaEnCurso : boolean
+            -mensajeSolicitudes : String
+            -mensajeAgenda : String
+            +iniciar(fecha)
+            +limpiar()
+        }
+
+        class SesionUsuario {
+            +rol() : Rol
+        }
+    }
+
+    package "navegacion" {
+
+        class NavegadorAplicacion {
+            +registrarConsultaSolicitudesAgendas()
+        }
+    }
+
+    package "configuracion" {
+
+        class AplicacionCliente {
+            +conCitasPaciente()
+            +iniciar()
+        }
+    }
+}
+
+package "Contratos" {
+
+    interface ConsultaSolicitudesAgendas {
+        +consultarSolicitudes() : List<SolicitudPruebaDto>
+        +consultarAgendaDisponible(fecha : LocalDate) : List<HuecoAgendaDto>
+    }
+
+    class SolicitudPruebaDto <<record>> {
+        +idSolicitud : String
+        +estado : String
+    }
+
+    class HuecoAgendaDto <<record>> {
+        +idHueco : String
+        +idMedico : String
+        +fecha : LocalDate
+        +horaInicio : LocalTime
+        +horaFin : LocalTime
+        +estado : EstadoHuecoDto
+    }
+
+    interface GestionSesiones
+}
+
+ControladorConsultaSolicitudesAgendas --> VistaConsultaSolicitudesAgendas
+ControladorConsultaSolicitudesAgendas *-- EstadoConsultaSolicitudesAgendas
+ControladorConsultaSolicitudesAgendas --> ConsultaSolicitudesAgendas
+ControladorConsultaSolicitudesAgendas ..> SesionUsuario
+
+VistaConsultaSolicitudesAgendas ..> EstadoConsultaSolicitudesAgendas
+
+EstadoConsultaSolicitudesAgendas --> SolicitudPruebaDto
+EstadoConsultaSolicitudesAgendas --> HuecoAgendaDto
+
+ControladorAutenticacion --> GestionSesiones
+ControladorAutenticacion --> ConsultaSolicitudesAgendas
+ControladorAutenticacion --> SesionUsuario
+ControladorAutenticacion --> VistaInicioSesion
+ControladorAutenticacion --> NavegadorAplicacion
+
+NavegadorAplicacion --> VistaConsultaSolicitudesAgendas
+
+AplicacionCliente ..> ControladorAutenticacion
+AplicacionCliente ..> ControladorConsultaSolicitudesAgendas
+AplicacionCliente ..> NavegadorAplicacion
+AplicacionCliente ..> VistaConsultaSolicitudesAgendas
+
+ConsultaSolicitudesAgendas ..> SolicitudPruebaDto
+ConsultaSolicitudesAgendas ..> HuecoAgendaDto
+
+@enduml

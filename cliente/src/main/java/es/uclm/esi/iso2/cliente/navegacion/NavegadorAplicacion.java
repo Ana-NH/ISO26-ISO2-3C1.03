@@ -33,6 +33,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_SEGUIMIENTO_PERIODICO = "seguimiento-periodico";
     private static final String TARJETA_REALIZACION_PRUEBAS = "realizacion-pruebas";
     private static final String TARJETA_INFORMES_IMAGENES = "informes-imagenes";
+    private static final String TARJETA_CONSULTA_SOLICITUDES_AGENDAS = "consulta-solicitudes-agendas";
 
     private final CardLayout gestorTarjetas;
     private final JPanel panelPrincipal;
@@ -60,6 +61,8 @@ public class NavegadorAplicacion {
     private Runnable actualizarOpcionRealizacion;
     private Runnable alSalirInformes;
     private Runnable actualizarOpcionInformes;
+    private Runnable alSalirConsulta;
+    private Runnable actualizarOpcionConsulta;
 
     public NavegadorAplicacion(VistaInicioSesion vistaInicioSesion) {
         gestorTarjetas = new CardLayout();
@@ -495,6 +498,18 @@ public class NavegadorAplicacion {
         alSalirInformes = alSalir;
     }
 
+    /** Registra en el EDT la pantalla CU08 y sus acciones de entrada y salida. */
+    public void registrarConsultaSolicitudesAgendas(JPanel vista, BooleanSupplier accesoMedico,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirConsulta != null) {
+            throw new IllegalStateException("La consulta de solicitudes y agendas ya está registrada");
+        }
+        Objects.requireNonNull(alSalir);
+        actualizarOpcionConsulta = registrarTarjetaMedica(TARJETA_CONSULTA_SOLICITUDES_AGENDAS,
+                "Consultar solicitudes y agendas", vista, accesoMedico, alEntrar, cerrarSesion);
+        alSalirConsulta = alSalir;
+    }
+
     private Runnable registrarTarjetaMedica(String nombreTarjeta, String etiqueta, JPanel vista,
             BooleanSupplier accesoMedico, Runnable alEntrar, Runnable cerrarSesion) {
         Objects.requireNonNull(vista);
@@ -560,6 +575,10 @@ public class NavegadorAplicacion {
                 && !TARJETA_INFORMES_IMAGENES.equals(nombreTarjeta)) {
             alSalirInformes.run();
         }
+        if (TARJETA_CONSULTA_SOLICITUDES_AGENDAS.equals(tarjetaActual)
+                && !TARJETA_CONSULTA_SOLICITUDES_AGENDAS.equals(nombreTarjeta)) {
+            alSalirConsulta.run();
+        }
         if (TARJETA_GESTION_PACIENTES.equals(tarjetaActual) && !TARJETA_GESTION_PACIENTES.equals(nombreTarjeta)) {
             alSalirGestionPacientes.run();
         }
@@ -598,6 +617,9 @@ public class NavegadorAplicacion {
         }
         if (actualizarOpcionInformes != null) {
             actualizarOpcionInformes.run();
+        }
+        if (actualizarOpcionConsulta != null) {
+            actualizarOpcionConsulta.run();
         }
     }
 
