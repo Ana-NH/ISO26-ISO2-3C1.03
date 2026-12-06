@@ -1,0 +1,134 @@
+@startuml CU03-diseno-servidor
+
+title CU03 - Consultar historial de pruebas realizadas (RF03) — Diseño Servidor y Contratos\nRefactorización SOLID (D-009, D-0011, D-0012, D-0013)
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "contratos (es.uclm.esi.iso2.contratos)" {
+    enum ModalidadPruebaDto {
+        RADIOGRAFIA
+        ECOGRAFIA
+        TAC
+        RESONANCIA
+        MAMOGRAFIA
+    }
+
+    enum Rol {
+        PACIENTE
+        MEDICO
+        ADMINISTRATIVO
+        ADMINISTRADOR
+    }
+
+    class PruebaRealizadaDto <<record>> {
+        + idPrueba : String
+        + dniPaciente : String
+        + modalidad : ModalidadPruebaDto
+        + descripcion : String
+        + fechaRealizacion : LocalDateTime
+        + informeDisponible : boolean
+    }
+
+    interface HistorialPruebasPaciente {
+        + consultarHistorialPruebas() : List<PruebaRealizadaDto>
+        + consultarHistorialPorModalidad(modalidad : ModalidadPruebaDto) : List<PruebaRealizadaDto>
+        + consultarDetallePrueba(idPrueba : String) : Optional<PruebaRealizadaDto>
+    }
+}
+
+package "servidor (es.uclm.esi.iso2)" {
+    interface GestionHistorialPruebasPaciente {
+        + consultarHistorialPruebas(dniPaciente : String) : List<PruebaRealizada>
+        + consultarHistorialPorModalidad(dniPaciente : String, modalidad : ModalidadPrueba) : List<PruebaRealizada>
+        + consultarDetallePrueba(dniPaciente : String, idPrueba : String) : PruebaRealizada
+    }
+
+    class PruebaRealizada {
+        - idPrueba : String
+        - dniPaciente : String
+        - modalidad : ModalidadPrueba
+        - descripcion : String
+        - fechaRealizacion : LocalDateTime
+        - informeDisponible : boolean
+        + getIdPrueba() : String
+        + getDniPaciente() : String
+        + getModalidad() : ModalidadPrueba
+        + getDescripcion() : String
+        + getFechaRealizacion() : LocalDateTime
+        + isInformeDisponible() : boolean
+    }
+
+    enum ModalidadPrueba {
+        RADIOGRAFIA
+        ECOGRAFIA
+        TAC
+        RESONANCIA
+        MAMOGRAFIA
+    }
+}
+
+package "servidor.persistencia (es.uclm.esi.iso2.persistencia)" {
+    interface LecturaPruebasRealizadas {
+        + buscarPorId(idPrueba : String) : Optional<PruebaRealizada>
+        + buscarPorCita(idCita : String) : Optional<PruebaRealizada>
+        + consultarPorPaciente(dniPaciente : String) : List<PruebaRealizada>
+        + listarRealizaciones() : List<PruebaRealizada>
+    }
+
+    class RepositorioPruebasRealizadas
+}
+
+package "servidor.integracion (es.uclm.esi.iso2.integracion)" {
+    interface IdentidadPaciente {
+        + identidadActual() : Optional<Principal>
+    }
+}
+
+package "servidor.servicio (es.uclm.esi.iso2.servicio)" {
+    class GestionHistorialPruebasPacienteService {
+        - lecturaPruebas : LecturaPruebasRealizadas {readOnly}
+        + GestionHistorialPruebasPacienteService(lecturaPruebas : LecturaPruebasRealizadas)
+        + consultarHistorialPruebas(dniPaciente : String) : List<PruebaRealizada>
+        + consultarHistorialPorModalidad(dniPaciente : String, modalidad : ModalidadPrueba) : List<PruebaRealizada>
+        + consultarDetallePrueba(dniPaciente : String, idPrueba : String) : PruebaRealizada
+    }
+}
+
+package "servidor.controlador (es.uclm.esi.iso2.controlador)" {
+    class HistorialPruebasPacienteAdaptador {
+        - servicio : GestionHistorialPruebasPaciente {readOnly}
+        - identidadPaciente : IdentidadPaciente {readOnly}
+        + HistorialPruebasPacienteAdaptador(servicio : GestionHistorialPruebasPaciente, identidadPaciente : IdentidadPaciente)
+        + consultarHistorialPruebas() : List<PruebaRealizadaDto>
+        + consultarHistorialPorModalidad(modalidad : ModalidadPruebaDto) : List<PruebaRealizadaDto>
+        + consultarDetallePrueba(idPrueba : String) : Optional<PruebaRealizadaDto>
+        - resolverDniPacienteAutorizado() : String
+        - aDto(prueba : PruebaRealizada) : PruebaRealizadaDto
+        - aModalidadDominio(modalidad : ModalidadPruebaDto) : ModalidadPrueba
+    }
+}
+
+RepositorioPruebasRealizadas ..|> LecturaPruebasRealizadas
+GestionHistorialPruebasPacienteService ..|> GestionHistorialPruebasPaciente
+GestionHistorialPruebasPacienteService --> "1" LecturaPruebasRealizadas : consulta
+HistorialPruebasPacienteAdaptador ..|> HistorialPruebasPaciente
+HistorialPruebasPacienteAdaptador --> "1" GestionHistorialPruebasPaciente : delega
+HistorialPruebasPacienteAdaptador --> "1" IdentidadPaciente : verifica rol PACIENTE y DNI
+PruebaRealizada --> "1" ModalidadPrueba
+PruebaRealizadaDto --> "1" ModalidadPruebaDto
+
+note right of GestionHistorialPruebasPacienteService
+    Regla D-009:
+    - Valida dniPaciente, modalidad e idPrueba.
+    - En consultarDetallePrueba comprueba simultáneamente
+      idPrueba y dniPaciente propietario.
+end note
+
+note right of HistorialPruebasPacienteAdaptador
+    Regla D-0013:
+    - Autorización en servidor (Rol.PACIENTE).
+    - No expone entidades de dominio al cliente.
+end note
+
+@enduml
