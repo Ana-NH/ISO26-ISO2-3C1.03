@@ -1,0 +1,343 @@
+@startuml CU09-clases
+title CU09 · Clases y dependencias del servidor
+skinparam classAttributeIconSize 0
+
+package contratos {
+    interface GestionInformesImagenes {
+        +consultarPruebas(): List<PruebaParaInformeDto>
+        +crearInforme(idPrueba, DatosInformeMedicoDto): InformeMedicoDto
+        +consultarInforme(idPrueba): Optional<InformeMedicoDto>
+        +incorporarImagen(idPrueba, DatosIncorporacionImagenDto): ImagenMedicaDto
+        +listarImagenes(idPrueba): List<ImagenMedicaDto>
+        +obtenerImagen(idPrueba, idImagen): ContenidoImagenDicomDto
+    }
+    class PruebaParaInformeDto <<inmutable>>
+    class DatosInformeMedicoDto <<inmutable>>
+    class InformeMedicoDto <<inmutable>>
+    class DatosIncorporacionImagenDto <<inmutable>>
+    class ImagenMedicaDto <<inmutable>>
+    class ContenidoImagenDicomDto <<inmutable>>
+}
+package servidor {
+    class GestionInformesImagenesAdaptador
+    class ServicioInformesImagenes
+    class PoliticaAccesoInformesImagenes
+    class InformeMedico {
+        idInforme
+        idPrueba
+        idAutor
+        fechaCreacion
+        hallazgos
+        conclusiones
+    }
+    class ImagenMedica {
+        idImagen
+        idPrueba
+        origen
+        sopInstanceUid
+        huella
+        fechaIncorporacion
+    }
+    interface RepositorioInformesMedicos
+    interface RepositorioImagenesMedicas
+    interface OrigenImagenesDicom
+    interface ValidadorDicom
+    class "ComposicionCitasAdministrativas\n.ConRealizacionPruebas" as Composicion
+}
+package reutilizados {
+    class ServicioSesiones
+    interface ResolutorIdentidadRealizacion
+    interface LecturaPruebasRealizadas {
+        +listarRealizaciones(): List<PruebaRealizada>
+    }
+    class RepositorioPruebasRealizadas
+    interface RepositorioSolicitudes
+    class PruebaRealizada
+}
+
+GestionInformesImagenesAdaptador ..|> GestionInformesImagenes
+GestionInformesImagenes ..> PruebaParaInformeDto
+GestionInformesImagenes ..> DatosInformeMedicoDto
+GestionInformesImagenes ..> InformeMedicoDto
+GestionInformesImagenes ..> DatosIncorporacionImagenDto
+GestionInformesImagenes ..> ImagenMedicaDto
+GestionInformesImagenes ..> ContenidoImagenDicomDto
+ContenidoImagenDicomDto --> ImagenMedicaDto
+GestionInformesImagenesAdaptador --> ServicioSesiones
+GestionInformesImagenesAdaptador --> ResolutorIdentidadRealizacion
+GestionInformesImagenesAdaptador --> ServicioInformesImagenes
+ServicioInformesImagenes --> PoliticaAccesoInformesImagenes
+ServicioInformesImagenes --> RepositorioInformesMedicos
+ServicioInformesImagenes --> RepositorioImagenesMedicas
+ServicioInformesImagenes --> OrigenImagenesDicom
+ServicioInformesImagenes --> ValidadorDicom
+PoliticaAccesoInformesImagenes --> LecturaPruebasRealizadas
+PoliticaAccesoInformesImagenes --> RepositorioSolicitudes
+RepositorioPruebasRealizadas ..|> LecturaPruebasRealizadas
+RepositorioPruebasRealizadas --> PruebaRealizada
+RepositorioInformesMedicos --> InformeMedico
+RepositorioImagenesMedicas --> ImagenMedica
+PruebaRealizada "1" -- "0..1" InformeMedico : idPrueba
+PruebaRealizada "1" -- "0..*" ImagenMedica : idPrueba
+Composicion ..> GestionInformesImagenesAdaptador
+Composicion ..> RepositorioPruebasRealizadas : misma instancia de CU10
+@enduml
+
+@startuml CU09-autorizacion
+title CU09 · Autenticación y autorización por prueba
+actor "Cliente" as C
+participant "Adaptador ligado a sesión" as A
+participant ServicioSesiones as S
+participant ResolutorIdentidadRealizacion as R
+participant ServicioInformesImagenes as I
+participant PoliticaAccesoInformesImagenes as P
+participant LecturaPruebasRealizadas as L
+participant RepositorioSolicitudes as Q
+
+C -> A : operación(idPrueba, argumentos)
+A -> S : admitirMedico(referencia)
+alt sesión inválida, expirada, revocada o rol ajeno
+    A --> C : ACCESO_DENEGADO
+else DNI autenticado
+    A -> R : resolverIdMedicoAutorizado(dni)
+    alt identidad ausente, inválida o fallo
+        A --> C : ACCESO_DENEGADO
+    else identidad acreditada
+        A -> I : operación(principal, idPrueba, argumentos)
+        I -> P : comprobar(principal, acción, idPrueba)
+        P -> L : buscarPorId(idPrueba)
+        opt realización con referencias verificables
+            P -> Q : buscarPorId(idSolicitud)
+        end
+        alt vínculo incoherente, ausente o permiso insuficiente
+            P --> I : denegado
+            I --> A : ACCESO_DENEGADO
+            A --> C : ACCESO_DENEGADO
+        else clave canónica acreditada y permiso suficiente
+            P --> I : autorizado
+            note right of I
+                Solo ahora se accede al informe
+                o a los metadatos y bytes de imagen.
+            end note
+        end
+    end
+end
+@enduml
+
+@startuml CU09-consultar-pruebas
+title CU09 · Consultar realizaciones accesibles
+actor Cliente as C
+participant GestionInformesImagenesAdaptador as A
+participant ServicioInformesImagenes as S
+participant LecturaPruebasRealizadas as L
+participant PoliticaAccesoInformesImagenes as P
+participant RepositorioSolicitudes as Q
+participant RepositorioInformesMedicos as R
+
+C -> A : consultarPruebas()
+ref over A : Admitir sesión y resolver clave profesional en servidor
+alt sesión o identidad no admitida
+    A --> C : ACCESO_DENEGADO
+else identidad admitida
+    A -> S : consultarPruebas(principal)
+    group Instantánea local coordinada
+        S -> L : listarRealizaciones() del repositorio de CU10
+        loop cada realización
+            S -> P : comprobar acceso y permisos
+            opt referencias suficientes
+                P -> Q : buscar solicitud y cotejar vínculo
+            end
+            opt lectura autorizada
+                S -> R : existe informe confirmado por idPrueba
+                S -> S : proyectar datos mínimos y permisos informativos
+            end
+        end
+    end
+    alt lectura completada
+        S --> A : lista inmutable, eventualmente vacía
+        A --> C : List<PruebaParaInformeDto>
+    else fallo de persistencia
+        S --> A : FALLO_PERSISTENCIA
+        A --> C : error genérico, sin resultados parciales
+    end
+end
+note over C,A
+    Los permisos del listado son informativos.
+    Cada operación posterior vuelve a autorizarse.
+end note
+@enduml
+
+@startuml CU09-crear-informe
+title CU09 · Crear informe y proyectar disponibilidad
+participant "Adaptador autenticado" as A
+participant ServicioInformesImagenes as S
+participant PoliticaAccesoInformesImagenes as P
+participant RepositorioInformesMedicos as R
+
+A -> S : crearInforme(principal, idPrueba, datos)
+group Tramo local coordinado
+    S -> P : comprobar permiso de creación y vínculo
+    alt no autorizado
+        S --> A : ACCESO_DENEGADO
+    else autorizado
+        S -> S : validar y normalizar hallazgos y conclusiones
+        alt datos inválidos
+            S --> A : ENTRADA_INVALIDA
+        else datos válidos
+            S -> R : insertar condicionalmente por idPrueba
+            alt informe nuevo confirmado
+                R --> S : informe con ID, autor y fecha de servidor
+                note right of R
+                    La disponibilidad se deriva del informe confirmado.
+                    PruebaRealizada conserva su indicador histórico.
+                end note
+                S --> A : InformeMedicoDto
+            else mismo autor y contenido normalizado
+                R --> S : informe previo
+                S --> A : mismo ID y fecha
+            else contenido incompatible
+                S --> A : CONFLICTO
+            else fallo de escritura
+                S --> A : FALLO_PERSISTENCIA, sin publicación
+            end
+        end
+    end
+end
+@enduml
+
+@startuml CU09-consultar-informe
+title CU09 · Consultar informe
+participant "Adaptador autenticado" as A
+participant ServicioInformesImagenes as S
+participant PoliticaAccesoInformesImagenes as P
+participant RepositorioInformesMedicos as R
+
+A -> S : consultarInforme(principal, idPrueba)
+S -> P : comprobar permiso de lectura y vínculo
+alt no autorizado
+    S --> A : ACCESO_DENEGADO
+else autorizado
+    S -> R : buscar informe confirmado por idPrueba
+    alt informe persistido
+        S --> A : Optional con InformeMedicoDto
+    else informe ausente
+        S --> A : Optional.empty()
+    else fallo de lectura
+        S --> A : FALLO_PERSISTENCIA
+    end
+end
+@enduml
+
+@startuml CU09-incorporar-imagen
+title CU09 · Incorporar una instancia DICOM sintética
+participant GestionInformesImagenesAdaptador as A
+participant ServicioInformesImagenes as S
+participant PoliticaAccesoInformesImagenes as P
+participant OrigenImagenesDicom as O
+participant ValidadorDicom as V
+participant RepositorioImagenesMedicas as R
+
+A -> S : iniciar incorporación con principal, idPrueba y referencia
+S -> P : comprobar permiso de creación y vínculo
+break acceso denegado o datos de entrada inválidos
+    S --> A : error de contrato
+end
+S -> R : buscar incorporación confirmada para prueba y referencia
+break referencia ya incorporada
+    S --> A : ImagenMedicaDto existente
+end
+group Sin monitores de persistencia
+    S -> O : abrir origen sintético vinculado a la prueba
+    O --> S : entrada acotada o error
+    S -> V : validar objeto, procedencia y tamaño
+    V --> S : instantánea validada con UID y huella
+end
+break fallo de origen, validación o límite
+    S --> A : error, sin publicación
+end
+S --> A : instantánea validada
+A -> A : readmitir sesión y resolver identidad profesional
+break sesión revocada o caducada, o identidad distinta
+    A -> A : ACCESO_DENEGADO, sin publicación
+end
+A -> S : confirmar incorporación(principal, instantánea)
+group Tramo local coordinado
+    S -> P : verificar de nuevo permiso y vínculo
+    break acceso denegado
+        S --> A : ACCESO_DENEGADO, sin publicación
+    end
+    S -> R : comprobar referencia, UID, huella y cuotas
+    alt objeto nuevo válido
+        S -> R : publicar metadatos y bytes juntos
+        S --> A : ImagenMedicaDto
+    else mismo objeto en la misma prueba
+        S -> R : confirmar referencia al ID existente
+        S --> A : mismo idImagen
+    else conflicto, límite, acceso denegado o fallo de escritura
+        S --> A : error, sin cambios visibles
+    end
+end
+@enduml
+
+@startuml CU09-consultar-imagenes
+title CU09 · Listar metadatos y recuperar contenido DICOM
+participant "Adaptador autenticado" as A
+participant ServicioInformesImagenes as S
+participant PoliticaAccesoInformesImagenes as P
+participant RepositorioImagenesMedicas as R
+
+A -> S : listarImagenes(principal, idPrueba)\no obtenerImagen(principal, idPrueba, idImagen)
+S -> P : comprobar permiso de lectura por prueba
+alt no autorizado
+    S --> A : ACCESO_DENEGADO
+else listado
+    S -> R : listar metadatos por idPrueba
+    R --> S : instantáneas de metadatos
+    S --> A : lista inmutable, eventualmente vacía
+else contenido
+    S -> R : buscar por idPrueba e idImagen
+    alt pertenece a la prueba
+        R --> S : instantánea inmutable con bytes
+        S --> A : ContenidoImagenDicomDto con copia defensiva
+    else no existe en la prueba
+        S --> A : ACCESO_DENEGADO
+    end
+end
+note over S,R
+    Ante fallo local, devolver FALLO_PERSISTENCIA.
+    Estas consultas no contactan con el proveedor.
+end note
+@enduml
+
+@startuml CU09-consistencia
+title CU09 · Publicación concurrente y fallos
+start
+:Identidad resuelta en servidor;
+if (¿Incorporación de imagen?) then (sí)
+    :Autorizar antes de pedir contenido;
+    :Leer y validar fuera de monitores;
+    if (¿Falló proveedor o validación?) then (sí)
+        :Devolver error sin publicar;
+        stop
+    endif
+    :Readmitir sesión y comprobar identidad;
+    if (¿Sesión o identidad no admitida?) then (sí)
+        :Devolver ACCESO_DENEGADO sin publicar;
+        stop
+    endif
+endif
+:Adquirir solicitudes, realizaciones y repositorio CU09 en ese orden;
+:Revalidar vínculo y restricciones;
+if (¿Se puede confirmar?) then (sí)
+    :Publicar recurso o resolver reintento idéntico;
+    if (¿Fallo de persistencia?) then (sí)
+        :Restaurar estado anterior;
+        :Liberar monitores y devolver error;
+    else (no)
+        :Liberar monitores y devolver recurso confirmado;
+    endif
+else (no)
+    :Liberar monitores y devolver error sin cambios;
+endif
+stop
+@enduml
