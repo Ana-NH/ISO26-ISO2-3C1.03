@@ -11,20 +11,19 @@ package controlador {
   class ControladorInformesImagenes {
     +activar()
     +desactivar()
-    +actualizar()
   }
 }
 package modelo {
   class EstadoInformesImagenes
   class SesionUsuario
+  interface DecodificadorImagenDicom {
+    +imageIo()
+    +decodificar(contenido)
+  }
 }
 package vista {
   class VistaInformesImagenes
   class VisorImagenDicom
-}
-package imagen {
-  interface DecodificadorImagenDicom
-  class DecodificadorDcm4che
 }
 package contratos {
   interface GestionInformesImagenes
@@ -41,7 +40,7 @@ ControladorInformesImagenes --> GestionInformesImagenes : enlazado a sesión
 ControladorInformesImagenes --> EstadoInformesImagenes
 ControladorInformesImagenes --> VistaInformesImagenes
 ControladorInformesImagenes --> DecodificadorImagenDicom
-DecodificadorDcm4che ..|> DecodificadorImagenDicom
+DecodificadorImagenDicom ..> DicomImageReaderSpi : fotograma 0
 VistaInformesImagenes *-- VisorImagenDicom
 @enduml
 
@@ -99,7 +98,7 @@ alt contexto vigente y lista recibida
   G --> C : resultados de detalle
   C -> Vista : aplicar resultados vigentes y permisos informativos
 else respuesta antigua
-  C -> C : liberar reserva propia y descartar resultado
+  C -> C : descartar resultado y dar turno a la última lectura
 else error vigente
   C -> Vista : mostrar error sin confundirlo con lista vacía
 end
@@ -249,6 +248,8 @@ note right of Activa
   Solo se aplican transiciones de resultados vigentes.
   La escritura pendiente sobrevive a la tarjeta
   únicamente como reserva de la sesión.
+  Un resultado incierto conserva el bloqueo de alta
+  para esa sesión y prueba hasta releer el detalle.
 end note
 @enduml
 
@@ -263,13 +264,13 @@ end note
     PRUEBA-SINT-02 | 06/12/2026 09:00 | TAC | Disponible
   }
   {
-    {^ "Informe de la prueba seleccionada"
-      [Consultar informe]
+    {/ Informe | Imágenes }
+    {^ "Pestaña Informe"
       Hallazgos | "                               "
       Conclusiones | "                             "
       [Crear informe]
     } |
-    {^ "Imágenes de la prueba seleccionada"
+    {^ "Pestaña Imágenes"
       {# ID | Fecha | Tamaño | Origen }
       Referencia de origen | "                        "
       [Incorporar] | [Ver imagen]

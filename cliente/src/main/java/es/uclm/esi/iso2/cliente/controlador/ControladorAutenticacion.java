@@ -15,6 +15,7 @@ import es.uclm.esi.iso2.contratos.AutenticacionSSO;
 import es.uclm.esi.iso2.contratos.CitasPaciente;
 import es.uclm.esi.iso2.contratos.GestionListasEspera;
 import es.uclm.esi.iso2.contratos.GestionRealizacionPruebas;
+import es.uclm.esi.iso2.contratos.GestionInformesImagenes;
 import es.uclm.esi.iso2.contratos.GestionSeguimientoPeriodico;
 import es.uclm.esi.iso2.contratos.GestionSesiones;
 import es.uclm.esi.iso2.contratos.Rol;
@@ -36,6 +37,7 @@ public class ControladorAutenticacion {
     private final Function<String, GestionListasEspera> vincularListasEspera;
     private final Function<String, GestionSeguimientoPeriodico> vincularSeguimiento;
     private final Function<String, GestionRealizacionPruebas> vincularRealizacion;
+    private final Function<String, GestionInformesImagenes> vincularInformes;
     private final VistaInicioSesion vista;
     private final NavegadorAplicacion navegador;
 
@@ -50,7 +52,7 @@ public class ControladorAutenticacion {
             AutenticacionSSO autenticacion,
             VistaInicioSesion vista,
             NavegadorAplicacion navegador) {
-        this(Objects.requireNonNull(autenticacion, "autenticacion no puede ser nula"), null, null, null, null, null,
+        this(Objects.requireNonNull(autenticacion, "autenticacion no puede ser nula"), null, null, null, null, null, null,
                 vista, navegador);
     }
 
@@ -78,13 +80,24 @@ public class ControladorAutenticacion {
             Function<String, GestionRealizacionPruebas> vincularRealizacion,
             VistaInicioSesion vista, NavegadorAplicacion navegador) {
         this(null, Objects.requireNonNull(sesiones), Objects.requireNonNull(vincularCitas), vincularListasEspera,
-                vincularSeguimiento, vincularRealizacion, vista, navegador);
+                vincularSeguimiento, vincularRealizacion, null, vista, navegador);
+    }
+
+    public ControladorAutenticacion(GestionSesiones sesiones, Function<String, CitasPaciente> vincularCitas,
+            Function<String, GestionListasEspera> vincularListasEspera,
+            Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+            Function<String, GestionRealizacionPruebas> vincularRealizacion,
+            Function<String, GestionInformesImagenes> vincularInformes,
+            VistaInicioSesion vista, NavegadorAplicacion navegador) {
+        this(null, Objects.requireNonNull(sesiones), Objects.requireNonNull(vincularCitas), vincularListasEspera,
+                vincularSeguimiento, vincularRealizacion, vincularInformes, vista, navegador);
     }
 
     private ControladorAutenticacion(AutenticacionSSO autenticacion, GestionSesiones sesiones,
             Function<String, CitasPaciente> vincularCitas, Function<String, GestionListasEspera> vincularListasEspera,
             Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
             Function<String, GestionRealizacionPruebas> vincularRealizacion,
+            Function<String, GestionInformesImagenes> vincularInformes,
             VistaInicioSesion vista, NavegadorAplicacion navegador) {
         this.autenticacion = autenticacion;
         this.sesiones = sesiones;
@@ -92,6 +105,7 @@ public class ControladorAutenticacion {
         this.vincularListasEspera = vincularListasEspera;
         this.vincularSeguimiento = vincularSeguimiento;
         this.vincularRealizacion = vincularRealizacion;
+        this.vincularInformes = vincularInformes;
         this.vista = Objects.requireNonNull(vista, "vista no puede ser nula");
         this.navegador = Objects.requireNonNull(navegador, "navegador no puede ser nulo");
     }
@@ -133,6 +147,15 @@ public class ControladorAutenticacion {
 
     public void cerrarSesion() {
         cerrarAcceso(null);
+    }
+
+    public Optional<GestionInformesImagenes> informesDe(SesionUsuario sesion) {
+        return acceso != null && acceso.usuario() == sesion
+                ? Optional.ofNullable(acceso.informes()) : Optional.empty();
+    }
+
+    public void accesoInformesTerminado(SesionUsuario usuario, boolean operacionCompletada) {
+        terminarAcceso(usuario, operacionCompletada, "Se ha denegado el acceso. Vuelva a iniciar sesión.");
     }
 
     public void accesoCitasTerminado(SesionUsuario usuario, boolean operacionCompletada) {
@@ -293,7 +316,7 @@ public class ControladorAutenticacion {
     private Acceso autenticar(String dni, String contrasena) {
         if (sesiones == null) {
             Rol rol = autenticacion.autenticar(dni, contrasena);
-            return rol == null ? null : new Acceso(new SesionUsuario(rol), null, null, null, null, null);
+            return rol == null ? null : new Acceso(new SesionUsuario(rol), null, null, null, null, null, null);
         }
         var emitida = sesiones.abrirSesion(dni, contrasena).orElse(null);
         if (emitida == null) {
@@ -308,8 +331,10 @@ public class ControladorAutenticacion {
                     ? Objects.requireNonNull(vincularSeguimiento.apply(emitida.referencia())) : null;
             GestionRealizacionPruebas realizacion = emitida.rol() == Rol.MEDICO && vincularRealizacion != null
                     ? enlazarRealizacion(emitida.referencia()) : null;
+            GestionInformesImagenes informes = emitida.rol() == Rol.MEDICO && vincularInformes != null
+                    ? Objects.requireNonNull(vincularInformes.apply(emitida.referencia())) : null;
             return new Acceso(new SesionUsuario(emitida.rol()), emitida.referencia(), citas, listasEspera,
-                    seguimiento, realizacion);
+                    seguimiento, realizacion, informes);
         } catch (RuntimeException fallo) {
             try {
                 sesiones.cerrarSesion(emitida.referencia());
@@ -376,6 +401,6 @@ public class ControladorAutenticacion {
 
     private record Acceso(SesionUsuario usuario, String referencia, CitasPaciente citas,
             GestionListasEspera listasEspera, GestionSeguimientoPeriodico seguimiento,
-            GestionRealizacionPruebas realizacion) { }
+            GestionRealizacionPruebas realizacion, GestionInformesImagenes informes) { }
     private static final class RevocacionFallida extends RuntimeException { }
 }

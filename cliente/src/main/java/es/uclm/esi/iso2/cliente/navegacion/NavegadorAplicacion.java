@@ -32,6 +32,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA = "solicitud-prueba-diagnostica";
     private static final String TARJETA_SEGUIMIENTO_PERIODICO = "seguimiento-periodico";
     private static final String TARJETA_REALIZACION_PRUEBAS = "realizacion-pruebas";
+    private static final String TARJETA_INFORMES_IMAGENES = "informes-imagenes";
 
     private final CardLayout gestorTarjetas;
     private final JPanel panelPrincipal;
@@ -57,6 +58,8 @@ public class NavegadorAplicacion {
     private Runnable actualizarOpcionSeguimiento;
     private Runnable alSalirRealizacion;
     private Runnable actualizarOpcionRealizacion;
+    private Runnable alSalirInformes;
+    private Runnable actualizarOpcionInformes;
 
     public NavegadorAplicacion(VistaInicioSesion vistaInicioSesion) {
         gestorTarjetas = new CardLayout();
@@ -481,6 +484,17 @@ public class NavegadorAplicacion {
         alSalirRealizacion = alSalir;
     }
 
+    public void registrarInformesImagenes(JPanel vista, BooleanSupplier accesoMedico,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirInformes != null) {
+            throw new IllegalStateException("Informes e imágenes ya está registrado");
+        }
+        Objects.requireNonNull(alSalir);
+        actualizarOpcionInformes = registrarTarjetaMedica(TARJETA_INFORMES_IMAGENES,
+                "Informes e imágenes", vista, accesoMedico, alEntrar, cerrarSesion);
+        alSalirInformes = alSalir;
+    }
+
     private Runnable registrarTarjetaMedica(String nombreTarjeta, String etiqueta, JPanel vista,
             BooleanSupplier accesoMedico, Runnable alEntrar, Runnable cerrarSesion) {
         Objects.requireNonNull(vista);
@@ -542,6 +556,10 @@ public class NavegadorAplicacion {
                 && !TARJETA_REALIZACION_PRUEBAS.equals(nombreTarjeta)) {
             alSalirRealizacion.run();
         }
+        if (TARJETA_INFORMES_IMAGENES.equals(tarjetaActual)
+                && !TARJETA_INFORMES_IMAGENES.equals(nombreTarjeta)) {
+            alSalirInformes.run();
+        }
         if (TARJETA_GESTION_PACIENTES.equals(tarjetaActual) && !TARJETA_GESTION_PACIENTES.equals(nombreTarjeta)) {
             alSalirGestionPacientes.run();
         }
@@ -577,6 +595,9 @@ public class NavegadorAplicacion {
         }
         if (actualizarOpcionRealizacion != null) {
             actualizarOpcionRealizacion.run();
+        }
+        if (actualizarOpcionInformes != null) {
+            actualizarOpcionInformes.run();
         }
     }
 

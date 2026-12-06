@@ -12,7 +12,7 @@ RF09 permite al médico crear y consultar informes e imágenes de sus pacientes.
 | CU07 · `ControladorSeguimientoPeriodico` | Tarjeta médica y alta asíncrona con bloqueo por identidad de sesión durante el envío. El retorno a la tarjeta no habilita una segunda escritura mientras sigue la primera. |
 | CU10 · `ControladorRealizacionPruebas` | `registrarRealizacionPruebas` usa el registro común de tarjeta médica. El controlador separa el trabajo visible de los registros pendientes, usa `SwingWorker` y verifica la vigencia antes de aplicar resultados. Es el precedente principal para CU09. |
 
-`AplicacionCliente` ensambla MVC e inyecta contratos por sesión. La incorporación futura de CU09 seguirá ese patrón mediante una `Function<String, GestionInformesImagenes>` opcional y el acceso a la sesión actual del controlador de autenticación. `NavegadorAplicacion` registrará la tarjeta y la acción **Informes e imágenes** en el área médica, con callbacks de activación, desactivación y cierre compartido. La tarjeta estará disponible solo si se configuró el enlazador y existe una sesión médica. La composición de integración podrá inyectar `ConInformesImagenes::informesImagenes` desde el servidor en montaje de pruebas. El acceso de producción a la aplicación Swing queda en `contratos` y la biblioteca de imagen.
+`AplicacionCliente.conCitasPaciente` ensambla MVC e inyecta un enlazador opcional `Function<String, GestionInformesImagenes>`. `ControladorAutenticacion` vincula el contrato al abrir la sesión médica fuera del EDT. `NavegadorAplicacion` registra **Informes e imágenes** con los callbacks comunes de activación, vuelta al área médica y cierre. El montaje de demostración e integración inyecta `ConInformesImagenes::informesImagenes` desde el ámbito de pruebas del servidor. El cliente de producción depende de `contratos` y la biblioteca de imagen.
 
 ## Componentes MVC
 
@@ -72,17 +72,43 @@ Comprobar el tamaño anunciado y la longitud obtenida antes de iniciar ImageIO. 
 
 En Swing, dibujar el raster centrado con un factor uniforme. **Ajustar** usa el mínimo entre 100 %, ancho útil/ancho de imagen y alto útil/alto de imagen. Puede bajar del 25 % para que la imagen completa siga siendo visible en un área pequeña. Con área de tamaño cero, aplazar el cálculo y el pintado. El zoom manual usa pasos de **25 puntos porcentuales entre 25 % y 400 %**. Desde Ajustar, **+** o **−** selecciona el escalón válido inmediatamente superior o inferior, saturando en el extremo cuando no exista. **100 %** selecciona el modo manual 1:1, mientras que **Ajustar** vuelve al modo automático. Los límites permiten inspeccionar píxeles y acotan la superficie desplazable. Un `JScrollPane` permite recorrer la superficie ampliada. Redimensionar recalcula la escala solo en modo Ajustar y actualiza el área visible en modo manual. Una imagen nueva empieza en Ajustar. Pintar mediante una transformación sobre el raster original, sin generar otro raster por nivel de zoom.
 
-Dependencia candidata de cliente `org.dcm4che:dcm4che-imageio:5.34.3`. El POM publicado depende de `dcm4che-core:5.34.3` y `dcm4che-image:5.34.3`. El árbol local ya resuelto incluye además `dcm4che-dict:5.34.3` y `slf4j-api:2.0.17`. Java SE aporta Swing, AWT e ImageIO. El perfil sin compresión se verificó sin OpenCV ni codecs nativos. El repositorio HTTPS oficial aporta dcm4che y Maven Central aporta SLF4J. La configuración actual del repositorio en el POM de servidor no se hereda en cliente. Cualquier incorporación futura del repositorio y la dependencia requiere revisar su ámbito y la licencia. [POM de ImageIO 5.34.3](https://www.dcm4che.org/maven2/org/dcm4che/dcm4che-imageio/5.34.3/dcm4che-imageio-5.34.3.pom) · [POM de dcm4che 5.34.3](https://github.com/dcm4che/dcm4che/blob/5.34.3/pom.xml)
+El POM de cliente declara `org.dcm4che:dcm4che-imageio:5.34.3` y el repositorio HTTPS oficial que ya utiliza servidor. El árbol de Maven confirmó `dcm4che-core`, `dcm4che-image` y `dcm4che-dict` en 5.34.3, así como `slf4j-api:2.0.17`. El perfil sin compresión se verificó sin códecs nativos. La configuración y la licencia quedan pendientes de ratificación. [POM de ImageIO 5.34.3](https://www.dcm4che.org/maven2/org/dcm4che/dcm4che-imageio/5.34.3/dcm4che-imageio-5.34.3.pom) · [POM de dcm4che 5.34.3](https://github.com/dcm4che/dcm4che/blob/5.34.3/pom.xml)
 
-Se volvió a ejecutar la prueba de concepto temporal previa con Temurin 21.0.4. Escribió y leyó un objeto DICOM sintético de 510 bytes, decodificó un raster de 2 × 2, comprobó los valores de sus cuatro píxeles y creó un `ImageIcon` en modo *headless*. Es evidencia de la ruta de decodificación, con el pintado interactivo y el montaje cliente-servidor pendientes.
+El POM padre de dcm4che en la caché Maven declara MPL 1.1 o posterior, GPL 2 o posterior y LGPL 2.1 o posterior. El árbol confirma que solo se incorporó la API de SLF4J. Durante la verificación, esta seleccionó su implementación NOP al detectar que el classpath no contiene un proveedor.
+
+La implementación valida atributos con `DicomInputStream`, limitando longitudes, profundidad y número de atributos antes de delegar su lectura. Obtiene las muestras con `DicomImageReader.readRaster(0, null)` y las transfiere a un raster de visualización de 8 bits. Los recursos de lectura tienen alcance local a una decodificación. El DTO actual devuelve una copia del contenido; el cliente comprueba el límite anunciado antes de pedirla y valida su longitud antes de parsear. El servicio real también acota el objeto antes de construir el DTO.
 
 ## Entrega prevista y decisiones
 
 - Versionado candidato tras implementar y verificar el cliente: `1.12.0-SNAPSHOT`. Base actual de cliente `1.11.0-SNAPSHOT`, contratos `0.6.0-SNAPSHOT`, servidor `1.6.0-SNAPSHOT` y padre `0.1.0-SNAPSHOT`. No se aplican cambios de versión en esta fase.
 - Ratificar biblioteca, licencia y configuración Maven de cliente. Ratificar los escalones de zoom, el flujo de denegación y el alcance clínico provisional heredado.
-- La futura verificación cubrirá matriz de permisos, datos obsoletos, doble clic, fin real del worker tras salir, errores de refresco tras escritura, cierre de sesión, píxeles del fixture y ajuste en un recorrido Swing. Estos son objetivos de diseño.
+- El catálogo identifica qué se verifica automáticamente y qué queda pendiente del recorrido Swing interactivo.
 
-## Verificación inicial
+## Demostración local
+
+Con JDK 21, tras compilar el reactor, ejecutar desde la raíz en PowerShell. Este montaje usa los JAR DICOM disponibles en el repositorio local por defecto. Si Maven usa otro repositorio local, ajustar `$repoCu09`.
+
+```powershell
+mvn -DskipTests test-compile
+$repoCu09 = Join-Path $env:USERPROFILE '.m2/repository'
+$jarsCu09 = @('core', 'dict', 'image', 'imageio') | ForEach-Object {
+    Join-Path $repoCu09 "org/dcm4che/dcm4che-$_/5.34.3/dcm4che-$_-5.34.3.jar"
+}
+$jarsCu09 += Join-Path $repoCu09 'org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar'
+$rutaCu09 = @('servidor/target/test-classes', 'servidor/target/classes',
+    'cliente/target/classes', 'contratos/target/classes') + $jarsCu09
+java '-Djava.awt.headless=false' -cp ($rutaCu09 -join ';') es.uclm.esi.iso2.servicio.DemoInformesImagenesCu09
+```
+
+Credenciales sintéticas con contraseña común `prueba`: `DNI-M1` realiza las pruebas, `DNI-M2` las solicita, `DNI-M3` carece de acceso y `ADM` comprueba la ausencia de la tarjeta para otro rol. La prueba sin informe admite `RECTANGULAR`, `RETENIDA` (el origen demora tres segundos) y `FALLO` (la primera lectura del origen falla y la siguiente se recupera). La prueba con informe contiene una imagen cuadrada ya incorporada. Ambas imágenes de demostración tienen cuatro cuadrantes con intensidades 0, 64, 128 y 255. Los nueve recorridos interactivos quedan pendientes de ejecución.
+
+## Ajustes de la auditoría final
+
+Las tablas dan más espacio a los identificadores y muestran el identificador íntegro al situar el puntero sobre su celda. Las fechas se presentan en formato `dd/MM/aaaa HH:mm`. Los instantes de incorporación se convierten a la zona Europe/Madrid y la ordenación utiliza el valor temporal, independiente del formato. El origen muestra «Proveedor sintético». El visor recibe la mayor parte del espacio al redimensionar. Las pestañas y acciones principales tienen mnemónicos y los campos conservan la navegación con Tab y Mayús+Tab.
+
+La reconciliación de un alta incierta conserva una marca por sesión y prueba incluso al salir de la tarjeta. Una lectura incompleta deja el alta bloqueada para esa prueba. Una lectura completa permite un reintento deliberado. Una respuesta de otra sesión nunca desbloquea ni actualiza la sesión vigente.
+
+## Línea base anterior a la implementación
 
 `mvn -Djava.awt.headless=true clean verify` terminó con **BUILD SUCCESS** sobre `a958783`, con Maven 3.10.0 y Temurin 21.0.4. Surefire registró **823 pruebas en cliente** y **1421 en servidor**, incluidas 114 de CU09 servidor. Total **2244**, con cero fallos, errores u omisiones. Los controles JaCoCo de cliente y servidor se superaron. La ejecución corresponde a la línea base anterior a la implementación del cliente.
 

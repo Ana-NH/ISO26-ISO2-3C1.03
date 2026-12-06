@@ -1,6 +1,6 @@
 # CU09 · Diseño de pruebas del cliente Swing
 
-Diseño pendiente de ejecución sobre `feature/CU09-cliente`, base `a958783`. Trazabilidad con RF09, #16, servidor #112 y PR #113. Referencias [diseño cliente](../diagramas/CU09-diseno-cliente.md), [diagramas cliente](../diagramas/CU09-diseno-cliente.puml) y [pruebas servidor](CU09-casos-prueba.md).
+Catálogo y resultados de pruebas de `feature/CU09-cliente`, base `a958783`. Trazabilidad con RF09, #16, servidor #112 y PR #113. Referencias [diseño cliente](../diagramas/CU09-diseno-cliente.md), [diagramas cliente](../diagramas/CU09-diseno-cliente.puml) y [pruebas servidor](CU09-casos-prueba.md).
 
 ## Requisitos específicos y aceptación funcional
 
@@ -172,4 +172,105 @@ Precondición común: sesiones y datos clínicos sintéticos, proveedor local de
 
 La composición `ComposicionCitasAdministrativas.enMemoriaConInformesImagenes` integra las sesiones CU00, las solicitudes CU06, las realizaciones CU10 y el adaptador CU09. Diseñar la prueba en el ámbito de pruebas de servidor, mantener el controlador y el visor bajo pruebas del cliente con dobles del contrato, y recorrer la vista real en la demostración. Verificar R, S y X con sesiones reales, dos pacientes, informes e imágenes sintéticos y proveedor controlado. Registrar invocaciones y efectos sin incluir texto clínico ni bytes en registros.
 
-Referencia histórica del reactor: 823 pruebas cliente, 1421 servidor y 2244 total. Criterios de ejecución posterior: cero fallos, errores u omisiones; cobertura global de líneas > 80 %, ramas ≥ 65 %, duplicación < 3 %, Each-Use y pares factibles al 100 %. Este documento registra cobertura del diseño y escenarios pendientes de ejecución.
+Referencia histórica del reactor: 823 pruebas cliente, 1421 servidor y 2244 total. Criterios: cero fallos, errores u omisiones, cobertura global de líneas > 80 %, ramas ≥ 65 %, duplicación < 3 %, Each-Use y pares factibles al 100 %.
+
+## Trazabilidad de las pruebas implementadas
+
+Las 18 filas se parametrizan con el orden del catálogo: `seleccionYPermisos` (PW-S), `altaInforme` (PW-I), `imagenes` (PW-M) y `pixelesYGeometria` (PW-V). PW-S usa el permiso informativo del DTO. La integración con el servicio real verifica R y S; B tiene los mismos controles disponibles que R. El visor usa objetos Part 10 sintéticos escritos con dcm4che.
+
+| Casos | Evidencias automatizadas |
+| --- | --- |
+| AUT-01, AUT-02, LIS-01 | `realizadorIncorporaYSolicitanteVisualizaSinAccesoDelMedicoAjeno`, `noActivaContratoParaOtroRolNiParaSesionAusente`, `distingueListadoFallidoDeListadoVacioYPermiteActualizar` |
+| AUT-03 a AUT-05 | `denegacionDeDetalleRecompruebaSoloUnaVez` |
+| AUT-06, CON-10 | `accesoTerminaSiLaSesionSeInvalidaDuranteLaLecturaDelOrigen` |
+| AUT-07, LIS-02, LIS-03, INF-01 | `seleccionYPermisos`, `rechazaReferenciasLocales`, `refrescaSeleccionYDescartaLaQueYaNoEstaAutorizada` |
+| LIS-04 | `lecturaParcialConservaSoloLaParteConfirmada` |
+| INF-02 a INF-06 | `cancelarNoEscribe`, `confirmacionObsoletaNoEscribe`, `altaConCampoObligatorioVacioNoSeEnvia`, `normalizaSinPerderEspaciosInteriores`, `cuentaPuntosSuplementarios`, `altaInforme` |
+| INF-07, INF-08, ERR-01 a ERR-03 | `altaConVistaObsoletaRecuperaElInformeSinSobrescribir`, `falloDeRefrescoNoOcultaAltaConfirmadaNiLaReenvia`, `erroresDeAltaMantienenSesionYNoReenvian`, `lecturaParcialConservaSoloLaParteConfirmada` |
+| IMG-01 a IMG-03, IMG-06 | `imagenes`, `longitudDeReferenciaSeValidaAntesDeEnviar`, `rechazaReferenciasLocales`, `dtoProtegeElObjetoSintetico` |
+| IMG-04, IMG-05 | `reintentoDelMismoOrigenMuestraUnaSolaImagen`, `bloqueaContenidoDeOtroIdentificadorAntesDelDecodificador` |
+| VIS-01 a VIS-06 | `pixelesYGeometria`, `rechazaObjetosInvalidos`, `rechazaVariantesDePerfilAntesDeMostrar`, `aceptaDimensionesMaximasYRechazaTamanoAnunciadoIncorrecto`, `admiteObjetoValidoDeExactamenteOchoMib`, `falloDeVisorOLecturaConservaListadoYNoFiltraExcepcion`, `zoomSaturaYLimpia` |
+| CON-01 a CON-07, CON-09, INT-03 | `altaInforme`, `reservaHastaElFinAunqueElUsuarioRegrese`, `primeraSeleccionANoPuedePublicarEnSegundaSeleccionA`, `descartaRasterDeImagenAnteriorYActualizaEnEdt`, `escrituraDeOtraSesionNoActualizaNiReautoriza` |
+| CON-08 | `rechazoDeLanzamientoLiberaLaReservaYExigeReconciliar`, `falloDeRefrescoNoOcultaAltaConfirmadaNiLaReenvia` |
+| INT-01, INT-02 | `realizadorIncorporaYSolicitanteVisualizaSinAccesoDelMedicoAjeno`: autenticación, navegación y persistencia reales; el test sustituye la interacción con el diálogo modal por una confirmación sintética. |
+| REG-01 | Reactor completo, árbol Maven del módulo cliente y control de cobertura JaCoCo. |
+
+La tabla enlaza casos trazados, algunos de ellos con variantes parciales. La confirmación del diálogo se inyecta en las pruebas headless. El cierre real del diálogo modal y la comprobación visual y por teclado de extremo a extremo quedan pendientes de la demostración Swing. La regresión del reactor se registra aparte de los nueve escenarios MAN.
+
+## Resultados de la implementación
+
+El 6 de diciembre de 2026, `mvn -Djava.awt.headless=true clean verify` terminó con **BUILD SUCCESS**, Temurin 21.0.4 y Maven 3.10.0. Maven se ejecutó con `-Daether.syncContext.named.factory=noop` en `MAVEN_OPTS` porque el entorno restringía los archivos de bloqueo de la caché local.
+
+| Ámbito | Pruebas | Fallos / errores / omisiones | Líneas JaCoCo | Ramas JaCoCo |
+| --- | ---: | --- | ---: | ---: |
+| Cliente | 898 | 0 / 0 / 0 | 93,97 % | 81,33 % |
+| Fuentes nuevas de CU09 cliente | 75 específicas | 0 / 0 / 0 | 89,53 % (573/640) | 73,40 % (298/406) |
+| Servidor | 1424 | 0 / 0 / 0 | 95,38 % | 87,45 % |
+| Reactor | 2322 | 0 / 0 / 0 | | |
+
+Las 75 ejecuciones específicas del cliente se distribuyen en 57 de controlador y 18 de visor. El servidor conserva las 114 ejecuciones de CU09 y añade tres de integración con el cliente. Los XML Surefire recogen las 18 ejecuciones de las matrices. Sus filas cubren los 25 niveles Each-Use de las matrices y los 52 pares factibles: 16/16 en PW-S y 12/12 en PW-I, PW-M y PW-V. Ambos módulos superaron el control JaCoCo y generaron `target/jacoco.exec`, `target/site/jacoco/index.html`, `target/site/jacoco/jacoco.xml` y `target/reports/surefire.html`.
+
+PMD CPD 3.26.0 localizó 38 líneas duplicadas únicas en dos vistas ajenas a CU09. La auditoría final expresa esos contadores sobre líneas físicas de Java de producción.
+
+PlantUML 1.2025.10 validó y generó los ocho SVG del [diseño del cliente](../diagramas/CU09-diseno-cliente.puml).
+
+## Auditoría final de CU09 cliente
+
+La usuaria aportó la lista de 18 comprobaciones preliminares y describió tres capturas que quedan pendientes de incorporación a la Wiki. La descripción acredita los pasos 1 (acceso a CU09), 2 (listado de pruebas) y 8 (visualización DICOM sintética). Acredita parcialmente el 6 (se ven hallazgos y conclusiones, queda por enlazar el informe con su alta) y el 9 (se ven los controles de ajuste y zoom, queda por comprobar su funcionamiento y el redimensionamiento). Los pasos 3–5, 7 y 10–18 requieren confirmación adicional.
+
+La usuaria confirmó posteriormente que terminó las comprobaciones manuales. Su confirmación es general y los resultados individuales siguen pendientes de confirmación. La tabla conserva los pasos ya acreditados y distingue los escenarios con confirmación parcial de aquellos que siguen pendientes por completo.
+
+| Escenario | Estado con la información recibida |
+| --- | --- |
+| MAN-01 | Parcial. Acceso y listado acreditados. Falta entrar como R, comprobar que el listado solo contiene sus pruebas y seleccionar una para verificar el detalle correspondiente. |
+| MAN-02 | Parcial. Consulta comunicada. Falta confirmar blancos, cancelación, alta válida y solo lectura. |
+| MAN-03 | Parcial. Visualización comunicada. Falta confirmar incorporación, metadatos y correspondencia del patrón con el fixture. |
+| MAN-04 | Parcial. Controles de zoom y ajuste acreditados. Falta abrir la imagen rectangular, comprobar su proporción al ajustar y redimensionar, llegar al 400 % y al 25 %, y volver a Ajustar. |
+| MAN-05 | Pendiente. Falta confirmar identidad solicitante, ambas lecturas y altas deshabilitadas. |
+| MAN-06 | Pendiente. Falta confirmar el médico sin pruebas y el refresco del listado vacío. |
+| MAN-07 | Pendiente. Falta confirmar vuelta, reentrada, cierre y limpieza tras acceder con X. |
+| MAN-08 | Pendiente. Falta confirmar reentrada con escritura retenida y efecto único tras liberar. |
+| MAN-09 | Pendiente. Falta confirmar el mensaje, la continuidad de sesión y el refresco después del fallo del proveedor. |
+
+Se añadieron dos regresiones. Una comprueba el reintento de un alta incierta tras salir, reentrar y recibir una lectura incompleta. La otra comprueba el orden temporal, las fechas visibles, el tooltip del identificador, la etiqueta de origen y el mnemónico de actualización.
+
+Maven 3.10.0 usa Maven Resolver 2.0.24. Con la configuración habitual, el proveedor `file-lock` reintentó cinco veces la apertura del archivo de bloqueo de `jacoco-maven-plugin:0.8.16` en `.m2/repository/.locks`. El archivo existía y una apertura de escritura sin modificarlo devolvió `UnauthorizedAccessException`. El uso anterior de `noop` evitaba abrirlo desactivando los bloqueos nombrados. En la auditoría se usa solo para el proceso `rwlock-local` con `nameMapper=static`, que conserva la sincronización dentro de esa JVM. Los POM no requieren una solución para este permiso local.
+
+El árbol de producción revisado contiene `dcm4che-imageio`, `dcm4che-core`, `dcm4che-image` y `dcm4che-dict` en 5.34.3, así como `slf4j-api` en 2.0.17, además del contrato compartido. En las fuentes públicas consultadas no se identificó un aviso aplicable a esas coordenadas y versiones. CISA distingue el producto de archivo `dcm4chee-arc-light`, mientras que CVE-2018-8088 identifica el artefacto `slf4j-ext`. La revisión se limita a avisos publicados y a los componentes resueltos en el cliente. [CISA ICSMA-26-288-02](https://www.cisa.gov/news-events/ics-medical-advisories/icsma-26-288-02) · [CVE-2018-8088](https://nvd.nist.gov/vuln/detail/CVE-2018-8088) · [Publicaciones de dcm4che](https://github.com/dcm4che/dcm4che/releases)
+
+### Verificación y versionado
+
+Las ejecuciones definitivas de `mvn -Djava.awt.headless=true clean verify` con Temurin 21.0.4 y Maven 3.10.0 dieron **BUILD SUCCESS** antes y después del versionado, con 900 pruebas de cliente y 1424 de servidor, 2324 en total, y cero fallos, errores u omisiones. Los 77 casos de CU09 cliente se repartieron entre 59 ejecuciones de controlador y 18 de visor. El servidor ejecutó 3 pruebas de integración cliente-servidor y conservó las 114 específicas de CU09 servidor.
+
+| Ámbito | Líneas cubiertas / totales | Ramas cubiertas / totales |
+| --- | ---: | ---: |
+| Cliente | 4462 / 4748 (93,98 %) | 1537 / 1890 (81,32 %) |
+| Servidor | 1919 / 2012 (95,38 %) | 899 / 1028 (87,45 %) |
+| Reactor instrumentado | 6381 / 6760 (94,39 %) | 2436 / 2918 (83,48 %) |
+| Fuentes nuevas de CU09 cliente | 609 / 678 (89,82 %) | 319 / 432 (73,84 %) |
+
+Los contadores coinciden en ambas ejecuciones. Los dos módulos instrumentados cargaron `jacoco.exec` en `report` y `check`, generaron HTML y XML y superaron los umbrales de 75 % de líneas y 65 % de ramas. Surefire conserva sus XML y generó los informes HTML tras el versionado. Los 18 resultados de las filas Pairwise se encuentran en Surefire. La unión de las filas ejecutadas cubre 25/25 niveles Each-Use y 52/52 pares factibles: PW-S 16/16, PW-I 12/12, PW-M 12/12 y PW-V 12/12.
+
+Una ejecución intermedia avisó de que el bytecode de CU09 había cambiado mientras se generaba el informe. Esa cobertura se descartó y las dos ejecuciones definitivas se hicieron con las fuentes estables. Las ejecuciones definitivas no emitieron avisos de compilación. SLF4J indicó que usa su implementación NOP al no encontrar proveedor y PMD CPD avisó de que faltan enlaces Source XRef.
+
+| Módulo | Líneas duplicadas | Líneas físicas Java | Duplicación |
+| --- | ---: | ---: | ---: |
+| Cliente | 38 | 8780 | 0,433 % |
+| Servidor | 0 | 5328 | 0 % |
+| Contratos | 0 | 635 | 0 % |
+| Total | 38 | 14743 | 0,258 % |
+
+PMD CPD 3.26.0 usa aquí el criterio histórico de CU09 servidor: líneas duplicadas únicas divididas por las líneas físicas del Java de producción, incluidos blancos y comentarios. Se validaron y renderizaron nuevamente los ocho diagramas PlantUML.
+
+El cliente y su dependencia `test` en servidor quedaron en `1.12.0-SNAPSHOT`. Servidor permanece en `1.6.0-SNAPSHOT`, contratos en `0.6.0-SNAPSHOT` y padre en `0.1.0-SNAPSHOT`.
+
+### Contraste con la base del servidor
+
+Se reconstruyó `a958783` en copias temporales mediante `clean verify` con JaCoCo 0.8.16. Tanto Temurin 21.0.4 como Oracle JDK 25.0.3 con `--release 21` dieron **1918/2012** líneas y **899/1028** ramas en servidor. Las 108 clases de producción de la reconstrucción con Temurin son idénticas a las actuales según SHA-256. Los árboles `servidor/src/main` y `contratos/src/main` también coinciden con la base.
+
+Al comparar los XML de la base reconstruida y de la entrega solo cambia la línea 205 de `ComposicionCitasAdministrativas.java`: las nuevas pruebas de integración llaman a `ConInformesImagenes.sesiones()`. Pasa de tres instrucciones sin cubrir a tres cubiertas y el numerador sube a 1919. El denominador de 2012 permanece estable. La cifra histórica de 1926/2020 del [catálogo de servidor](CU09-casos-prueba.md) procede de una ejecución anterior al commit de la base. La captura histórica muestra siete líneas adicionales en configuración y una en integración respecto al XML actual. Al faltar el XML y las clases de esa ejecución, no se puede atribuir esa diferencia a archivos o líneas concretos.
+
+### Procedimiento de MAN-08 y MAN-09 para contrastar sus resultados
+
+- **MAN-08.** Iniciar la demostración, entrar como `DNI-M1` con `prueba` y seleccionar la prueba que empieza sin informe. Introducir `RETENIDA` e incorporar. Volver de inmediato al área médica y reentrar en CU09 con la misma sesión, antes de tres segundos. Comprobar el aviso de espera y que las altas siguen deshabilitadas. La liberación es automática al cumplirse los tres segundos desde que el proveedor empieza a leer. Seleccionar de nuevo la prueba tras la recarga y usar **Actualizar**. Comprobar que aparece una única imagen nueva, abrirla y registrar el aviso de espera y el listado final. Si la escritura terminó antes de reentrar, reiniciar la demostración y repetir el recorrido.
+- **MAN-09.** Iniciar una instancia nueva de la demostración, entrar con las mismas credenciales y seleccionar la prueba sin informe. Introducir `FALLO` e incorporar. Comprobar el aviso de origen no disponible, que sigue abierta la sesión y que no se ha creado una imagen. Tras el primer fallo el proveedor se recupera automáticamente. Pulsar **Actualizar** y comprobar que el alta fallida sigue ausente. Seleccionar la prueba si procede y volver a introducir `FALLO` para incorporar explícitamente. Comprobar la aparición de una única imagen y abrirla. Capturar el aviso y el listado después de cada operación.
