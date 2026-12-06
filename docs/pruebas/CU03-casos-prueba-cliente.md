@@ -54,9 +54,17 @@
 | **CP-IN-02** | Prueba ajena en repositorio | Paciente intenta consultar detalle de prueba de otro paciente | El servidor deniega/devuelve vacío y la vista muestra error | Integración seguridad D-009 |
 
 ## 4. Trazabilidad y resultados reales
+- **Fecha de ejecución:** 07/12/2026
+- **Comando:** `mvn clean verify` → **BUILD SUCCESS** (0 fallos, 0 errores, 0 omitidos).
+- **Cobertura JaCoCo (clases propias CU03 cliente):**
+  - `VistaHistorialPruebasPaciente`: **136/136 líneas (100 %)**.
+  - `ControladorHistorialPruebasPaciente`: **73/78 líneas (93,59 %)**.
+  - **Total CU03 cliente:** **209/214 líneas (97,66 %)**.
+- **Demostración gráfica:** implementada en `DemoHistorialPruebasCu03` (entorno de pruebas, fuera de producción).
+
 | Caso(s) de prueba | Clase de test JUnit 6 | Resultado |
 |---|---|---|
-| CP-VI-01 .. CP-VI-04 | `VistaHistorialPruebasPacienteTest` | Pendiente de ejecución |
-| CP-CO-01 .. CP-CO-09 | `ControladorHistorialPruebasPacienteTest` | Pendiente de ejecución |
-| CP-NA-01 .. CP-NA-03 | `NavegadorHistorialPruebasPacienteTest` | Pendiente de ejecución |
-| CP-IN-01 .. CP-IN-02 | `HistorialPruebasCu03IntegracionTest` | Pendiente de ejecución |
+| CP-VI-01 .. CP-VI-04 | `VistaHistorialPruebasPacienteTest` | Superado (0 fallos, 0 errores) |
+| CP-CO-01 .. CP-CO-09 | `ControladorHistorialPruebasPacienteTest` | Superado (0 fallos, 0 errores) |
+| CP-NA-01 .. CP-NA-03 | `NavegadorHistorialPruebasPacienteTest` | Superado (0 fallos, 0 errores) |
+| CP-IN-01 .. CP-IN-02 | `HistorialPruebasCu03IntegracionTest` | Superado (0 fallos, 0 errores) |
