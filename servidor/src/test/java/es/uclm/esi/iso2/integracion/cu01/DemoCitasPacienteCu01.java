@@ -162,6 +162,8 @@ public final class DemoCitasPacienteCu01 {
 
         private void leerComandos() {
             System.out.println("Controles de prueba: expirar, retener, liberar");
+            // System.in pertenece al proceso. El hilo daemon termina al llegar a EOF o al salir de la JVM.
+            @SuppressWarnings("resource")
             var entrada = new Scanner(System.in);
             while (entrada.hasNextLine()) {
                 switch (entrada.nextLine().strip()) {
