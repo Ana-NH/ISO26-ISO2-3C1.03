@@ -4,6 +4,7 @@ import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.time.Clock;
+import java.time.ZoneId;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -12,6 +13,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 import es.uclm.esi.iso2.cliente.controlador.ControladorAutenticacion;
+import es.uclm.esi.iso2.cliente.controlador.ControladorConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.cliente.controlador.ControladorCitasPaciente;
 import es.uclm.esi.iso2.cliente.controlador.ControladorConfiguracionParametros;
 import es.uclm.esi.iso2.cliente.controlador.ControladorGestionCitasAdministrativas;
@@ -32,12 +34,14 @@ import es.uclm.esi.iso2.cliente.vista.VistaGestionIntegraciones;
 import es.uclm.esi.iso2.cliente.vista.VistaGestionListasEspera;
 import es.uclm.esi.iso2.cliente.vista.VistaGestionPacientes;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
+import es.uclm.esi.iso2.cliente.vista.VistaConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.cliente.vista.VistaRealizacionPruebas;
 import es.uclm.esi.iso2.cliente.vista.VistaInformesImagenes;
 import es.uclm.esi.iso2.cliente.vista.VistaSeguimientoPeriodico;
 import es.uclm.esi.iso2.cliente.vista.VistaSolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.contratos.AutenticacionSSO;
 import es.uclm.esi.iso2.contratos.CitasPaciente;
+import es.uclm.esi.iso2.contratos.ConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.contratos.GestionSesiones;
 import es.uclm.esi.iso2.contratos.GestionCitasAdministrativas;
 import es.uclm.esi.iso2.contratos.GestionIntegraciones;
@@ -68,6 +72,7 @@ public class AplicacionCliente {
         private final Function<String, GestionSeguimientoPeriodico> vincularSeguimiento;
         private final Function<String, GestionRealizacionPruebas> vincularRealizacion;
         private final Function<String, GestionInformesImagenes> vincularInformes;
+        private final Function<String, ConsultaSolicitudesAgendas> vincularConsulta;
 
         public AplicacionCliente(AutenticacionSSO autenticacion) {
                 this(exigirAutenticacion(autenticacion), null, null, null, null);
@@ -124,7 +129,7 @@ public class AplicacionCliente {
                         GestionAgendas gestionAgendas,
                         GestionCitasAdministrativas gestionCitas) {
                 this(autenticacion, gestionPacientes, gestionParametros, solicitudes, gestionIntegraciones,
-                                gestionAgendas, gestionCitas, null, null, null, null, null, null);
+                                gestionAgendas, gestionCitas, null, null, null, null, null, null, null);
         }
 
         private AplicacionCliente(AutenticacionSSO autenticacion,
@@ -135,7 +140,8 @@ public class AplicacionCliente {
                         Function<String, GestionListasEspera> vincularListasEspera,
                         Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
                         Function<String, GestionRealizacionPruebas> vincularRealizacion,
-                        Function<String, GestionInformesImagenes> vincularInformes) {
+                        Function<String, GestionInformesImagenes> vincularInformes,
+                        Function<String, ConsultaSolicitudesAgendas> vincularConsulta) {
                 this.autenticacion = autenticacion;
                 this.gestionPacientes = gestionPacientes;
                 this.gestionParametros = gestionParametros;
@@ -149,6 +155,7 @@ public class AplicacionCliente {
                 this.vincularSeguimiento = vincularSeguimiento;
                 this.vincularRealizacion = vincularRealizacion;
                 this.vincularInformes = vincularInformes;
+                this.vincularConsulta = vincularConsulta;
         }
 
         public static AplicacionCliente conSolicitudesMedico(
@@ -309,10 +316,26 @@ public class AplicacionCliente {
                         Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
                         Function<String, GestionRealizacionPruebas> vincularRealizacion,
                         Function<String, GestionInformesImagenes> vincularInformes) {
+                return conCitasPaciente(sesiones, vincularCitas, gestionCitas, solicitudes,
+                                pacientes, agendas, parametros, integraciones,
+                                vincularListasEspera, vincularSeguimiento,
+                                vincularRealizacion, vincularInformes, null);
+        }
+
+        /** El enlace de consulta habilita CU08 en la composicion autenticada. */
+        public static AplicacionCliente conCitasPaciente(GestionSesiones sesiones,
+                        Function<String, CitasPaciente> vincularCitas, GestionCitasAdministrativas gestionCitas,
+                        SolicitudPruebaDiagnostica solicitudes, GestionPacientes pacientes, GestionAgendas agendas,
+                        GestionParametrosSistema parametros, GestionIntegraciones integraciones,
+                        Function<String, GestionListasEspera> vincularListasEspera,
+                        Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+                        Function<String, GestionRealizacionPruebas> vincularRealizacion,
+                        Function<String, GestionInformesImagenes> vincularInformes,
+                        Function<String, ConsultaSolicitudesAgendas> vincularConsulta) {
                 return new AplicacionCliente(null, pacientes, parametros, solicitudes, integraciones,
                                 agendas, gestionCitas, Objects.requireNonNull(sesiones),
                                 Objects.requireNonNull(vincularCitas), vincularListasEspera, vincularSeguimiento,
-                                vincularRealizacion, vincularInformes);
+                                vincularRealizacion, vincularInformes, vincularConsulta);
         }
 
         private static AutenticacionSSO exigirAutenticacion(AutenticacionSSO autenticacion) {
@@ -355,7 +378,7 @@ public class AplicacionCliente {
                                 ? new ControladorAutenticacion(autenticacion, vistaInicioSesion, navegador)
                                 : new ControladorAutenticacion(sesiones, vincularCitas, vincularListasEspera,
                                                 vincularSeguimiento, vincularRealizacion, vincularInformes,
-                                                vistaInicioSesion, navegador);
+                                                vincularConsulta, vistaInicioSesion, navegador);
                 if (gestionPacientes != null) {
                         VistaGestionPacientes vistaPacientes = new VistaGestionPacientes();
                         ControladorGestionPacientes controladorPacientes = new ControladorGestionPacientes(
@@ -475,6 +498,23 @@ public class AplicacionCliente {
                         navegador.registrarInformesImagenes(vistaInformes,
                                         () -> controlador.getSesionActual().flatMap(controlador::informesDe).isPresent(),
                                         controladorInformes::activar, controladorInformes::desactivar,
+                                        controlador::cerrarSesion);
+                }
+                if (vincularConsulta != null) {
+                        var vistaConsulta = new VistaConsultaSolicitudesAgendas();
+                        var controladorConsulta = new ControladorConsultaSolicitudesAgendas(
+                                        vistaConsulta,
+                                        controlador::getSesionActual,
+                                        controlador::consultaDe,
+                                        Clock.system(ZoneId.of("Europe/Madrid")));
+                        controladorConsulta.iniciar();
+                        navegador.registrarConsultaSolicitudesAgendas(
+                                        vistaConsulta,
+                                        () -> controlador.getSesionActual()
+                                                        .filter(sesion -> sesion.rol() == Rol.MEDICO)
+                                                        .flatMap(controlador::consultaDe).isPresent(),
+                                        controladorConsulta::activar,
+                                        controladorConsulta::desactivar,
                                         controlador::cerrarSesion);
                 }
                 controlador.iniciar();
