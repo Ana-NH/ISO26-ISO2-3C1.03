@@ -73,6 +73,13 @@ public class SolicitudPrueba {
     public Prioridad getPrioridad() { return prioridad; }
     public LocalDateTime getFechaSolicitud() { return fechaSolicitud; }
 
+    public void cambiarPrioridad(Prioridad prioridad) {
+        if (prioridad == null) {
+            throw new IllegalArgumentException("La prioridad es obligatoria.");
+        }
+        this.prioridad = prioridad;
+    }
+
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }
 }

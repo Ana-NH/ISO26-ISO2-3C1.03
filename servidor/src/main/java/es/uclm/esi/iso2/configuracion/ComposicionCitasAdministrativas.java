@@ -1,29 +1,40 @@
 package es.uclm.esi.iso2.configuracion;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.Objects;
 import java.util.function.Predicate;
 
 import es.uclm.esi.iso2.contratos.CitasPaciente;
 import es.uclm.esi.iso2.contratos.GestionAgendas;
 import es.uclm.esi.iso2.contratos.GestionCitasAdministrativas;
+import es.uclm.esi.iso2.contratos.GestionListasEspera;
 import es.uclm.esi.iso2.contratos.GestionPacientes;
+import es.uclm.esi.iso2.contratos.GestionSeguimientoPeriodico;
 import es.uclm.esi.iso2.contratos.GestionSesiones;
 import es.uclm.esi.iso2.contratos.SolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.controlador.CitasPacienteAdaptador;
 import es.uclm.esi.iso2.controlador.GestionAgendasAdaptador;
 import es.uclm.esi.iso2.controlador.GestionCitasAdministrativasAdaptador;
+import es.uclm.esi.iso2.controlador.GestionListasEsperaAdaptador;
 import es.uclm.esi.iso2.controlador.GestionPacientesAdaptador;
+import es.uclm.esi.iso2.controlador.PrescripcionSeguimientoAdaptador;
 import es.uclm.esi.iso2.controlador.SolicitudPruebaDiagnosticaAdaptador;
 import es.uclm.esi.iso2.integracion.IdentidadMedico;
+import es.uclm.esi.iso2.integracion.ResolutorIdentidadProfesional;
 import es.uclm.esi.iso2.persistencia.RepositorioAgendasMedicos;
 import es.uclm.esi.iso2.persistencia.RepositorioCitas;
 import es.uclm.esi.iso2.persistencia.RepositorioPacientes;
+import es.uclm.esi.iso2.persistencia.RepositorioPrescripcionesSeguimiento;
 import es.uclm.esi.iso2.persistencia.RepositorioSolicitudesEnMemoria;
 import es.uclm.esi.iso2.servicio.GestionAgendasMedicosImpl;
 import es.uclm.esi.iso2.servicio.GestionCitasAdministrativoImpl;
 import es.uclm.esi.iso2.servicio.GestionCitasPacienteService;
 import es.uclm.esi.iso2.servicio.GestionPacientesAdministrativoImpl;
 import es.uclm.esi.iso2.servicio.OperacionesCitas;
+import es.uclm.esi.iso2.servicio.ProgramadorSeguimientoPeriodico;
+import es.uclm.esi.iso2.servicio.ServicioListasEspera;
+import es.uclm.esi.iso2.servicio.ServicioSeguimientoPeriodico;
 import es.uclm.esi.iso2.servicio.ServicioSesiones;
 import es.uclm.esi.iso2.servicio.ServicioSolicitudesMedico;
 
@@ -42,24 +53,47 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
         return new ConCitasPaciente(crearFlujo(identidadMedico, catalogoTiposPrueba), sesiones);
     }
 
+    /**
+     * Ensambla CU07 en el mismo flujo de citación. El entorno propietario llama
+     * a iniciar y cierra la composición al terminar.
+     *
+     * @param relojClinico reloj para las fechas del SESCAM, con zona Europe/Madrid en ejecución
+     */
+    public static ConSeguimientoPeriodico enMemoriaConSeguimientoPeriodico(IdentidadMedico identidadMedico,
+            Predicate<String> catalogoTiposPrueba, ServicioSesiones sesiones,
+            ResolutorIdentidadProfesional resolutor, Clock relojClinico, Duration frecuencia) {
+        Objects.requireNonNull(resolutor, "El resolutor de identidad profesional es obligatorio.");
+        var flujo = crearFlujo(identidadMedico, catalogoTiposPrueba);
+        var citasConSesiones = new ConCitasPaciente(flujo, sesiones);
+        var seguimiento = new ServicioSeguimientoPeriodico(new RepositorioPrescripcionesSeguimiento(),
+                flujo.repositorioSolicitudes(), relojClinico, flujo.servicioSolicitudes());
+        var programador = new ProgramadorSeguimientoPeriodico(seguimiento, frecuencia);
+        return new ConSeguimientoPeriodico(citasConSesiones, resolutor, seguimiento, programador);
+    }
+
     private static Flujo crearFlujo(IdentidadMedico identidadMedico, Predicate<String> catalogoTiposPrueba) {
         Objects.requireNonNull(identidadMedico);
         var pacientes = new RepositorioPacientes();
         var agendas = new RepositorioAgendasMedicos();
         var solicitudes = new RepositorioSolicitudesEnMemoria(pacientes, catalogoTiposPrueba);
         var operaciones = new OperacionesCitas(new RepositorioCitas(), solicitudes, agendas);
+        var servicioCitas = new GestionCitasAdministrativoImpl(operaciones, pacientes);
+        var servicioListasEspera = new ServicioListasEspera(solicitudes, servicioCitas);
+        var servicioSolicitudes = new ServicioSolicitudesMedico(solicitudes);
 
         var administrativa = new ComposicionCitasAdministrativas(
                 new GestionCitasAdministrativasAdaptador(
-                        new GestionCitasAdministrativoImpl(operaciones, pacientes)),
-                new SolicitudPruebaDiagnosticaAdaptador(new ServicioSolicitudesMedico(solicitudes), identidadMedico),
+                        servicioCitas),
+                new SolicitudPruebaDiagnosticaAdaptador(servicioSolicitudes, identidadMedico),
                 new GestionPacientesAdaptador(new GestionPacientesAdministrativoImpl(pacientes)),
                 new GestionAgendasAdaptador(new GestionAgendasMedicosImpl(agendas)));
         var servicioPaciente = new GestionCitasPacienteService(operaciones);
-        return new Flujo(administrativa, servicioPaciente);
+        return new Flujo(administrativa, servicioPaciente, servicioListasEspera, solicitudes, servicioSolicitudes);
     }
 
-    private record Flujo(ComposicionCitasAdministrativas administrativa, GestionCitasPacienteService paciente) {
+    private record Flujo(ComposicionCitasAdministrativas administrativa, GestionCitasPacienteService paciente,
+            ServicioListasEspera listasEspera, RepositorioSolicitudesEnMemoria repositorioSolicitudes,
+            ServicioSolicitudesMedico servicioSolicitudes) {
     }
 
     public static final class ConCitasPaciente {
@@ -81,6 +115,44 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
 
         public CitasPaciente citasPaciente(String referencia) {
             return new CitasPacienteAdaptador(flujo.paciente(), () -> sesiones.admitirPaciente(referencia));
+        }
+
+        public GestionListasEspera listasEspera(String referencia) {
+            return new GestionListasEsperaAdaptador(flujo.listasEspera(), sesiones, referencia);
+        }
+    }
+
+    public static final class ConSeguimientoPeriodico implements AutoCloseable {
+        private final ConCitasPaciente citasConSesiones;
+        private final ResolutorIdentidadProfesional resolutor;
+        private final ServicioSeguimientoPeriodico seguimiento;
+        private final ProgramadorSeguimientoPeriodico programador;
+
+        private ConSeguimientoPeriodico(ConCitasPaciente citasConSesiones, ResolutorIdentidadProfesional resolutor,
+                ServicioSeguimientoPeriodico seguimiento, ProgramadorSeguimientoPeriodico programador) {
+            this.citasConSesiones = citasConSesiones;
+            this.resolutor = resolutor;
+            this.seguimiento = seguimiento;
+            this.programador = programador;
+        }
+
+        public ConCitasPaciente citasConSesiones() {
+            return citasConSesiones;
+        }
+
+        public GestionSeguimientoPeriodico seguimientoPeriodico(String referenciaSesion) {
+            return new PrescripcionSeguimientoAdaptador(seguimiento, () -> citasConSesiones.sesiones
+                    .admitirMedico(referenciaSesion)
+                    .flatMap(resolutor::resolverIdMedicoAutorizado));
+        }
+
+        public void iniciar() {
+            programador.iniciar();
+        }
+
+        @Override
+        public void close() {
+            programador.close();
         }
     }
 }

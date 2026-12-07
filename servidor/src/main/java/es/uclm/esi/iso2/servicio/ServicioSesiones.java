@@ -87,6 +87,20 @@ public final class ServicioSesiones implements GestionSesiones {
      * afecta a llamadas nuevas. El monitor del registro se libera antes de acceder a citas.
      */
     public Optional<Principal> admitirPaciente(String referencia) {
+        return admitir(referencia, Rol.PACIENTE);
+    }
+
+    /** Admite operaciones administrativas mientras la sesión siga vigente. */
+    public boolean admitirAdministrativo(String referencia) {
+        return admitir(referencia, Rol.ADMINISTRATIVO).isPresent();
+    }
+
+    /** Devuelve el DNI autenticado de una sesión médica vigente. */
+    public Optional<String> admitirMedico(String referencia) {
+        return admitir(referencia, Rol.MEDICO).map(Principal::dni);
+    }
+
+    private Optional<Principal> admitir(String referencia, Rol rolRequerido) {
         if (!formatoValido(referencia)) {
             return Optional.empty();
         }
@@ -102,7 +116,7 @@ public final class ServicioSesiones implements GestionSesiones {
                 sesiones.remove(clave);
                 return Optional.empty();
             }
-            if (sesion.principal().rol() != Rol.PACIENTE) {
+            if (sesion.principal().rol() != rolRequerido) {
                 return Optional.empty();
             }
             sesiones.put(clave, new Sesion(sesion.principal(), sesion.creada(), reloj.instant(),

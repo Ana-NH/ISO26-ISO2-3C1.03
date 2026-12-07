@@ -9,12 +9,12 @@
     <parent>
         <groupId>es.uclm.esi.iso2</groupId>
         <artifactId>radiodiagnostico</artifactId>
-        <version>0.2.0</version>
+        <version>0.3.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
     <artifactId>servidor</artifactId>
-    <version>1.2.0</version>
+    <version>1.4.0</version>
 
     <dependencies>
         <dependency>
@@ -24,7 +24,7 @@
         <dependency>
             <groupId>es.uclm.esi.iso2</groupId>
             <artifactId>cliente</artifactId>
-            <version>1.8.0</version>
+            <version>1.10.0</version>
             <scope>test</scope>
         </dependency>
         <dependency>

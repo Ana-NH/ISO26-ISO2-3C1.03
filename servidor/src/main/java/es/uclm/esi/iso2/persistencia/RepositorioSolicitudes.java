@@ -20,4 +20,6 @@ public interface RepositorioSolicitudes {
     List<SolicitudPrueba> consultarPorMedico(String idMedico);
 
     List<SolicitudPrueba> consultarPorPacienteYEstado(String dniPaciente, String estado);
+
+    List<SolicitudPrueba> consultarPendientes();
 }

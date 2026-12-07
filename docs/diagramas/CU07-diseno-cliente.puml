@@ -1,0 +1,400 @@
+' RF07 - CU07 cliente #102 - servidor #99 - feature/CU07-cliente
+' Diseño preliminar sujeto a aprobación humana conforme a D-005.
+' Referencias: DECISIONS.md, CU07-diseno-servidor.puml,
+' CU15-diseno-cliente.puml y ../pruebas/CU06-casos-prueba-cliente.md.
+
+@startuml CU07-Cliente-Clases
+title CU07 - RF07 - Diseño del cliente Swing
+skinparam classAttributeIconSize 0
+hide empty members
+
+package cliente {
+  package vista {
+    class VistaSeguimientoPeriodico <<JPanel>> {
+      -dniPaciente : JTextField
+      -codigoTipoPrueba : JTextField
+      -indicacionClinica : JTextArea
+      -justificacion : JTextArea
+      -prioridad : ButtonGroup
+      -opcionesPrioridad : Map<PrioridadDto, JRadioButton>
+      -fechaInicio : JTextField
+      -intervalo : JTextField
+      -unidad : JComboBox<UnidadPeriodicidadDto>
+      -numeroPruebas : JTextField
+      -registrar : JButton
+      -limpiar : JButton
+      -mensaje : JTextArea
+      +leerFormulario() : EntradaFormulario
+      +alRegistrar(accion : Runnable) : void
+      +alLimpiar(accion : Runnable) : void
+      +limpiarFormulario() : void
+      +mostrarMensaje(texto : String, tipo : TipoMensaje) : void
+      +limpiarMensaje() : void
+      +actualizarControles(acceso : boolean, registroEnCurso : boolean) : void
+    }
+    class EntradaFormulario <<record público de la vista>> {
+      +dniPaciente : String
+      +codigoTipoPrueba : String
+      +indicacionClinica : String
+      +justificacion : String
+      +prioridad : PrioridadDto
+      +fechaInicio : String
+      +intervalo : String
+      +unidad : UnidadPeriodicidadDto
+      +numeroPruebas : String
+    }
+  }
+
+  package modelo {
+    class SesionUsuario <<record existente>> {
+      +rol : Rol
+    }
+    class EstadoSeguimientoPeriodico {
+      -mensaje : Mensaje [0..1]
+      +mensaje() : Optional<Mensaje>
+      +mostrarMensaje(texto : String, tipo : TipoMensaje) : void
+      +limpiar() : void
+    }
+    class Mensaje <<record público del estado>> {
+      +texto : String
+      +tipo : TipoMensaje
+    }
+    enum TipoMensaje <<público del estado>> {
+      INFORMACION
+      CONFIRMACION
+      VALIDACION
+      ERROR
+      RESULTADO_INCIERTO
+    }
+  }
+
+  package controlador {
+    class ControladorSeguimientoPeriodico {
+      -vista : VistaSeguimientoPeriodico
+      -estado : EstadoSeguimientoPeriodico
+      -sesionActual : Supplier<Optional<SesionUsuario>>
+      -seguimientoDe : Function<SesionUsuario, Optional<GestionSeguimientoPeriodico>>
+      -accesoTerminado : BiConsumer<SesionUsuario, Boolean>
+      -sesionesOcupadas : Set<SesionUsuario>
+      -activo : Contexto [0..1]
+      -iniciado : boolean
+      +ControladorSeguimientoPeriodico(vista : VistaSeguimientoPeriodico, sesionActual : Supplier<Optional<SesionUsuario>>, seguimientoDe : Function<SesionUsuario, Optional<GestionSeguimientoPeriodico>>, accesoTerminado : BiConsumer<SesionUsuario, Boolean>)
+      +iniciar() : void
+      +activar() : void
+      +desactivar() : void
+      -registrar() : void
+      -limpiar() : void
+      -validarYConvertir(entrada : EntradaFormulario) : DatosPrescripcionSeguimientoDto
+      -ejecutarRegistro(contexto : Contexto, datos : DatosPrescripcionSeguimientoDto) : void
+      -vigente(contexto : Contexto) : boolean
+      -actualizarControles() : void
+    }
+    class Contexto <<record privado>> {
+      +sesion : SesionUsuario
+      +contrato : GestionSeguimientoPeriodico
+    }
+    class ControladorAutenticacion <<ampliar>> {
+      -vincularSeguimiento : Function<String, GestionSeguimientoPeriodico> [0..1]
+      -acceso : Acceso [0..1]
+      +ControladorAutenticacion(sesiones : GestionSesiones, vincularCitas : Function<String, CitasPaciente>, vincularListasEspera : Function<String, GestionListasEspera>, vincularSeguimiento : Function<String, GestionSeguimientoPeriodico>, vista : VistaInicioSesion, navegador : NavegadorAplicacion)
+      +getSesionActual() : Optional<SesionUsuario>
+      +seguimientoDe(sesion : SesionUsuario) : Optional<GestionSeguimientoPeriodico>
+      +accesoAutenticadoTerminado(sesion : SesionUsuario, operacionCompletada : boolean) : void
+      +cerrarSesion() : void
+    }
+    class Acceso <<record privado ampliado>> {
+      +usuario : SesionUsuario
+      +referencia : String [0..1]
+      +citas : CitasPaciente [0..1]
+      +listasEspera : GestionListasEspera [0..1]
+      +seguimiento : GestionSeguimientoPeriodico [0..1]
+    }
+  }
+
+  package navegacion {
+    class NavegadorAplicacion <<ampliar>> {
+      -accionesMedico : JPanel
+      -tarjetaActual : String
+      -alSalirSeguimiento : Runnable [0..1]
+      -actualizarOpcionSeguimiento : Runnable [0..1]
+      +registrarSeguimientoPeriodico(vista : VistaSeguimientoPeriodico, accesoMedico : BooleanSupplier, alEntrar : Runnable, alSalir : Runnable, cerrarSesion : Runnable) : void
+      +mostrarVistaSegunRol(rol : Rol) : boolean
+      +mostrarInicioSesion() : void
+      +registrarCierreSesion(cerrar : Runnable) : void
+      -mostrarTarjeta(nombre : String) : void
+    }
+  }
+
+  package configuracion {
+    class AplicacionCliente <<ampliar>> {
+      -vincularSeguimiento : Function<String, GestionSeguimientoPeriodico> [0..1]
+      {static} +conCitasPaciente(sesiones : GestionSesiones, vincularCitas : Function<String, CitasPaciente>, gestionCitas : GestionCitasAdministrativas, solicitudes : SolicitudPruebaDiagnostica, pacientes : GestionPacientes, agendas : GestionAgendas, parametros : GestionParametrosSistema, integraciones : GestionIntegraciones, vincularListasEspera : Function<String, GestionListasEspera>, vincularSeguimiento : Function<String, GestionSeguimientoPeriodico>) : AplicacionCliente
+      -crearInterfaz() : InterfazCliente
+    }
+  }
+}
+
+package contratos {
+  interface GestionSesiones <<existente>> {
+    +abrirSesion(dni : String, contrasena : String) : Optional<SesionAutenticadaDto>
+    +cerrarSesion(referencia : String) : void
+  }
+  interface GestionSeguimientoPeriodico <<existente>> {
+    +prescribirSeguimientoPeriodico(datos : DatosPrescripcionSeguimientoDto) : PrescripcionSeguimientoDto
+  }
+  class DatosPrescripcionSeguimientoDto <<record existente>>
+  class PrescripcionSeguimientoDto <<record existente>> {
+    +idPrescripcion : String
+  }
+  enum PrioridadDto <<existente>> {
+    URGENTE
+    PREFERENTE
+    ORDINARIO
+  }
+  enum UnidadPeriodicidadDto <<existente>> {
+    DIAS
+    SEMANAS
+    MESES
+  }
+}
+
+AplicacionCliente ..> ControladorAutenticacion : inyecta el enlace opcional
+AplicacionCliente ..> ControladorSeguimientoPeriodico : compone si hay enlace
+AplicacionCliente ..> NavegadorAplicacion : registra la tarjeta
+NavegadorAplicacion --> VistaSeguimientoPeriodico : aloja en la ventana común
+ControladorAutenticacion *-- Acceso
+ControladorAutenticacion --> GestionSesiones
+Acceso --> SesionUsuario
+Acceso --> GestionSeguimientoPeriodico
+ControladorSeguimientoPeriodico --> VistaSeguimientoPeriodico
+ControladorSeguimientoPeriodico *-- EstadoSeguimientoPeriodico
+ControladorSeguimientoPeriodico *-- Contexto
+Contexto --> SesionUsuario
+Contexto --> GestionSeguimientoPeriodico
+VistaSeguimientoPeriodico ..> EntradaFormulario : lee los campos
+VistaSeguimientoPeriodico ..> TipoMensaje : presenta
+EstadoSeguimientoPeriodico *-- Mensaje
+Mensaje --> TipoMensaje
+EntradaFormulario ..> PrioridadDto
+EntradaFormulario ..> UnidadPeriodicidadDto
+ControladorSeguimientoPeriodico ..> DatosPrescripcionSeguimientoDto : construye
+ControladorSeguimientoPeriodico ..> PrescripcionSeguimientoDto : procesa
+GestionSeguimientoPeriodico ..> DatosPrescripcionSeguimientoDto
+GestionSeguimientoPeriodico ..> PrescripcionSeguimientoDto
+
+note right of VistaSeguimientoPeriodico
+  Fecha visible en formato AAAA-MM-DD.
+  Registrar prescripción, Limpiar y área de mensajes.
+  El navegador aporta Volver al área del médico y Cerrar sesión.
+  AplicacionCliente pasa ControladorAutenticacion::cerrarSesion
+  como callback del botón de la tarjeta, siguiendo CU01.
+  Distribución visual según los formularios CU06 y CU15.
+end note
+
+note right of EstadoSeguimientoPeriodico
+  Guarda solo el mensaje visible de la entrada activa.
+  El acceso y la ocupación se derivan en el controlador.
+  El DTO de entrada viaja como captura inmutable por envío.
+end note
+
+note bottom of AplicacionCliente
+  Se conservan las factorías y constructores anteriores.
+  Integración y demostración futuras bajo servidor/src/test/java.
+  AplicacionCliente recibe contratos y servidor::seguimientoPeriodico
+  de ComposicionCitasAdministrativas.ConSeguimientoPeriodico,
+  con ServicioSesiones, programador y repositorios en memoria reales.
+  El propietario mantiene abierta la composición, llama a iniciar()
+  y ejecuta close() fuera del EDT al terminar.
+end note
+@enduml
+
+@startuml CU07-Cliente-Acceso
+title CU07 - Autenticación y navegación
+
+actor "Médico" as Medico
+participant "Inicio de sesión" as Inicio
+participant ControladorAutenticacion as Autenticacion
+participant "SwingWorker de acceso" as Worker
+participant GestionSesiones as Sesiones
+participant "Enlace de contrato" as Enlace
+participant NavegadorAplicacion as Navegador
+participant "Panel común de acciones médicas" as Area
+participant ControladorSeguimientoPeriodico as Seguimiento
+
+Medico -> Inicio : introducir DNI y contraseña
+Inicio -> Autenticacion : solicitar autenticación (EDT)
+Autenticacion -> Worker : iniciar intento
+Worker -> Sesiones : abrirSesion(dni, contrasena) fuera del EDT
+Sesiones --> Worker : sesión con rol y referencia opaca o ausencia
+alt Sesión emitida
+  opt Rol MEDICO y enlace CU07 configurado
+    Worker -> Enlace : aplicar(referencia)
+    Enlace --> Worker : GestionSeguimientoPeriodico ligado a la sesión
+  end
+  Worker --> Autenticacion : resultado en done() (EDT)
+  alt Intento vigente y enlace correcto si corresponde
+    Autenticacion -> Autenticacion : guardar Acceso activo con el contrato opcional
+    Autenticacion -> Navegador : mostrarVistaSegunRol(rol)
+    opt Área médica
+      Navegador -> Area : mostrar CU06 si está registrado\ny habilitar CU07 si seguimientoDe(sesionActual) está presente
+      Medico -> Area : Prescribir seguimiento periódico
+      Area -> Navegador : solicitar entrada a CU07
+      alt Tarjeta médica activa y contrato disponible
+        Navegador -> Seguimiento : activar() con contexto nuevo
+        Navegador -> Navegador : mostrar tarjeta CU07
+        opt Volver al área del médico
+          Medico -> Navegador : Volver
+          Navegador -> Seguimiento : desactivar()
+          Navegador -> Area : mostrar área médica
+        end
+      else Acceso ausente
+        Navegador -> Area : impedir la entrada
+      end
+    end
+  else Intento obsoleto o fallo de enlace
+    Autenticacion -> Autenticacion : descartar el acceso y revocar la referencia emitida\nsegún el flujo común, fuera del EDT
+  end
+else Sesión ausente
+  Worker --> Autenticacion : credenciales rechazadas (EDT)
+  Autenticacion -> Inicio : mostrar error de autenticación
+end
+
+opt Cerrar sesión con acceso activo
+  Medico -> Autenticacion : cerrarSesion() desde la acción común
+  Autenticacion -> Autenticacion : limpiar Acceso e invalidar el intento
+  Autenticacion -> Navegador : mostrarInicioSesion()
+  opt CU07 visible
+    Navegador -> Seguimiento : desactivar()
+  end
+  Autenticacion -> Worker : revocar acceso anterior
+  Worker -> Sesiones : cerrarSesion(referencia) fuera del EDT
+end
+
+note over Autenticacion, Seguimiento
+  seguimientoDe compara la instancia de SesionUsuario.
+  La vista recibe datos del formulario y mensajes.
+  La referencia queda en Acceso; idMedico se resuelve en servidor.
+end note
+@enduml
+
+@startuml CU07-Cliente-Registro
+title CU07 - Registro de la prescripción
+
+actor "Médico" as Medico
+participant VistaSeguimientoPeriodico as Vista
+participant ControladorSeguimientoPeriodico as Controlador
+participant EstadoSeguimientoPeriodico as Estado
+participant ControladorAutenticacion as Autenticacion
+participant "SwingWorker de registro" as Worker
+participant GestionSeguimientoPeriodico as Contrato
+
+Medico -> Vista : Registrar prescripción
+Vista -> Controlador : registrar() (EDT)
+alt Contexto inválido o sesión ya ocupada
+  Controlador -> Controlador : descartar pulsación
+else Contexto vigente y disponible
+  Controlador -> Vista : leerFormulario()
+  Vista --> Controlador : EntradaFormulario
+  Controlador -> Controlador : validar presencia y selecciones; convertir fecha\ny enteros positivos representables
+  alt Formulario inválido
+    Controlador -> Estado : mostrarMensaje(texto, VALIDACION)
+    Controlador -> Vista : conservar campos y mostrar validación
+  else Formulario válido
+    Controlador -> Controlador : construir DatosPrescripcionSeguimientoDto\ny marcar ocupada la sesión capturada
+    Controlador -> Vista : inhabilitar edición, registro y limpieza
+    Controlador -> Worker : ejecutar con contexto y DTO capturados
+    Worker -> Contrato : prescribirSeguimientoPeriodico(datos) fuera del EDT
+    note right of Contrato
+      El servidor verifica autorización profesional, existencia
+      de paciente y tipo y validez de las fechas clínicas.
+      El cliente usa la fecha solo como dato de entrada.
+    end note
+    Contrato --> Worker : resultado o excepción
+    Worker --> Controlador : done() en el EDT
+    Controlador -> Controlador : liberar ocupación de la sesión capturada
+    alt SecurityException y sesión capturada aún activa
+      Controlador -> Autenticacion : accesoAutenticadoTerminado(sesion, false)
+      note right of Autenticacion
+        El cierre común desactiva la tarjeta, limpia
+        el acceso y revoca la referencia.
+        Se aplica también tras reentrada en la misma sesión.
+      end note
+    else Contexto obsoleto
+      opt Reentrada en CU07 con la misma sesión
+        Controlador -> Vista : recalcular habilitación
+      end
+    else Respuesta vigente
+      alt Identificador de prescripción válido
+        Controlador -> Estado : mostrarMensaje(id y confirmación, CONFIRMACION)
+        Controlador -> Vista : limpiar y confirmar registro del plan
+      else IllegalArgumentException
+        Controlador -> Estado : mostrarMensaje(rechazo, VALIDACION)
+        Controlador -> Vista : conservar los datos
+      else Fallo técnico o respuesta incompleta
+        Controlador -> Estado : mostrarMensaje(resultado incierto, RESULTADO_INCIERTO)
+        Controlador -> Vista : conservar datos y advertir del posible duplicado
+      end
+      Controlador -> Vista : mostrar mensaje y recalcular habilitación
+    end
+  end
+end
+
+note over Estado, Contrato
+  La confirmación acredita únicamente el registro del plan.
+  Un fallo técnico puede ocurrir después de guardar.
+  El flujo carece de reintentos automáticos.
+end note
+@enduml
+
+@startuml CU07-Cliente-Estados
+title CU07 - Estados de presentación y operaciones pendientes
+
+state "Vista inactiva" as Inactiva
+state "Vista activa" as Activa {
+  state "Edición" as Edicion
+  state "Registro en curso" as EnCurso
+  state "Reentrada en espera" as Espera
+  state "Plan registrado" as Registrado
+  state "Entrada o registro rechazado" as Rechazado
+  state "Resultado incierto" as Incierto
+}
+
+[*] --> Inactiva
+Inactiva --> Edicion : activar [sesión médica vinculada y libre]
+Inactiva --> Espera : activar [misma sesión ocupada]
+Edicion --> Rechazado : registrar [formato inválido]
+Edicion --> EnCurso : registrar [formato válido] / ocupar sesión
+EnCurso --> Registrado : éxito vigente / liberar y limpiar campos
+EnCurso --> Rechazado : rechazo vigente / liberar y conservar campos
+EnCurso --> Incierto : fallo técnico vigente / liberar y avisar
+Espera --> Edicion : respuesta anterior / liberar y habilitar
+Rechazado --> Edicion : limpiar
+Incierto --> Edicion : limpiar
+Registrado --> Edicion : limpiar
+Registrado --> Rechazado : registrar [formato inválido]
+Registrado --> EnCurso : registrar [formato válido] / ocupar sesión
+Rechazado --> Rechazado : registrar [formato inválido]
+Rechazado --> EnCurso : registrar [formato válido] / ocupar sesión
+Incierto --> Rechazado : registrar [formato inválido]
+Incierto --> EnCurso : nuevo envío explícito [formato válido] / ocupar sesión
+Activa --> Inactiva : salir / invalidar contexto y limpiar formulario y mensaje
+Activa --> Inactiva : denegación de la sesión actual / cierre común
+
+note right of Activa
+  Son estados derivados del contexto, la ocupación y el mensaje.
+  Cada activación crea un Contexto nuevo; vigente usa identidad.
+  El conjunto de ocupación usa IdentityHashMap para SesionUsuario.
+  Una pulsación durante EnCurso o Espera no genera un envío.
+  Editar campos conserva el mensaje hasta limpiar, realizar
+  un nuevo registro o abandonar la pantalla.
+end note
+
+note right of Inactiva
+  Salir conserva la ocupación hasta done().
+  done() siempre libera la instancia de sesión capturada.
+  Una respuesta antigua solo puede habilitar una reentrada
+  de la misma sesión; jamás modifica la vista de otra sesión.
+  SecurityException termina el acceso solo si la sesión sigue activa.
+  Cancelar un SwingWorker no cancela un alta en el servidor.
+end note
+@enduml

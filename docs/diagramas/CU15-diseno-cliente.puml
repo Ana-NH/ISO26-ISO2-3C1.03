@@ -1,0 +1,396 @@
+' Diseño aprobado de RF15 / CU15. Referencias: CU01-diseno-cliente.puml y CU15-diseno-servidor.puml.
+
+@startuml CU15-clases-cliente
+title CU15 - RF15 - Diseño del cliente Swing
+skinparam classAttributeIconSize 0
+skinparam nodesep 20
+hide empty members
+
+package "cliente" {
+  package "configuracion" {
+    class AplicacionCliente {
+      {static} +conCitasPaciente(..., vincularListasEspera) : AplicacionCliente
+      -crearInterfaz()
+    }
+  }
+
+  package "navegacion" {
+    class NavegadorAplicacion {
+      -gestorTarjetas : CardLayout
+      -tarjetaActual : String
+      -alSalirGestionListasEspera : Runnable
+      +registrarGestionListasEspera(vista, accesoAdministrativo, alEntrar, alSalir)
+      +mostrarVistaSegunRol(rol : Rol) : boolean
+      +mostrarInicioSesion()
+    }
+  }
+
+  package "controlador" {
+    class ControladorAutenticacion {
+      +getSesionActual() : Optional<SesionUsuario>
+      +listasEsperaDe(sesion : SesionUsuario) : Optional<GestionListasEspera>
+      +accesoAutenticadoTerminado(sesion : SesionUsuario, operacionCompletada : boolean)
+      +accesoCitasTerminado(sesion : SesionUsuario, operacionCompletada : boolean)
+      +cerrarSesion()
+      +cerrarAplicacion(salir : Runnable)
+    }
+
+    class Acceso <<privado>> {
+      -usuario : SesionUsuario
+      -referencia : String
+      -citas : CitasPaciente [0..1]
+      -listasEspera : GestionListasEspera [0..1]
+    }
+
+    class ControladorGestionListasEspera {
+      +ControladorGestionListasEspera(vista, sesionActual, listasEsperaDe, accesoTerminado)
+      +iniciar()
+      +activar()
+      +desactivar()
+    }
+  }
+
+  package "vista" {
+    class VistaInicioSesion <<JPanel>>
+    class VistaGestionListasEspera <<JPanel>> {
+      +leerIdMedico() : String
+      +leerFecha() : String
+      +mostrarSolicitudes(solicitudes : List<SolicitudPendienteDto>)
+      +mostrarHuecos(huecos : List<HuecoAgendaDto>)
+      +mostrarMensaje(mensaje)
+      +limpiar()
+    }
+  }
+
+  package "modelo" {
+    class SesionUsuario <<record>> {
+      +rol : Rol
+    }
+
+    class EstadoGestionListasEspera {
+      -solicitudes : List<SolicitudPendienteDto>
+      -agenda : AgendaConsultada [0..1]
+      +limpiar()
+    }
+
+    class AgendaConsultada <<record>> {
+      +idMedico : String
+      +fecha : LocalDate
+      +huecos : List<HuecoAgendaDto>
+    }
+  }
+}
+
+package "contratos" {
+  interface AutenticacionSSO
+  interface GestionSesiones {
+    +abrirSesion(dni : String, contrasena : String) : Optional<SesionAutenticadaDto>
+    +cerrarSesion(referencia : String) : void
+  }
+  class SesionAutenticadaDto <<record>>
+  enum Rol
+  interface CitasPaciente
+
+  interface GestionListasEspera {
+    +consultarListaEspera() : List<SolicitudPendienteDto>
+    +cambiarPrioridad(idSolicitud : String, prioridad : PrioridadDto) : void
+    +consultarHuecosDisponibles(idMedico : String, fecha : LocalDate) : List<HuecoAgendaDto>
+    +asignarHueco(idSolicitud : String, idHueco : String) : CitaDto
+  }
+  class SolicitudPendienteDto <<record>>
+  enum PrioridadDto {
+    URGENTE
+    PREFERENTE
+    ORDINARIO
+  }
+  class HuecoAgendaDto <<record>>
+  class CitaDto <<record>>
+}
+
+package "Java 21" {
+  class SwingWorker
+  interface "Function<String, GestionListasEspera>" as VincularListasEspera
+}
+
+AplicacionCliente ..> ControladorAutenticacion : inyecta sesiones y enlace de CU15
+AplicacionCliente ..> NavegadorAplicacion : compone
+AplicacionCliente ..> ControladorGestionListasEspera : compone al configurar CU15
+AplicacionCliente ..> VincularListasEspera : recibe del ensamblaje
+NavegadorAplicacion --> VistaInicioSesion : tarjeta de CU00
+NavegadorAplicacion --> VistaGestionListasEspera : tarjeta administrativa
+ControladorAutenticacion --> VistaInicioSesion
+ControladorAutenticacion --> NavegadorAplicacion
+ControladorAutenticacion --> AutenticacionSSO : composición por rol
+ControladorAutenticacion --> GestionSesiones : composición autenticada
+ControladorAutenticacion --> VincularListasEspera : enlaza al administrativo
+ControladorAutenticacion *-- Acceso
+ControladorAutenticacion ..> SwingWorker : apertura y revocación
+GestionSesiones ..> SesionAutenticadaDto
+SesionUsuario --> Rol
+Acceso --> SesionUsuario : instancia de la sesión actual
+Acceso --> CitasPaciente : acceso de CU01
+Acceso --> GestionListasEspera : acceso de CU15
+VincularListasEspera ..> GestionListasEspera
+
+ControladorGestionListasEspera ..> ControladorAutenticacion : callbacks inyectados de CU00
+ControladorGestionListasEspera --> VistaGestionListasEspera : eventos y presentación
+ControladorGestionListasEspera *-- EstadoGestionListasEspera
+ControladorGestionListasEspera ..> GestionListasEspera : operaciones de la sesión actual
+ControladorGestionListasEspera ..> SwingWorker : operaciones fuera del EDT
+EstadoGestionListasEspera --> SolicitudPendienteDto : conserva el orden recibido
+EstadoGestionListasEspera *-- AgendaConsultada
+AgendaConsultada --> HuecoAgendaDto
+VistaGestionListasEspera ..> PrioridadDto : selector de prioridad
+GestionListasEspera ..> SolicitudPendienteDto
+GestionListasEspera ..> PrioridadDto
+GestionListasEspera ..> HuecoAgendaDto
+GestionListasEspera ..> CitaDto
+
+note right of VincularListasEspera
+  La composición en una JVM suministra servidor::listasEspera
+  desde ComposicionCitasAdministrativas.ConCitasPaciente.
+  Cliente y servidor dependen de contratos en producción.
+  La composición conjunta se verifica en servidor con alcance test.
+end note
+
+note right of ControladorGestionListasEspera
+  Cada trabajo captura la instancia de sesión y la activación del panel.
+  doInBackground invoca el contrato. done valida el contexto y actualiza
+  controles, mensajes y modelo en el EDT.
+end note
+@enduml
+
+@startuml CU15-acceso-consulta-inicial
+title CU15 - Acceso autenticado y consulta inicial
+actor Administrativo
+box "Cliente Swing - EDT"
+  participant "VistaInicioSesion" as Inicio
+  participant "ControladorAutenticacion" as Login
+  participant "NavegadorAplicacion" as Nav
+  participant "ControladorGestionListasEspera" as Control
+  participant "VistaGestionListasEspera" as Vista
+end box
+participant "SwingWorker de acceso" as WorkerAcceso
+participant "SwingWorker de revocación" as WorkerCierre
+participant "SwingWorker de consulta" as WorkerConsulta
+participant GestionSesiones as Sesiones
+participant "Enlace servidor::listasEspera" as Enlace
+participant "GestionListasEspera\nvinculado a la sesión" as Listas
+
+Administrativo -> Inicio : enviar credenciales
+Inicio -> Login : solicitar autenticación de CU00
+Login ->> WorkerAcceso : execute()
+WorkerAcceso -> Sesiones : abrirSesion(dni, contraseña)
+Sesiones --> WorkerAcceso : sesión emitida, credenciales rechazadas o fallo
+opt Sesión emitida con rol ADMINISTRATIVO y CU15 configurado
+  WorkerAcceso -> Enlace : apply(referencia)
+  Enlace --> WorkerAcceso : contrato vinculado o fallo de enlace
+  opt Fallo al vincular una referencia emitida
+    WorkerAcceso -> Sesiones : cerrarSesion(referencia)
+    Sesiones --> WorkerAcceso : revocación o fallo técnico
+  end
+end
+WorkerAcceso -->> Login : done() en EDT con el contexto del intento
+alt Intento de login obsoleto
+  opt El intento devolvió un acceso sin instalar
+    Login ->> WorkerCierre : execute() con la referencia devuelta
+    WorkerCierre -> Sesiones : cerrarSesion(referencia)
+  end
+else Credenciales rechazadas o fallo de apertura o enlace de un intento vigente
+  Login -> Inicio : mostrar mensaje del inicio de sesión común
+else Sesión emitida e intento vigente
+  Login -> Login : instalar el contexto privado Acceso
+  Login -> Nav : mostrarVistaSegunRol(rol)
+  opt Área administrativa visible y contrato de CU15 vinculado
+    Administrativo -> Nav : Listas de espera
+    Nav -> Control : activar()
+    Control -> Login : listasEsperaDe(sesionActual)
+    Login --> Control : contrato de la instancia de sesión actual
+    Control -> Vista : preparar el panel y mostrar carga
+    Control ->> WorkerConsulta : execute() con sesión y activación capturadas
+    Nav -> Nav : mostrar tarjeta de CU15
+    WorkerConsulta -> Listas : consultarListaEspera()
+    Listas --> WorkerConsulta : lista ordenada o excepción
+    WorkerConsulta -->> Control : done() en EDT con el resultado
+    alt Sesión o activación obsoleta
+      Control -> Control : descartar respuesta
+    else SecurityException de la sesión actual
+      Control -> Login : accesoAutenticadoTerminado(sesion, false)
+    else Fallo técnico
+      Control -> Vista : mostrar error y habilitar nueva consulta
+    else Consulta completada
+      Control -> Vista : mostrar solicitudes en el orden recibido o lista vacía
+    end
+  end
+end
+
+opt Salida de la tarjeta de CU15
+  alt Volver con acceso local vigente
+    Administrativo -> Nav : Volver al área administrativa
+    Nav -> Nav : seleccionar el destino ADMINISTRATIVO
+  else Cierre, denegación de acceso vigente o Volver con acceso invalidado
+    Nav -> Nav : seleccionar el formulario común
+  end
+  Nav -> Control : desactivar() al salir de la tarjeta
+  Control -> Control : invalidar la activación y limpiar el modelo
+  Control -> Vista : limpiar tablas, selección y mensajes
+  Nav -> Nav : mostrar el destino seleccionado
+end
+note over Nav, Control
+  Volver conserva el acceso local y muestra el área administrativa.
+  Una denegación vigente vuelve al formulario de CU00 por el cierre común.
+  CU00 retira el acceso local y programa la revocación fuera del EDT.
+end note
+@enduml
+
+@startuml CU15-cambio-prioridad
+title CU15 - Cambio de prioridad y actualización de pendientes
+actor Administrativo
+box "Cliente Swing - EDT"
+  participant "VistaGestionListasEspera" as Vista
+  participant "ControladorGestionListasEspera" as Control
+  participant "ControladorAutenticacion" as Login
+end box
+participant SwingWorker as Worker
+participant "GestionListasEspera\nvinculado a la sesión" as Listas
+
+Administrativo -> Vista : seleccionar solicitud y prioridad y pulsar Cambiar prioridad
+Vista -> Control : acción con la selección actual
+alt Sesión o activación no vigente, u operación en curso
+  Control -> Control : omitir la acción
+else Falta una solicitud o una prioridad
+  Control -> Vista : mostrar validación y conservar las selecciones disponibles
+else Entrada válida
+  Control -> Vista : deshabilitar escrituras mientras se procesa la petición
+  Control ->> Worker : execute() con idSolicitud, prioridad y contexto capturados
+  Worker -> Listas : cambiarPrioridad(idSolicitud, prioridad)
+  alt Cambio persistido
+    Listas --> Worker : finalización de la escritura
+    Worker -> Listas : consultarListaEspera()
+    Listas --> Worker : lista ordenada o excepción de recarga
+  else Rechazo de negocio, denegación de sesión o fallo técnico
+    Listas --> Worker : excepción de escritura
+  end
+  Worker -->> Control : done() en EDT con resultados de escritura y recarga
+  alt Sesión o activación obsoleta
+    Control -> Control : descartar respuesta
+  else SecurityException al escribir o al recargar
+    Control -> Login : accesoAutenticadoTerminado(sesion, cambioConfirmado)
+  else Rechazo de negocio o fallo técnico al escribir
+    Control -> Vista : mostrar el error correspondiente
+  else Cambio confirmado y fallo técnico de recarga
+    Control -> Control : invalidar la lista y su selección
+    Control -> Vista : confirmar el cambio e informar del fallo de recarga
+  else Cambio y recarga completados
+    Control -> Control : guardar los pendientes en el orden recibido
+    Control -> Vista : mostrar la lista actualizada y confirmar el cambio
+  end
+end
+@enduml
+
+@startuml CU15-consulta-huecos
+title CU15 - Consulta de huecos disponibles
+actor Administrativo
+box "Cliente Swing - EDT"
+  participant "VistaGestionListasEspera" as Vista
+  participant "ControladorGestionListasEspera" as Control
+  participant "ControladorAutenticacion" as Login
+end box
+participant SwingWorker as Worker
+participant "GestionListasEspera\nvinculado a la sesión" as Listas
+
+opt Cambia el ID de médico o la fecha
+  Administrativo -> Vista : editar el criterio de agenda
+  Vista -> Control : cambio de criterio
+  Control -> Control : invalidar la agenda consultada y la selección de hueco
+  Control -> Vista : limpiar los huecos y deshabilitar Asignar hueco
+end
+Administrativo -> Vista : pulsar Consultar huecos
+Vista -> Control : ID de médico y fecha del formulario
+alt Sesión o activación no vigente, u operación en curso
+  Control -> Control : omitir la acción
+else ID de médico en blanco o fecha ausente o inválida
+  Control -> Vista : mostrar la validación del formulario
+else Entrada válida
+  Control -> Vista : mostrar carga
+  Control ->> Worker : execute() con criterio y contexto capturados
+  Worker -> Listas : consultarHuecosDisponibles(idMedico, fecha)
+  Listas --> Worker : huecos disponibles o excepción
+  Worker -->> Control : done() en EDT con el resultado
+  alt Sesión o activación obsoleta
+    Control -> Control : descartar respuesta
+  else SecurityException de la sesión actual
+    Control -> Login : accesoAutenticadoTerminado(sesion, false)
+  else Criterio de consulta invalidado desde el envío
+    Control -> Control : descartar la respuesta de ese criterio
+  else Rechazo de negocio o fallo técnico
+    Control -> Control : invalidar la agenda y la selección
+    Control -> Vista : mostrar error y permitir volver a consultar
+  else Consulta completada
+    Control -> Control : guardar la agenda asociada al médico y la fecha
+    Control -> Vista : mostrar los huecos recibidos o informar de que no hay disponibles
+  end
+end
+@enduml
+
+@startuml CU15-asignacion-hueco
+title CU15 - Asignación de hueco y actualización de la pantalla
+actor Administrativo
+box "Cliente Swing - EDT"
+  participant "VistaGestionListasEspera" as Vista
+  participant "ControladorGestionListasEspera" as Control
+  participant "ControladorAutenticacion" as Login
+end box
+participant SwingWorker as Worker
+participant "GestionListasEspera\nvinculado a la sesión" as Listas
+
+Administrativo -> Vista : seleccionar solicitud y hueco y pulsar Asignar hueco
+Vista -> Control : acción con las dos selecciones
+alt Sesión o activación no vigente, u operación en curso
+  Control -> Control : omitir la acción
+else Falta una selección o el hueco pertenece a una agenda invalidada
+  Control -> Vista : pedir una solicitud y un hueco de la consulta actual
+else Selecciones válidas en el panel
+  Control -> Vista : deshabilitar escrituras mientras se procesa la petición
+  Control ->> Worker : execute() con IDs, criterio de agenda y contexto capturados
+  Worker -> Listas : asignarHueco(idSolicitud, idHueco)
+  note right of Listas
+    El servidor revalida la disponibilidad y delega en CU13.
+    Si la asignación prospera, crea la cita, pasa la solicitud
+    a citada y ocupa el hueco.
+  end note
+  alt Asignación confirmada
+    Listas --> Worker : CitaDto
+    Worker -> Listas : consultarListaEspera()
+    Listas --> Worker : pendientes actualizados o excepción de recarga
+    opt La recarga de pendientes no denegó el acceso
+      Worker -> Listas : consultarHuecosDisponibles(idMedico, fecha)
+      Listas --> Worker : huecos actualizados o excepción de recarga
+    end
+  else Hueco ocupado o inexistente, solicitud rechazada, denegación o fallo técnico
+    Listas --> Worker : excepción de escritura
+  end
+  Worker -->> Control : done() en EDT con resultados de escritura y recargas
+  alt Sesión o activación obsoleta
+    Control -> Control : descartar respuesta
+  else SecurityException al escribir o al recargar
+    Control -> Login : accesoAutenticadoTerminado(sesion, citaConfirmada)
+  else Rechazo de negocio o fallo técnico al escribir
+    Control -> Vista : mostrar el error correspondiente
+  else Cita confirmada
+    Control -> Control : actualizar listas recargadas e invalidar las que fallaron
+    Control -> Vista : presentar la confirmación a partir de CitaDto
+    opt El criterio de agenda sigue vigente
+      Control -> Vista : mostrar los huecos recargados o su aviso de recarga
+    end
+    opt Falló la recarga de pendientes
+      Control -> Vista : mostrar aviso y permitir volver a consultar pendientes
+    end
+  end
+end
+note over Control, Worker
+  Solo el EDT altera listas, tablas, controles y mensajes.
+  Al terminar el trabajo vigente, el controlador recalcula las acciones
+  disponibles. Una recarga fallida se reintenta mediante una consulta.
+end note
+@enduml
