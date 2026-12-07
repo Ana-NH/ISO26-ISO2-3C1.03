@@ -19,7 +19,9 @@
 | Issue principal | #15 |
 | Issue del servidor | #116 |
 | Issue del cliente | #117 |
-| Estado | Diseño de pruebas pendiente de validación y ejecución |
+| Versión final de la rama | 1.12.0-SNAPSHOT |
+| Pull Request | #121 |
+| Estado | Implementado, verificado e integrado en develop |
 
 ## 2. Objetivos de las pruebas
 
@@ -565,7 +567,10 @@ Mediante la técnica Pairwise se obtienen 6 casos de prueba que cubren las 16 pa
 
 Esto supone una reducción del 50 % respecto al producto cartesiano completo.
 
-La cobertura indicada corresponde exclusivamente al diseño de las combinaciones. La ejecución efectiva de los casos queda pendiente.
+La cobertura indicada corresponde al diseño de las combinaciones.
+Los casos de prueba diseñados mediante la técnica Pairwise
+han sido implementados y ejecutados satisfactoriamente.
+Sus resultados se recogen en el apartado 16.
 
 ## 14. Pruebas de integración cliente-servidor
 
@@ -834,7 +839,16 @@ Se cumplen los umbrales de cobertura de líneas y ramas establecidos en el Plan 
 
 El análisis local de duplicación no ha identificado bloques duplicados en los archivos implementados o modificados para el CU08.
 
-Los resultados obtenidos permiten considerar satisfactoria la verificación funcional del cliente CU08, quedando pendiente la revisión independiente y las comprobaciones finales de calidad e integración indicadas en el apartado 17.4.
+Los resultados obtenidos permiten considerar satisfactoria
+la verificación funcional del cliente CU08.
+
+La integración definitiva en develop se ha realizado
+mediante la Pull Request #121, habiéndose superado las
+comprobaciones de integración continua.
+
+Quedan pendientes la confirmación de la revisión humana
+independiente y las comprobaciones finales de calidad
+indicadas en el apartado 17.4.
 
 ## 17. Evidencias y revisión
 
@@ -851,7 +865,13 @@ Los resultados obtenidos permiten considerar satisfactoria la verificación func
 | Capturas de la interfaz gráfica del CU08 | Obtenida |
 | Evidencias de las consultas mediante los servicios reales | Obtenida |
 | Evidencias de la integración con CU00 | Obtenida |
-| Revisión independiente del código mediante Pull Request | Pendiente |
+| Revisión humana independiente formal | Pendiente de confirmación |
+| Pull Request del servidor #120 | Fusionada |
+| Pull Request del cliente #121 | Fusionada |
+| Integración continua | Superada |
+| Informes de pruebas de la Wiki | Actualizados |
+| Planificación y seguimiento del esfuerzo | Actualizados |
+| Issues del CU08 | Actualizadas |
 
 ### 17.2. Ubicación de los informes
 
@@ -883,14 +903,17 @@ El cliente del CU08 podrá considerarse verificado cuando:
 ### 17.4. Aspectos pendientes
 
 - Comprobación oficial de los indicadores de calidad mediante SonarQube.
-- Comunicación al equipo de la duplicación preexistente detectada mediante CPD.
+- Revisión por el equipo de la duplicación preexistente detectada mediante CPD.
 - Actualización de Visual Paradigm según la organización acordada por el equipo.
-- Confirmación de la integración del servidor CU08 en develop.
 - Confirmación de las versiones definitivas de los módulos.
-- Creación de la Pull Request del cliente CU08.
-- Revisión independiente y aceptación de la Pull Request.
-- Integración definitiva del cliente CU08 en develop.
-- Actualización de la wiki, las issues y el seguimiento del proyecto.
+- Confirmación de la revisión humana independiente.
+- Conexión con la fuente real de identidad profesional autorizada.
+- Cierre definitivo de las issues del CU08.
+
+La integración del servidor y del cliente en develop,
+la integración continua y la actualización de la Wiki,
+las issues y el seguimiento del proyecto se encuentran
+completadas.
 
 ### 17.5. Referencias
 
@@ -905,6 +928,8 @@ El cliente del CU08 podrá considerarse verificado cuando:
 - docs/diagramas/CU08-diseno-cliente.puml.
 - docs/diagramas/CU08-secuencias-cliente.puml.
 - docs/pruebas/CU08-casos-prueba.md.
+- [Pull Request del servidor #120](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/pull/120).
+- [Pull Request del cliente #121](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/pull/121).
 
 
 ### 17.6. Validación del diseño
@@ -921,5 +946,62 @@ El cliente del CU08 podrá considerarse verificado cuando:
 | Cobertura JaCoCo | Umbrales cumplidos |
 | Análisis local de duplicación | Realizado. Una duplicación preexistente |
 | Análisis oficial de SonarQube | Pendiente |
-| Revisión independiente | Pendiente |
-| Integración definitiva en develop | Pendiente |
+| Revisión humana independiente formal | Pendiente de confirmación |
+| Integración continua | Superada |
+| Integración definitiva en develop | Completada |
+| Actualización de la Wiki | Completada |
+| Actualización de las issues | Completada |
+| Visual Paradigm | Pendiente |
+
+## 18. Resultado final de la integración del cliente
+
+**Fecha de actualización:** 07/12/2026.
+
+| Indicador | Resultado |
+|---|---|
+| Pull Request | #121 |
+| Estado | Merged |
+| Rama de origen | feature/CU08-cliente |
+| Rama de destino | develop |
+| Fecha de integración | 06/12/2026, 22:46:59 |
+| Responsable de la fusión | Ana-NH |
+| Commit de fusión | `c3d5adc` |
+| Integración del servidor CU08 | Completada previamente mediante PR #120 |
+| Integración continua | Superada |
+| Pruebas específicas del cliente | 184/184 |
+| Pruebas de integración cliente-servidor | 17/17 |
+| Total de pruebas específicas de la etapa cliente | 201/201 |
+| Total de pruebas específicas del CU08 | 287/287 |
+| Pruebas globales | 2611/2611 |
+| Fallos, errores y pruebas omitidas | 0 |
+| Cobertura de líneas de las tres clases principales MVC del CU08 | 97,86 % |
+| Cobertura de ramas de las tres clases principales MVC del CU08 | 82,26 % |
+| Estimación local de duplicación a partir de CPD | 0,45 %. Preexistente y ajena al CU08. Pendiente de comprobación oficial mediante SonarQube |
+| Cobertura global de líneas del cliente | 93,88 % |
+| Cobertura global de ramas del cliente | 81,33 % |
+| Recorridos de demostración gráfica | 8/8 |
+| Evidencias gráficas | 10 capturas |
+| Esfuerzo real aproximado del cliente | 2 h |
+| Coste real estimado del cliente | 50 € |
+| Esfuerzo real total aproximado del CU08 | 3 h |
+| Coste real total estimado del CU08 | 75 € |
+| Informes de pruebas de la Wiki | Actualizados |
+| Planificación | Actualizada |
+| Issues #15, #116 y #117 | Actualizadas |
+| Revisión humana independiente formal | Pendiente de confirmación |
+| SonarQube | Pendiente |
+| Visual Paradigm | Pendiente |
+
+La integración del cliente se ha realizado después de la
+integración del servidor, respetando las dependencias entre
+los módulos.
+
+Los resultados de pruebas y cobertura corresponden a las
+verificaciones realizadas en las ramas de trabajo antes
+de su fusión definitiva en develop.
+
+La implementación del CU08 ha finalizado dentro del plazo
+previsto para la iteración 4, cuya release objetivo es v0.4.0.
+
+El cierre definitivo queda condicionado a las actividades
+de calidad, revisión y coordinación pendientes con el equipo.

@@ -13,6 +13,9 @@
 - **Issue del servidor:** #116.
 - **Rama:** `feature/CU08-servidor`.
 - **Versión de partida:** 1.5.0-SNAPSHOT.
+- **Versión final de la rama:** 1.6.0-SNAPSHOT.
+- **Pull Request:** #120.
+- **Estado:** Implementado, verificado e integrado en develop.
 
 ## 2. Objetivo de las pruebas
 
@@ -372,11 +375,18 @@ Quedan pendientes la revisión independiente del código, la comprobación media
 Los informes de Surefire, JaCoCo y PMD CPD se han generado
 correctamente y sus resultados se recogen en este documento.
 
-La actualización de los diagramas de Visual Paradigm,
-la comprobación mediante SonarQube y la revisión
-independiente quedan pendientes.
+La Pull Request #120 se ha integrado en develop el 06/12/2026
+por Ana-NH, habiéndose superado las comprobaciones de
+integración continua.
 
-## 18. Verificación posterior a la integración con develop
+Los informes de pruebas y el seguimiento de la planificación
+se encuentran actualizados en la Wiki del proyecto.
+
+La actualización de los diagramas de Visual Paradigm,
+la comprobación mediante SonarQube y la confirmación de
+la revisión humana independiente quedan pendientes.
+
+## 18. Verificación posterior a la incorporación de develop en la rama del servidor
 
 **Fecha:** 06/12/2026.
 
@@ -425,3 +435,46 @@ Los resultados cumplen los umbrales de cobertura establecidos en el Plan de Gest
 El análisis de duplicación se ha realizado mediante `mvn -pl servidor -am pmd:cpd`, obteniendo un resultado satisfactorio.
 
 Quedan pendientes la comprobación específica mediante SonarQube, la revisión independiente de la Pull Request, la integración de la fuente real de identidad profesional autorizada y la actualización de Visual Paradigm conforme a la organización acordada por el equipo.
+
+## 19. Resultado final de la integración del servidor
+
+**Fecha de actualización:** 07/12/2026.
+
+| Indicador | Resultado |
+|---|---|
+| Pull Request | #120 |
+| Estado | Merged |
+| Rama de origen | feature/CU08-servidor |
+| Rama de destino | develop |
+| Fecha de integración | 06/12/2026, 22:46:41 |
+| Responsable de la fusión | Ana-NH |
+| Commit de fusión | `0a2dde0` |
+| Integración continua | Superada |
+| Pruebas específicas | 86/86 superadas |
+| Cobertura del servicio | 100 % de líneas y ramas |
+| Cobertura del adaptador | 100 % de líneas y ramas |
+| Esfuerzo real aproximado | 1 h |
+| Coste real estimado | 25 € |
+| Informes de pruebas de la Wiki | Actualizados |
+| Planificación | Actualizada |
+| Issue #116 | Actualizada |
+| Revisión humana independiente formal | Pendiente de confirmación |
+| SonarQube | Pendiente |
+| Visual Paradigm | Pendiente |
+
+La implementación del servidor del CU08 se encuentra
+completada e integrada en develop.
+
+Los resultados de pruebas y cobertura recogidos en los
+apartados anteriores corresponden a las verificaciones
+realizadas antes de la fusión definitiva de la Pull Request.
+
+Quedan pendientes la comprobación oficial mediante SonarQube,
+la actualización del modelo compartido de Visual Paradigm,
+la confirmación de la revisión humana independiente,
+la conexión con la fuente real de identidad profesional
+autorizada y la coordinación definitiva del versionado
+con el equipo.
+
+El esfuerzo y coste registrados son aproximados y se
+encuentran recogidos en la planificación del proyecto.
