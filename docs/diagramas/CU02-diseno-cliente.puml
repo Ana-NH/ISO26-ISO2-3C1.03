@@ -1,0 +1,303 @@
+@startuml CU02-clases-cliente
+title CU02 - RF02 - Diseño del cliente Swing MVC
+caption Construcción, iteración 5 | v0.5.0 | Issue #139 | D-007, D-0012 y D-0013
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "Cliente Swing (es.uclm.esi.iso2.cliente)" {
+    class AplicacionCliente <<existente>>
+    class NavegadorAplicacion <<existente>> {
+        + registrarNotificacionesPaciente(vista, acceso, alEntrar, alSalir, cerrarSesion) {propuesto}
+    }
+    class VistaInicioSesion <<existente>>
+    class ControladorAutenticacion <<existente>> {
+        + getSesionActual(): Optional<SesionUsuario>
+        + cerrarSesion(): void
+        + accesoAutenticadoTerminado(sesion, operacionCompletada): void
+        + notificacionesDe(sesion): Optional<NotificacionesPaciente> {propuesto}
+    }
+    class SesionUsuario <<existente>> {
+        + rol(): Rol
+    }
+    class VistaNotificacionesPaciente <<propuesto>> {
+        - selectorConsulta: JComboBox
+        - tablaAvisos: JTable
+        - botonActualizar: JButton
+        - botonMarcar: JButton
+        + mostrarAvisos(avisos): void
+        + mostrarMensaje(mensaje): void
+        + limpiar(): void
+    }
+    class ControladorNotificacionesPaciente <<propuesto>> {
+        - activacionActual
+        - operacionEnCurso
+        + iniciar(): void
+        + activar(): void
+        + desactivar(): void
+    }
+    class EstadoNotificacionesPaciente <<propuesto>> {
+        - avisos: List<NotificacionDto>
+        - soloPendientes: boolean
+        - idSeleccionado: Optional<String>
+    }
+}
+
+package "contratos (es.uclm.esi.iso2.contratos)" {
+    interface GestionSesiones <<existente>>
+    class SesionAutenticadaDto <<existente>>
+    enum Rol <<existente>>
+    interface NotificacionesPaciente <<propuesto>> {
+        + consultarNotificaciones(): List<NotificacionDto>
+        + consultarNotificacionesNoLeidas(): List<NotificacionDto>
+        + marcarComoLeida(idNotificacion: String): boolean
+    }
+    class NotificacionDto <<propuesto>> {
+        + idNotificacion: String
+        + tipo: TipoNotificacionDto
+        + mensaje: String
+        + fechaEnvio: LocalDateTime
+        + leida: boolean
+    }
+    enum TipoNotificacionDto <<propuesto>> {
+        RECORDATORIO_CITA
+        PREPARACION_PREVIA
+        DISPONIBILIDAD_INFORME
+    }
+}
+
+package "servidor (es.uclm.esi.iso2)" {
+    class NotificacionesPacienteAdaptador <<propuesto>>
+    interface GestionNotificacionesPaciente <<existente>>
+    class GestionNotificacionesPacienteService <<existente>> {
+        + consultarNotificaciones(): List<Notificacion> {propuesto}
+        + consultarNotificacionesNoLeidas(): List<Notificacion> {propuesto}
+        + marcarComoLeida(idNotificacion: String): boolean {propuesto}
+    }
+    class ServicioSesiones <<existente>>
+    interface IdentidadPaciente <<existente>>
+    interface AlmacenNotificaciones <<existente>>
+    class Notificacion <<existente>>
+    enum TipoNotificacion <<existente>>
+}
+
+AplicacionCliente ..> ControladorAutenticacion : compone
+AplicacionCliente ..> ControladorNotificacionesPaciente : inyecta dependencias por constructor
+AplicacionCliente ..> NavegadorAplicacion : registra tarjeta
+NavegadorAplicacion --> VistaInicioSesion
+NavegadorAplicacion --> VistaNotificacionesPaciente : tarjeta del área PACIENTE
+ControladorAutenticacion --> NavegadorAplicacion
+ControladorAutenticacion --> SesionUsuario
+ControladorAutenticacion --> GestionSesiones
+ControladorAutenticacion ..> NotificacionesPaciente : contrato ligado a la sesión efectiva
+GestionSesiones ..> SesionAutenticadaDto
+SesionUsuario ..> Rol
+ControladorNotificacionesPaciente --> VistaNotificacionesPaciente : presenta resultados en el EDT
+VistaNotificacionesPaciente ..> ControladorNotificacionesPaciente : emite acciones mediante callbacks
+ControladorNotificacionesPaciente *-- EstadoNotificacionesPaciente
+ControladorNotificacionesPaciente ..> ControladorAutenticacion : recibe callbacks de sesión y cierre
+ControladorNotificacionesPaciente ..> NotificacionesPaciente : invoca en SwingWorker
+EstadoNotificacionesPaciente --> NotificacionDto
+VistaNotificacionesPaciente ..> NotificacionDto : muestra sus campos visibles
+NotificacionesPaciente ..> NotificacionDto
+NotificacionDto --> TipoNotificacionDto
+NotificacionesPacienteAdaptador ..|> NotificacionesPaciente
+NotificacionesPacienteAdaptador --> GestionNotificacionesPacienteService : delega
+NotificacionesPacienteAdaptador ..> NotificacionDto : convierte el resultado
+GestionNotificacionesPacienteService ..|> GestionNotificacionesPaciente
+GestionNotificacionesPacienteService --> IdentidadPaciente : resuelve el titular una vez por petición
+GestionNotificacionesPacienteService --> AlmacenNotificaciones : consulta y actualiza por titular
+GestionNotificacionesPacienteService ..> Notificacion
+Notificacion --> TipoNotificacion
+ServicioSesiones ..|> GestionSesiones
+
+note bottom of ControladorAutenticacion
+    CU00 recibe un Function<String, NotificacionesPaciente> opcional
+    y usa la referencia emitida al iniciar sesión.
+    La composición de pruebas en una JVM liga IdentidadPaciente
+    a ServicioSesiones.admitirPaciente(referencia).
+    En producción, cliente y servidor dependen de contratos.
+end note
+
+note bottom of NotificacionDto
+    Record inmutable. El ID identifica la selección.
+    El DTO no transporta DNI ni referencia de sesión.
+end note
+
+note bottom of GestionNotificacionesPacienteService
+    Se conservan las firmas internas existentes con DNI.
+    Las operaciones propuestas comparten su lógica y obtienen
+    el DNI del principal admitido antes de acceder al almacén.
+    D-007 mantiene fechaEnvio como LocalDateTime, leida en false
+    al crear el aviso y marcado idempotente.
+end note
+@enduml
+
+@startuml CU02-entrada-cliente
+title CU02 - Entrada desde la sesión de CU00
+actor Paciente
+participant "ControladorAutenticacion / EDT" as Login
+participant SwingWorker as W
+participant GestionSesiones as Sesiones
+participant "Función de enlace" as Enlace
+participant NavegadorAplicacion as Nav
+participant ControladorNotificacionesPaciente as Control
+
+Paciente -> Login : iniciar sesión en CU00
+Login ->> W : autenticar fuera del EDT
+W -> Sesiones : abrirSesion(dni, contraseña)
+Sesiones --> W : resultado de CU00
+opt Sesión emitida con rol PACIENTE y CU02 configurado
+    W -> Enlace : aplicar(referencia)
+    Enlace --> W : NotificacionesPaciente ligado a la sesión
+end
+W -->> Login : done(resultado del intento)
+alt Intento vigente y acceso correcto
+    Login -> Login : instalar contexto y SesionUsuario
+    Login -> Nav : mostrarVistaSegunRol(rol)
+    opt Paciente con contrato ligado
+        Paciente -> Nav : Notificaciones
+        Nav -> Control : activar()
+        Control -> Control : iniciar consulta en modo Todas
+    end
+else Acceso rechazado, fallo de enlace o intento obsoleto
+    Login -> Login : aplicar el flujo de error de CU00
+    opt Se emitió una referencia que no se instaló
+        Login ->> Sesiones : revocar mediante el flujo de CU00
+    end
+end
+@enduml
+
+@startuml CU02-consulta-cliente
+title CU02 - Consultar todas las notificaciones o solo las pendientes
+actor Paciente
+participant NavegadorAplicacion as Nav
+participant "Vista / EDT" as Vista
+participant ControladorNotificacionesPaciente as Control
+participant EstadoNotificacionesPaciente as Estado
+participant SwingWorker as W
+participant NotificacionesPaciente as Contrato
+participant NotificacionesPacienteAdaptador as Adaptador
+participant GestionNotificacionesPacienteService as Servicio
+participant IdentidadPaciente as Identidad
+participant AlmacenNotificaciones as Almacen
+participant ControladorAutenticacion as Login
+
+alt Entrada desde el área del paciente
+    Nav -> Control : activar y consultar Todas
+else Cambio de modo o actualización manual
+    Paciente -> Vista : cambiar el modo o pulsar Actualizar
+    Vista -> Control : consultar en el modo elegido
+end
+Control ->> W : capturar sesión, activación y operación
+W -> Contrato : consultarNotificaciones() o consultarNotificacionesNoLeidas()
+Contrato -> Adaptador : implementación ligada a la sesión
+Adaptador -> Servicio : ejecutar la consulta elegida
+Servicio -> Identidad : identidadActual()
+Identidad --> Servicio : principal admitido o vacío
+alt Paciente autorizado
+    Servicio -> Almacen : consultarPorPaciente(dni del principal)
+    Almacen --> Servicio : copias propias o fallo técnico
+    opt Consulta de pendientes con lectura correcta
+        Servicio -> Servicio : filtrar por leida == false
+    end
+    Servicio --> Adaptador : lista de dominio o fallo técnico
+    Adaptador --> W : lista inmutable de DTO o error
+else Sesión ausente, expirada, revocada o rol distinto
+    Servicio --> Adaptador : SecurityException
+    Adaptador --> W : denegación de acceso
+end
+W -->> Control : done(sesión, activación, operación, resultado)
+alt Respuesta obsoleta por salida, reentrada o cambio de sesión
+    Control -> Control : descartar resultado, también si es un error
+else Sesión vigente y acceso denegado
+    Control -> Login : accesoAutenticadoTerminado(sesion, false)
+else Fallo técnico vigente
+    Control -> Vista : mostrar error y permitir Actualizar
+else Consulta correcta y vigente
+    Control -> Estado : sustituir avisos por la respuesta
+    Control -> Vista : renderizar avisos o mostrar lista vacía
+end
+@enduml
+
+@startuml CU02-marcado-cliente
+title CU02 - Marcar un aviso como leído y refrescar la lista
+actor Paciente
+participant "Vista / EDT" as Vista
+participant ControladorNotificacionesPaciente as Control
+participant EstadoNotificacionesPaciente as Estado
+participant SwingWorker as W
+participant "Contrato / Adaptador" as Frontera
+participant GestionNotificacionesPacienteService as Servicio
+participant IdentidadPaciente as Identidad
+participant AlmacenNotificaciones as Almacen
+participant ControladorAutenticacion as Login
+
+Paciente -> Vista : Marcar como leída
+Vista -> Control : activar marcado de la selección
+alt Sin aviso pendiente seleccionado, ocupado o contexto inválido
+    Control -> Control : terminar sin invocar el contrato
+else Selección válida y contexto vigente
+    Control ->> W : marcar con ID y contexto capturado
+    W -> Frontera : marcarComoLeida(idNotificacion)
+    Frontera -> Servicio : marcarComoLeida(idNotificacion)
+    alt ID nulo, vacío o en blanco
+        Servicio --> W : IllegalArgumentException, vía adaptador
+    else ID válido
+        Servicio -> Identidad : identidadActual()
+        Identidad --> Servicio : principal admitido o vacío
+        alt Sesión de paciente admitida
+            Servicio -> Almacen : actualizarPorPacienteYId(dni, id, Notificacion::marcarComoLeida)
+            Almacen --> Servicio : true si es propio, incluso ya leído\nfalse si es ajeno o ausente, o fallo técnico
+            Servicio --> W : resultado o fallo técnico, vía adaptador
+        else Acceso denegado
+            Servicio --> W : SecurityException, vía adaptador
+        end
+    end
+    opt Marcado terminado con true o false
+        W -> Frontera : refrescar el modo activo con una nueva consulta
+        Frontera --> W : lista de DTO, denegación o fallo técnico
+    end
+    W -->> Control : done(contexto, resultado del marcado y del refresco)
+    alt Respuesta obsoleta
+        Control -> Control : descartar datos y mensajes
+    else Denegación vigente en el marcado o en el refresco
+        Control -> Login : accesoAutenticadoTerminado(sesion, marcadoConfirmado)
+    else Entrada inválida o fallo técnico del marcado
+        Control -> Vista : informar del error sin aplicar un cambio local
+    else Falló el refresco después de recibir true o false
+        Control -> Vista : informar y permitir Actualizar sin repetir la escritura
+        Control -> Vista : bloquear el marcado hasta una consulta correcta
+    else Refresco correcto
+        Control -> Estado : sustituir avisos por la respuesta del refresco
+        Control -> Vista : mostrar lista actualizada y avisar si el marcado devolvió false
+    end
+end
+@enduml
+
+@startuml CU02-salida-cliente
+title CU02 - Salida de la tarjeta y respuestas tardías
+actor Usuario
+participant NavegadorAplicacion as Nav
+participant ControladorAutenticacion as Login
+participant ControladorNotificacionesPaciente as Control
+participant SwingWorker as W
+participant GestionSesiones as Sesiones
+
+alt Volver al área del paciente
+    Usuario -> Nav : Volver
+    Nav -> Control : desactivar, invalidar activación y limpiar vista y estado
+    Nav -> Nav : mostrar área del paciente
+else Cierre de sesión, cierre de ventana o denegación vigente
+    alt Cierre solicitado
+        Usuario -> Login : cerrar sesión o cerrar ventana
+    else Denegación vigente
+        Control -> Login : accesoAutenticadoTerminado(sesion, marcadoConfirmado)
+    end
+    Login -> Login : invalidar la sesión local mediante CU00
+    Login -> Nav : salir de la tarjeta
+    Nav -> Control : desactivar, invalidar activación y limpiar vista y estado
+    Login ->> Sesiones : cerrarSesion(referencia) fuera del EDT
+end
+W -->> Control : finaliza una operación anterior
+Control -> Control : descartar si la instancia de sesión,\nla activación o la operación ya no coincide
+@enduml
