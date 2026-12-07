@@ -1,0 +1,17 @@
+# Archivos temporales de compilación de Maven
+target/
+*/target/
+*.class
+*.jar
+
+# Archivos de configuración locales de VS Code
+.vscode/
+
+# Archivos de configuración locales de Eclipse (por si alguna compañera lo usa)
+.settings/
+.classpath
+.project
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db

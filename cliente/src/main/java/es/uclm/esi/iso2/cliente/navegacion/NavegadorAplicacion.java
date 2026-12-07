@@ -1,0 +1,358 @@
+package es.uclm.esi.iso2.cliente.navegacion;
+
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Font;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
+
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
+
+import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
+import es.uclm.esi.iso2.contratos.Rol;
+
+public class NavegadorAplicacion {
+
+    private static final String TARJETA_INICIO_SESION = "inicio-sesion";
+    private static final String TARJETA_GESTION_PACIENTES = "gestion-pacientes";
+    private static final String TARJETA_GESTION_AGENDAS = "gestion-agendas";
+    private static final String TARJETA_CONFIGURACION_PARAMETROS = "configuracion-parametros";
+    private static final String TARJETA_GESTION_INTEGRACIONES = "gestion-integraciones";
+    private static final String TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA = "solicitud-prueba-diagnostica";
+
+    private final CardLayout gestorTarjetas;
+    private final JPanel panelPrincipal;
+    private final Map<Rol, String> tarjetasPorRol;
+    private final JPanel areaAdministrativa;
+    private final JPanel accionesAdministrativo = new JPanel();
+    private final JPanel areaAdministrador;
+    private final JPanel accionesAdministrador = new JPanel();
+    private final JPanel areaMedica;
+    private String tarjetaActual;
+    private Runnable alSalirGestionPacientes;
+    private Runnable alSalirGestionAgendas;
+    private Runnable alSalirConfiguracionParametros;
+    private Runnable alSalirGestionIntegraciones;
+    private Runnable alSalirSolicitudPruebaDiagnostica;
+
+    public NavegadorAplicacion(VistaInicioSesion vistaInicioSesion) {
+        gestorTarjetas = new CardLayout();
+        panelPrincipal = new JPanel(gestorTarjetas);
+        tarjetasPorRol = new EnumMap<>(Rol.class);
+        panelPrincipal.add(vistaInicioSesion, TARJETA_INICIO_SESION);
+        areaAdministrativa = crearDestinoInicial(Rol.ADMINISTRATIVO);
+        accionesAdministrativo.setOpaque(false);
+        areaAdministrativa.add(accionesAdministrativo, BorderLayout.SOUTH);
+        areaAdministrador = crearDestinoInicial(Rol.ADMINISTRADOR);
+        accionesAdministrador.setOpaque(false);
+        areaAdministrador.add(accionesAdministrador, BorderLayout.SOUTH);
+        areaMedica = crearDestinoInicial(Rol.MEDICO);
+
+        for (Rol rol : Rol.values()) {
+            String nombreTarjeta = "destino-" + rol.name();
+            JPanel destino;
+            if (rol == Rol.ADMINISTRATIVO) {
+                destino = areaAdministrativa;
+            } else if (rol == Rol.ADMINISTRADOR) {
+                destino = areaAdministrador;
+            } else if (rol == Rol.MEDICO) {
+                destino = areaMedica;
+            } else {
+                destino = crearDestinoInicial(rol);
+            }
+            panelPrincipal.add(destino, nombreTarjeta);
+            tarjetasPorRol.put(rol, nombreTarjeta);
+        }
+
+        mostrarInicioSesion();
+    }
+
+    public JPanel getPanelPrincipal() {
+        return panelPrincipal;
+    }
+
+    public void mostrarInicioSesion() {
+        mostrarTarjeta(TARJETA_INICIO_SESION);
+    }
+
+    public boolean mostrarVistaSegunRol(Rol rol) {
+        String nombreTarjeta = tarjetasPorRol.get(rol);
+        if (nombreTarjeta == null) {
+            return false;
+        }
+        mostrarTarjeta(nombreTarjeta);
+        return true;
+    }
+
+    /** Registra en el EDT la pantalla CU12 y sus acciones de entrada y salida. */
+    public void registrarGestionPacientes(JPanel vista, BooleanSupplier accesoAdministrativo,
+            Runnable alEntrar, Runnable alSalir) {
+        if (alSalirGestionPacientes != null) {
+            throw new IllegalStateException("La gestión de pacientes ya está registrada");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(accesoAdministrativo);
+        Objects.requireNonNull(alEntrar);
+        alSalirGestionPacientes = Objects.requireNonNull(alSalir);
+
+        JButton gestionarPacientes = new JButton("Gestionar pacientes");
+        gestionarPacientes.addActionListener(evento -> {
+            if (tarjetasPorRol.get(Rol.ADMINISTRATIVO).equals(tarjetaActual) && accesoAdministrativo.getAsBoolean()) {
+                alEntrar.run();
+                mostrarTarjeta(TARJETA_GESTION_PACIENTES);
+            }
+        });
+        accionesAdministrativo.add(gestionarPacientes);
+
+        JButton volver = new JButton("Volver al área administrativa");
+        volver.addActionListener(evento -> {
+            if (TARJETA_GESTION_PACIENTES.equals(tarjetaActual)) {
+                if (accesoAdministrativo.getAsBoolean()) {
+                    mostrarVistaSegunRol(Rol.ADMINISTRATIVO);
+                } else {
+                    mostrarInicioSesion();
+                }
+            }
+        });
+        JPanel cabecera = new JPanel();
+        cabecera.setOpaque(false);
+        cabecera.add(volver);
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.setBackground(Color.WHITE);
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+        panelPrincipal.add(tarjeta, TARJETA_GESTION_PACIENTES);
+    }
+
+    /** Registra en el EDT la pantalla CU14 y sus acciones de entrada y salida. */
+    public void registrarGestionAgendas(
+            JPanel vista,
+            BooleanSupplier accesoAdministrativo,
+            Runnable alEntrar,
+            Runnable alSalir) {
+
+        if (alSalirGestionAgendas != null) {
+            throw new IllegalStateException(
+                    "La gestión de agendas ya está registrada");
+        }
+
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(accesoAdministrativo);
+        Objects.requireNonNull(alEntrar);
+
+        alSalirGestionAgendas = Objects.requireNonNull(alSalir);
+
+        JButton gestionarAgendas = new JButton("Gestionar agendas");
+
+        gestionarAgendas.addActionListener(evento -> {
+
+            if (tarjetasPorRol.get(Rol.ADMINISTRATIVO)
+                    .equals(tarjetaActual)
+                    && accesoAdministrativo.getAsBoolean()) {
+
+                alEntrar.run();
+                mostrarTarjeta(TARJETA_GESTION_AGENDAS);
+            }
+        });
+
+        accionesAdministrativo.add(gestionarAgendas);
+
+        JButton volver = new JButton("Volver al área administrativa");
+
+        volver.addActionListener(evento -> {
+
+            if (TARJETA_GESTION_AGENDAS.equals(tarjetaActual)) {
+
+                if (accesoAdministrativo.getAsBoolean()) {
+
+                    mostrarVistaSegunRol(Rol.ADMINISTRATIVO);
+
+                } else {
+
+                    mostrarInicioSesion();
+                }
+            }
+        });
+
+        JPanel cabecera = new JPanel();
+        cabecera.setOpaque(false);
+        cabecera.add(volver);
+
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.setBackground(Color.WHITE);
+
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+
+        panelPrincipal.add(tarjeta, TARJETA_GESTION_AGENDAS);
+    }
+
+    /** Registra en el EDT la pantalla CU17 y sus acciones de entrada y salida. */
+    public void registrarConfiguracionParametros(JPanel vista, BooleanSupplier accesoAdministrador,
+            Runnable alEntrar, Runnable alSalir) {
+        if (alSalirConfiguracionParametros != null) {
+            throw new IllegalStateException("La configuración de parámetros ya está registrada");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(accesoAdministrador);
+        Objects.requireNonNull(alEntrar);
+        alSalirConfiguracionParametros = Objects.requireNonNull(alSalir);
+
+        JButton configurarParametros = new JButton("Configurar parámetros");
+        configurarParametros.addActionListener(evento -> {
+            if (tarjetasPorRol.get(Rol.ADMINISTRADOR).equals(tarjetaActual) && accesoAdministrador.getAsBoolean()) {
+                alEntrar.run();
+                mostrarTarjeta(TARJETA_CONFIGURACION_PARAMETROS);
+            }
+        });
+        accionesAdministrador.add(configurarParametros);
+
+        JButton volver = new JButton("Volver al área de administrador");
+        volver.addActionListener(evento -> {
+            if (TARJETA_CONFIGURACION_PARAMETROS.equals(tarjetaActual)) {
+                if (accesoAdministrador.getAsBoolean()) {
+                    mostrarVistaSegunRol(Rol.ADMINISTRADOR);
+                } else {
+                    mostrarInicioSesion();
+                }
+            }
+        });
+        JPanel cabecera = new JPanel();
+        cabecera.setOpaque(false);
+        cabecera.add(volver);
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.setBackground(Color.WHITE);
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+        panelPrincipal.add(tarjeta, TARJETA_CONFIGURACION_PARAMETROS);
+    }
+
+    /** Registra en el EDT la pantalla CU20 y sus acciones de entrada y salida. */
+    public void registrarGestionIntegraciones(
+            JPanel vista, BooleanSupplier accesoAdministrador, Runnable alEntrar, Runnable alSalir) {
+        if (alSalirGestionIntegraciones != null) {
+            throw new IllegalStateException("La gestión de integraciones ya está registrada");
+        }
+        Objects.requireNonNull(vista, "vista no puede ser nula");
+        Objects.requireNonNull(accesoAdministrador, "accesoAdministrador no puede ser nulo");
+        Objects.requireNonNull(alEntrar, "alEntrar no puede ser nulo");
+        Runnable accionSalida = Objects.requireNonNull(alSalir, "alSalir no puede ser nulo");
+
+        JButton gestionarIntegraciones = new JButton("Gestionar integraciones");
+        gestionarIntegraciones.addActionListener(evento -> {
+            if (tarjetasPorRol.get(Rol.ADMINISTRADOR).equals(tarjetaActual)
+                    && accesoAdministrador.getAsBoolean()) {
+                alEntrar.run();
+                mostrarTarjeta(TARJETA_GESTION_INTEGRACIONES);
+            }
+        });
+        accionesAdministrador.add(gestionarIntegraciones);
+
+        JButton volver = new JButton("Volver al área de administrador");
+        volver.addActionListener(evento -> {
+            if (TARJETA_GESTION_INTEGRACIONES.equals(tarjetaActual)) {
+                if (accesoAdministrador.getAsBoolean()) {
+                    mostrarVistaSegunRol(Rol.ADMINISTRADOR);
+                } else {
+                    mostrarInicioSesion();
+                }
+            }
+        });
+        JPanel cabecera = new JPanel();
+        cabecera.setOpaque(false);
+        cabecera.add(volver);
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.setBackground(Color.WHITE);
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+
+        alSalirGestionIntegraciones = accionSalida;
+        panelPrincipal.add(tarjeta, TARJETA_GESTION_INTEGRACIONES);
+    }
+
+    /** Registra en el EDT la pantalla CU06 y sus acciones de entrada y salida. */
+    public void registrarSolicitudPruebaDiagnostica(
+            JPanel vista, BooleanSupplier accesoMedico, Runnable alEntrar, Runnable alSalir) {
+        if (alSalirSolicitudPruebaDiagnostica != null) {
+            throw new IllegalStateException("La solicitud de pruebas diagnósticas ya está registrada");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(accesoMedico);
+        Objects.requireNonNull(alEntrar);
+        alSalirSolicitudPruebaDiagnostica = Objects.requireNonNull(alSalir);
+
+        JButton solicitarPrueba = new JButton("Solicitar prueba diagnóstica");
+        solicitarPrueba.addActionListener(evento -> {
+            if (tarjetasPorRol.get(Rol.MEDICO).equals(tarjetaActual) && accesoMedico.getAsBoolean()) {
+                alEntrar.run();
+                mostrarTarjeta(TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA);
+            }
+        });
+        JPanel acciones = new JPanel();
+        acciones.setOpaque(false);
+        acciones.add(solicitarPrueba);
+        areaMedica.add(acciones, BorderLayout.SOUTH);
+
+        JButton volver = new JButton("Volver al área del médico");
+        volver.addActionListener(evento -> {
+            if (TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA.equals(tarjetaActual)) {
+                if (accesoMedico.getAsBoolean()) {
+                    mostrarVistaSegunRol(Rol.MEDICO);
+                } else {
+                    mostrarInicioSesion();
+                }
+            }
+        });
+        JPanel cabecera = new JPanel();
+        cabecera.setOpaque(false);
+        cabecera.add(volver);
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.setBackground(Color.WHITE);
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+        panelPrincipal.add(tarjeta, TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA);
+    }
+
+    private void mostrarTarjeta(String nombreTarjeta) {
+        boolean saleDeCu06 = TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA.equals(tarjetaActual)
+                && !TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA.equals(nombreTarjeta);
+        if (TARJETA_GESTION_PACIENTES.equals(tarjetaActual) && !TARJETA_GESTION_PACIENTES.equals(nombreTarjeta)) {
+            alSalirGestionPacientes.run();
+        }
+        if (TARJETA_GESTION_AGENDAS.equals(tarjetaActual)
+                && !TARJETA_GESTION_AGENDAS.equals(nombreTarjeta)) {
+            alSalirGestionAgendas.run();
+        }
+        if (TARJETA_CONFIGURACION_PARAMETROS.equals(tarjetaActual)
+                && !TARJETA_CONFIGURACION_PARAMETROS.equals(nombreTarjeta)) {
+            alSalirConfiguracionParametros.run();
+        }
+        if (TARJETA_GESTION_INTEGRACIONES.equals(tarjetaActual)
+                && !TARJETA_GESTION_INTEGRACIONES.equals(nombreTarjeta)) {
+            alSalirGestionIntegraciones.run();
+        }
+        gestorTarjetas.show(panelPrincipal, nombreTarjeta);
+        tarjetaActual = nombreTarjeta;
+        if (saleDeCu06) {
+            alSalirSolicitudPruebaDiagnostica.run();
+        }
+    }
+
+    private JPanel crearDestinoInicial(Rol rol) {
+        JPanel destino = new JPanel(new BorderLayout());
+        destino.setBackground(Color.WHITE);
+
+        JLabel titulo = new JLabel("Área inicial: " + rol.name(), SwingConstants.CENTER);
+        titulo.setFont(titulo.getFont().deriveFont(Font.BOLD, 20f));
+        titulo.setForeground(new Color(31, 78, 95));
+        destino.add(titulo, BorderLayout.CENTER);
+
+        return destino;
+    }
+}

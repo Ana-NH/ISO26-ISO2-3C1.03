@@ -1,0 +1,196 @@
+
+@startuml CU14-diseno-cliente
+
+title CU14 - Gestionar las agendas diarias de los médicos (RF14) — Diseño Cliente y Contratos\nIteración 1 - Elaboración - Release v0.1.0
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "contratos (es.uclm.esi.iso2.contratos)" {
+
+    class HuecoAgendaDto <<record>> {
+        + idHueco : String
+        + idMedico : String
+        + fecha : LocalDate
+        + horaInicio : LocalTime
+        + horaFin : LocalTime
+        + estado : EstadoHuecoDto
+    }
+
+    enum EstadoHuecoDto {
+        DISPONIBLE
+        OCUPADO
+        BLOQUEADO
+    }
+
+    interface GestionAgendas {
+        + consultarAgendaDiaria(idMedico : String, fecha : LocalDate) : List<HuecoAgendaDto>
+        + habilitarHuecoAgenda(idMedico : String, fecha : LocalDate, horaInicio : LocalTime, horaFin : LocalTime) : HuecoAgendaDto
+        + bloquearHuecoAgenda(idHueco : String, motivo : String) : boolean
+        + desbloquearHuecoAgenda(idHueco : String) : boolean
+    }
+
+    enum Rol {
+        PACIENTE
+        MEDICO
+        ADMINISTRATIVO
+        ADMINISTRADOR
+    }
+}
+
+package "servidor (es.uclm.esi.iso2)" {
+
+    package "servicio" {
+        interface GestionAgendasMedicos
+        class GestionAgendasMedicosImpl
+    }
+
+    package "controlador" {
+        class GestionAgendasAdaptador {
+            - servicio : GestionAgendasMedicos {readOnly}
+            + GestionAgendasAdaptador(servicio : GestionAgendasMedicos)
+            + consultarAgendaDiaria(idMedico : String, fecha : LocalDate) : List<HuecoAgendaDto>
+            + habilitarHuecoAgenda(idMedico : String, fecha : LocalDate, horaInicio : LocalTime, horaFin : LocalTime) : HuecoAgendaDto
+            + bloquearHuecoAgenda(idHueco : String, motivo : String) : boolean
+            + desbloquearHuecoAgenda(idHueco : String) : boolean
+            - aDto(hueco : HuecoAgenda) : HuecoAgendaDto
+        }
+    }
+}
+
+package "cliente (es.uclm.esi.iso2.cliente)" {
+
+    package "vista" {
+        class VistaGestionAgendas {
+            - campoIdMedico : JTextField
+            - campoFecha : JTextField
+            - campoHoraInicio : JTextField
+            - campoHoraFin : JTextField
+            - campoMotivo : JTextField
+            - tablaHuecos : JTable
+            - modeloTabla : DefaultTableModel
+            - botonConsultar : JButton
+            - botonHabilitar : JButton
+            - botonBloquear : JButton
+            - botonDesbloquear : JButton
+            - etiquetaEstado : JLabel
+
+            + VistaGestionAgendas()
+            + getIdMedico() : String
+            + getFecha() : String
+            + getHoraInicio() : String
+            + getHoraFin() : String
+            + getMotivo() : String
+            + getIdHuecoSeleccionado() : String
+            + mostrarHuecos(lista : List<HuecoAgendaDto>) : void
+            + limpiarFormulario() : void
+            + mostrarMensajeExito(mensaje : String) : void
+            + mostrarMensajeError(mensaje : String) : void
+            + establecerCargando(cargando : boolean) : void
+            + alConsultar(accion : Runnable) : void
+            + alHabilitar(accion : Runnable) : void
+            + alBloquear(accion : Runnable) : void
+            + alDesbloquear(accion : Runnable) : void
+        }
+    }
+
+    package "modelo" {
+        class EstadoGestionAgendas {
+            - idMedico : String
+            - fecha : LocalDate
+            - huecos : List<HuecoAgendaDto>
+
+            + actualizarAgenda(idMedico : String, fecha : LocalDate, huecos : List<HuecoAgendaDto>) : void
+            + getIdMedico() : String
+            + getFecha() : LocalDate
+            + getHuecos() : List<HuecoAgendaDto>
+            + limpiar() : void
+        }
+
+        class SesionUsuario <<record>> {
+            + rol : Rol
+        }
+    }
+
+    package "controlador" {
+        class ControladorGestionAgendas {
+            - vista : VistaGestionAgendas {readOnly}
+            - servicio : GestionAgendas {readOnly}
+            - estado : EstadoGestionAgendas {readOnly}
+            - proveedorSesion : Supplier<Optional<SesionUsuario>> {readOnly}
+            - ocupado : boolean
+            - activo : boolean
+            - contexto : long
+
+            + ControladorGestionAgendas(vista : VistaGestionAgendas, servicio : GestionAgendas, proveedorSesion : Supplier<Optional<SesionUsuario>>)
+            + activar() : void
+            + desactivar() : void
+            - consultarAgenda() : void
+            - habilitarHueco() : void
+            - bloquearHueco() : void
+            - desbloquearHueco() : void
+            - verificarSesionAdministrativo() : boolean
+        }
+    }
+
+    package "navegacion" {
+        class NavegadorAplicacion {
+            - accionesAdministrativo : JPanel
+            + registrarGestionAgendas(vista : JPanel, accesoAdministrativo : BooleanSupplier, alEntrar : Runnable, alSalir : Runnable) : void
+        }
+    }
+
+    package "configuracion" {
+        class AplicacionCliente {
+            - gestionAgendas : GestionAgendas
+            {static} + conGestionAgendas(autenticacion : AutenticacionSSO, gestionAgendas : GestionAgendas) : AplicacionCliente
+            {static} + conGestionAgendas(autenticacion : AutenticacionSSO, gestionPacientes : GestionPacientes, gestionParametros : GestionParametrosSistema, solicitudes : SolicitudPruebaDiagnostica, gestionIntegraciones : GestionIntegraciones, gestionAgendas : GestionAgendas) : AplicacionCliente
+            ~ crearNavegador() : NavegadorAplicacion
+        }
+    }
+}
+
+HuecoAgendaDto --> EstadoHuecoDto
+GestionAgendas ..> HuecoAgendaDto
+GestionAgendasAdaptador ..|> GestionAgendas
+GestionAgendasAdaptador --> "1" GestionAgendasMedicos : delega
+GestionAgendasMedicosImpl ..|> GestionAgendasMedicos
+
+ControladorGestionAgendas --> "1" VistaGestionAgendas : coordina
+ControladorGestionAgendas --> "1" GestionAgendas : invoca
+ControladorGestionAgendas --> "1" EstadoGestionAgendas : gestiona
+ControladorGestionAgendas ..> SesionUsuario : consulta
+EstadoGestionAgendas --> "0..*" HuecoAgendaDto
+VistaGestionAgendas ..> HuecoAgendaDto : muestra
+SesionUsuario --> Rol
+
+AplicacionCliente ..> VistaGestionAgendas : crea
+AplicacionCliente ..> ControladorGestionAgendas : crea
+AplicacionCliente ..> NavegadorAplicacion : registra pantalla CU14
+NavegadorAplicacion ..> Rol : comprueba ADMINISTRATIVO
+
+note right of ControladorGestionAgendas
+    Patrón MVC en Swing:
+    - Valida entradas de presentación.
+    - Comprueba la sesión y el rol ADMINISTRATIVO.
+    - Ejecuta llamadas mediante SwingWorker.
+    - Evita solicitudes simultáneas.
+    - Descarta resultados de contextos anteriores.
+    - Actualiza la vista siempre en el EDT.
+    - Delega las reglas de negocio en el servidor.
+end note
+
+note right of NavegadorAplicacion
+    Reutiliza la navegación común de CU00.
+    Comparte el área administrativa con CU12.
+    Conserva las pantallas de CU06, CU17 y CU20.
+end note
+
+note right of GestionAgendasAdaptador
+    Utiliza el servicio real de CU14.
+    Transforma las entidades de dominio en DTO.
+    No duplica la lógica de negocio.
+    Integración en la misma JVM según D-0013.
+end note
+
+@enduml

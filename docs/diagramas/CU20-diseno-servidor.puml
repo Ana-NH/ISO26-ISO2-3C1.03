@@ -1,0 +1,94 @@
+@startuml CU20-diseno-servidor
+title Diseño Servidor — CU20 (RF20: Integrar el sistema con otros sistemas hospitalarios)
+
+package "es.uclm.esi.iso2.modelo" {
+  enum Rol {
+    PACIENTE
+    MEDICO
+    ADMINISTRATIVO
+    ADMINISTRADOR
+  }
+
+  enum TipoSistemaHospitalario {
+    SSO
+    HCE
+    ADMISION
+    RIS_PACS
+  }
+
+  enum EstandarInteroperabilidad {
+    DICOM
+    HL7
+    FHIR
+    OIDC_SAML
+  }
+
+  enum EstadoIntegracion {
+    PENDIENTE
+    ACTIVA
+    ERROR_CONEXION
+    DESHABILITADA
+  }
+
+  class ConfiguracionIntegracion {
+    - idIntegracion : String
+    - tipoSistema : TipoSistemaHospitalario
+    - estandar : EstandarInteroperabilidad
+    - endpointUrl : String
+    - estado : EstadoIntegracion
+    + ConfiguracionIntegracion(idIntegracion : String, tipoSistema : TipoSistemaHospitalario, estandar : EstandarInteroperabilidad, endpointUrl : String)
+    + getIdIntegracion() : String
+    + getTipoSistema() : TipoSistemaHospitalario
+    + getEstandar() : EstandarInteroperabilidad
+    + getEndpointUrl() : String
+    + getEstado() : EstadoIntegracion
+    + setEstado(estado : EstadoIntegracion) : void
+  }
+
+  class ResultadoIntegracion {
+    - exito : boolean
+    - estado : EstadoIntegracion
+    - mensaje : String
+    + ResultadoIntegracion(exito : boolean, estado : EstadoIntegracion, mensaje : String)
+    + isExito() : boolean
+    + getEstado() : EstadoIntegracion
+    + getMensaje() : String
+  }
+}
+
+package "es.uclm.esi.iso2.integracion" {
+  interface IntegracionHospitalaria {
+    + verificarConexion(config : ConfiguracionIntegracion) : ResultadoIntegracion
+    + sincronizarDatos(config : ConfiguracionIntegracion, referenciaDatos : String) : ResultadoIntegracion
+  }
+}
+
+package "es.uclm.esi.iso2.servicio" {
+  class ServicioIntegracionHospitalaria {
+    - integracionExterna : IntegracionHospitalaria
+    - configuraciones : Map<String, ConfiguracionIntegracion>
+    + ServicioIntegracionHospitalaria(integracionExterna : IntegracionHospitalaria)
+    + registrarIntegracion(rolActor : Rol, config : ConfiguracionIntegracion) : ConfiguracionIntegracion
+    + activarYVerificar(rolActor : Rol, idIntegracion : String) : ResultadoIntegracion
+    + sincronizar(rolActor : Rol, idIntegracion : String, referenciaDatos : String) : ResultadoIntegracion
+    + deshabilitarIntegracion(rolActor : Rol, idIntegracion : String) : EstadoIntegracion
+    + consultarIntegraciones(rolActor : Rol) : List<ConfiguracionIntegracion>
+  }
+}
+
+package "es.uclm.esi.iso2.mock" {
+  class IntegracionHospitalariaMock {
+    + verificarConexion(config : ConfiguracionIntegracion) : ResultadoIntegracion
+    + sincronizarDatos(config : ConfiguracionIntegracion, referenciaDatos : String) : ResultadoIntegracion
+  }
+}
+
+ConfiguracionIntegracion --> TipoSistemaHospitalario
+ServicioIntegracionHospitalaria ..> Rol : autoriza ADMINISTRADOR
+ConfiguracionIntegracion --> EstandarInteroperabilidad
+ConfiguracionIntegracion --> EstadoIntegracion
+ResultadoIntegracion --> EstadoIntegracion
+IntegracionHospitalariaMock ..|> IntegracionHospitalaria
+ServicioIntegracionHospitalaria --> "1" IntegracionHospitalaria : inyecta >
+ServicioIntegracionHospitalaria --> "*" ConfiguracionIntegracion : gestiona >
+@enduml

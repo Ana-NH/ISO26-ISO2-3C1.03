@@ -1,0 +1,124 @@
+@startuml CU17-diseno-cliente
+
+title CU17 - Configurar parámetros del sistema (RF17) — Diseño Cliente y Contratos\nIteración 1 - Elaboración - Release v0.1.0
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "contratos (es.uclm.esi.iso2.contratos)" {
+    class ParametroSistemaDto <<record>> {
+        + clave : String
+        + valor : String
+        + descripcion : String
+        + categoria : String
+    }
+
+    interface GestionParametrosSistema {
+        + establecerParametro(clave : String, valor : String, descripcion : String, categoria : String) : boolean
+        + obtenerParametro(clave : String) : Optional<ParametroSistemaDto>
+        + obtenerTodosLosParametros() : List<ParametroSistemaDto>
+        + eliminarParametro(clave : String) : boolean
+    }
+
+    enum Rol {
+        PACIENTE
+        MEDICO
+        ADMINISTRATIVO
+        ADMINISTRADOR
+    }
+}
+
+package "servidor (es.uclm.esi.iso2.controlador)" {
+    class GestionParametrosSistemaAdaptador {
+        - servicio : IGestionParametrosSistema {readOnly}
+        + GestionParametrosSistemaAdaptador(servicio : IGestionParametrosSistema)
+        + establecerParametro(clave : String, valor : String, descripcion : String, categoria : String) : boolean
+        + obtenerParametro(clave : String) : Optional<ParametroSistemaDto>
+        + obtenerTodosLosParametros() : List<ParametroSistemaDto>
+        + eliminarParametro(clave : String) : boolean
+        - aDto(parametro : ParametroSistema) : ParametroSistemaDto
+    }
+}
+
+package "cliente (es.uclm.esi.iso2.cliente)" {
+    package "vista" {
+        class VistaConfiguracionParametros {
+            - campoClave : JTextField
+            - campoValor : JTextField
+            - campoDescripcion : JTextField
+            - campoCategoria : JTextField
+            - tablaParametros : JTable
+            - modeloTabla : DefaultTableModel
+            - botonGuardar : JButton
+            - botonConsultar : JButton
+            - botonEliminar : JButton
+            - botonRefrescar : JButton
+            - botonLimpiar : JButton
+            - etiquetaEstado : JLabel
+            + VistaConfiguracionParametros()
+            + getClave() : String
+            + getValor() : String
+            + getDescripcion() : String
+            + getCategoria() : String
+            + mostrarParametroEnFormulario(dto : ParametroSistemaDto) : void
+            + mostrarParametros(lista : List<ParametroSistemaDto>) : void
+            + limpiarFormulario() : void
+            + mostrarMensajeExito(mensaje : String) : void
+            + mostrarMensajeError(mensaje : String) : void
+            + establecerCargando(cargando : boolean) : void
+            + alGuardar(accion : Runnable) : void
+            + alConsultar(accion : Runnable) : void
+            + alEliminar(accion : Runnable) : void
+            + alRefrescar(accion : Runnable) : void
+            + alLimpiar(accion : Runnable) : void
+        }
+    }
+
+    package "controlador" {
+        class ControladorConfiguracionParametros {
+            - vista : VistaConfiguracionParametros {readOnly}
+            - servicio : GestionParametrosSistema {readOnly}
+            - proveedorSesion : Supplier<Optional<SesionUsuario>> {readOnly}
+            - ocupado : boolean
+            - activo : boolean
+            + ControladorConfiguracionParametros(vista : VistaConfiguracionParametros, servicio : GestionParametrosSistema, proveedorSesion : Supplier<Optional<SesionUsuario>>)
+            + activar() : void
+            + desactivar() : void
+            - guardarParametro() : void
+            - consultarParametro() : void
+            - eliminarParametro() : void
+            - cargarTodosLosParametros() : void
+            - verificarSesionAdministrador() : boolean
+        }
+    }
+
+    package "navegacion" {
+        class NavegadorAplicacion {
+            + registrarConfiguracionParametros(vista : JPanel, accesoAdministrador : BooleanSupplier, alEntrar : Runnable, alSalir : Runnable) : void
+        }
+    }
+
+    package "configuracion" {
+        class AplicacionCliente {
+            + AplicacionCliente(autenticacion : AutenticacionSSO, gestionPacientes : GestionPacientes, gestionParametros : GestionParametrosSistema)
+        }
+    }
+}
+
+GestionParametrosSistemaAdaptador ..|> GestionParametrosSistema
+ControladorConfiguracionParametros --> "1" VistaConfiguracionParametros : coordina
+ControladorConfiguracionParametros --> "1" GestionParametrosSistema : invoca
+AplicacionCliente ..> VistaConfiguracionParametros : crea
+AplicacionCliente ..> ControladorConfiguracionParametros : crea
+AplicacionCliente ..> NavegadorAplicacion : registra pantalla CU17
+NavegadorAplicacion ..> Rol : comprueba ADMINISTRADOR
+
+note right of ControladorConfiguracionParametros
+    Patrón MVC en Swing:
+    - Valida entradas de presentación y rol ADMINISTRADOR.
+    - Ejecuta llamadas al contrato en segundo plano (SwingWorker).
+    - Evita solicitudes simultáneas (flag ocupado).
+    - Actualiza la vista siempre en el EDT.
+end note
+
+@enduml
