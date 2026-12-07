@@ -4,6 +4,9 @@ import java.time.LocalDateTime;
 
 public class SolicitudPrueba {
 
+    public static final String PENDIENTE_CITACION = "PENDIENTE_CITACION";
+    public static final String CITADA = "CITADA";
+
     private String idSolicitud;
     private String dniPaciente;
     private String idMedico;
@@ -44,7 +47,19 @@ public class SolicitudPrueba {
         this.justificacion = justificacion;
         this.prioridad = prioridad;
         this.fechaSolicitud = LocalDateTime.now();
-        this.estado = "PENDIENTE_CITACION";
+        this.estado = PENDIENTE_CITACION;
+    }
+
+    public SolicitudPrueba(SolicitudPrueba original) {
+        this.idSolicitud = original.idSolicitud;
+        this.dniPaciente = original.dniPaciente;
+        this.idMedico = original.idMedico;
+        this.codigoTipoPrueba = original.codigoTipoPrueba;
+        this.indicacionClinica = original.indicacionClinica;
+        this.justificacion = original.justificacion;
+        this.prioridad = original.prioridad;
+        this.fechaSolicitud = original.fechaSolicitud;
+        this.estado = original.estado;
     }
 
     public String getIdSolicitud() { return idSolicitud; }

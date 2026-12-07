@@ -18,23 +18,24 @@ public class RepositorioAgendasMedicos {
         this.huecos = new LinkedHashMap<>();
     }
 
-    public void guardar(HuecoAgenda hueco) {
+    public synchronized void guardar(HuecoAgenda hueco) {
         if (hueco == null) {
             throw new IllegalArgumentException("El hueco no puede ser nulo.");
         }
 
-        huecos.put(hueco.getIdHueco(), hueco);
+        huecos.put(hueco.getIdHueco(), new HuecoAgenda(hueco));
     }
 
-    public HuecoAgenda buscarPorId(String idHueco) {
+    public synchronized HuecoAgenda buscarPorId(String idHueco) {
         if (idHueco == null) {
             return null;
         }
 
-        return huecos.get(idHueco);
+        HuecoAgenda hueco = huecos.get(idHueco);
+        return hueco == null ? null : new HuecoAgenda(hueco);
     }
 
-    public List<HuecoAgenda> consultarPorMedicoYFecha(
+    public synchronized List<HuecoAgenda> consultarPorMedicoYFecha(
             String idMedico, LocalDate fecha) {
 
         List<HuecoAgenda> resultado = new ArrayList<>();
@@ -42,18 +43,23 @@ public class RepositorioAgendasMedicos {
         for (HuecoAgenda hueco : huecos.values()) {
             if (hueco.getIdMedico().equals(idMedico)
                     && hueco.getFecha().equals(fecha)) {
-                resultado.add(hueco);
+                resultado.add(new HuecoAgenda(hueco));
             }
         }
 
         return resultado;
     }
 
-    public boolean existePorId(String idHueco) {
+    public synchronized boolean existePorId(String idHueco) {
         if (idHueco == null) {
             return false;
         }
 
         return huecos.containsKey(idHueco);
+    }
+
+    /** Restaura un hueco existente si falla una escritura coordinada. */
+    public final synchronized void restaurar(HuecoAgenda original) {
+        huecos.put(original.getIdHueco(), new HuecoAgenda(original));
     }
 }

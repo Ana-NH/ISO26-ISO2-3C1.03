@@ -127,13 +127,20 @@ public class VistaInicioSesion extends JPanel {
     }
 
     public void establecerAutenticacionEnCurso(boolean enCurso) {
-        campoDni.setEnabled(!enCurso);
-        campoContrasena.setEnabled(!enCurso);
-        botonIniciarSesion.setEnabled(!enCurso);
+        habilitarEntrada(!enCurso);
         botonIniciarSesion.setText(enCurso ? "Autenticando..." : "Iniciar sesión");
         if (enCurso) {
             mensajeEstado.setForeground(COLOR_PRINCIPAL);
             mensajeEstado.setText("Validando credenciales...");
+        }
+    }
+
+    public void habilitarEntrada(boolean habilitada) {
+        campoDni.setEnabled(habilitada);
+        campoContrasena.setEnabled(habilitada);
+        botonIniciarSesion.setEnabled(habilitada);
+        if (habilitada) {
+            botonIniciarSesion.setText("Iniciar sesión");
         }
     }
 

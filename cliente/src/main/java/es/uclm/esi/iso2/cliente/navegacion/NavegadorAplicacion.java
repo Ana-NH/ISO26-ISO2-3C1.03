@@ -22,6 +22,8 @@ public class NavegadorAplicacion {
     private static final String TARJETA_INICIO_SESION = "inicio-sesion";
     private static final String TARJETA_GESTION_PACIENTES = "gestion-pacientes";
     private static final String TARJETA_GESTION_AGENDAS = "gestion-agendas";
+    private static final String TARJETA_GESTION_CITAS = "gestion-citas";
+    private static final String TARJETA_CITAS_PACIENTE = "citas-paciente";
     private static final String TARJETA_CONFIGURACION_PARAMETROS = "configuracion-parametros";
     private static final String TARJETA_GESTION_INTEGRACIONES = "gestion-integraciones";
     private static final String TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA = "solicitud-prueba-diagnostica";
@@ -29,6 +31,7 @@ public class NavegadorAplicacion {
     private final CardLayout gestorTarjetas;
     private final JPanel panelPrincipal;
     private final Map<Rol, String> tarjetasPorRol;
+    private final Map<Rol, JPanel> areasPorRol = new EnumMap<>(Rol.class);
     private final JPanel areaAdministrativa;
     private final JPanel accionesAdministrativo = new JPanel();
     private final JPanel areaAdministrador;
@@ -37,6 +40,8 @@ public class NavegadorAplicacion {
     private String tarjetaActual;
     private Runnable alSalirGestionPacientes;
     private Runnable alSalirGestionAgendas;
+    private Runnable alSalirGestionCitas;
+    private Runnable alSalirCitasPaciente;
     private Runnable alSalirConfiguracionParametros;
     private Runnable alSalirGestionIntegraciones;
     private Runnable alSalirSolicitudPruebaDiagnostica;
@@ -68,6 +73,7 @@ public class NavegadorAplicacion {
             }
             panelPrincipal.add(destino, nombreTarjeta);
             tarjetasPorRol.put(rol, nombreTarjeta);
+            areasPorRol.put(rol, destino);
         }
 
         mostrarInicioSesion();
@@ -88,6 +94,50 @@ public class NavegadorAplicacion {
         }
         mostrarTarjeta(nombreTarjeta);
         return true;
+    }
+
+    public void registrarCierreSesion(Runnable cerrar) {
+        areasPorRol.values().forEach(area -> {
+            JButton boton = new JButton("Cerrar sesión");
+            boton.addActionListener(evento -> cerrar.run());
+            JPanel cabecera = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.TRAILING));
+            cabecera.add(boton);
+            area.add(cabecera, BorderLayout.NORTH);
+        });
+    }
+
+    public void registrarCitasPaciente(JPanel vista, BooleanSupplier accesoPaciente,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirCitasPaciente != null) {
+            throw new IllegalStateException("Mis citas ya está registrada");
+        }
+        alSalirCitasPaciente = Objects.requireNonNull(alSalir);
+        JButton entrar = new JButton("Mis citas");
+        entrar.addActionListener(evento -> {
+            if (tarjetasPorRol.get(Rol.PACIENTE).equals(tarjetaActual) && accesoPaciente.getAsBoolean()) {
+                mostrarTarjeta(TARJETA_CITAS_PACIENTE);
+                alEntrar.run();
+            }
+        });
+        JPanel acciones = new JPanel();
+        acciones.add(entrar);
+        areasPorRol.get(Rol.PACIENTE).add(acciones, BorderLayout.SOUTH);
+
+        JButton volver = new JButton("Volver al área del paciente");
+        volver.addActionListener(evento -> {
+            if (TARJETA_CITAS_PACIENTE.equals(tarjetaActual) && accesoPaciente.getAsBoolean()) {
+                mostrarVistaSegunRol(Rol.PACIENTE);
+            }
+        });
+        JButton cerrar = new JButton("Cerrar sesión");
+        cerrar.addActionListener(evento -> cerrarSesion.run());
+        JPanel cabecera = new JPanel(new BorderLayout());
+        cabecera.add(volver, BorderLayout.WEST);
+        cabecera.add(cerrar, BorderLayout.EAST);
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+        panelPrincipal.add(tarjeta, TARJETA_CITAS_PACIENTE);
     }
 
     /** Registra en el EDT la pantalla CU12 y sus acciones de entrada y salida. */
@@ -191,6 +241,46 @@ public class NavegadorAplicacion {
         tarjeta.add(vista, BorderLayout.CENTER);
 
         panelPrincipal.add(tarjeta, TARJETA_GESTION_AGENDAS);
+    }
+
+    /** Registra en el EDT la pantalla CU13 y sus acciones de entrada y salida. */
+    public void registrarGestionCitasAdministrativas(JPanel vista, BooleanSupplier accesoAdministrativo,
+            Runnable alEntrar, Runnable alSalir) {
+        if (alSalirGestionCitas != null) {
+            throw new IllegalStateException("La gestión de citas ya está registrada");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(accesoAdministrativo);
+        Objects.requireNonNull(alEntrar);
+        alSalirGestionCitas = Objects.requireNonNull(alSalir);
+
+        JButton gestionarCitas = new JButton("Gestionar citas");
+        gestionarCitas.addActionListener(evento -> {
+            if (tarjetasPorRol.get(Rol.ADMINISTRATIVO).equals(tarjetaActual) && accesoAdministrativo.getAsBoolean()) {
+                alEntrar.run();
+                mostrarTarjeta(TARJETA_GESTION_CITAS);
+            }
+        });
+        accionesAdministrativo.add(gestionarCitas);
+
+        JButton volver = new JButton("Volver al área administrativa");
+        volver.addActionListener(evento -> {
+            if (TARJETA_GESTION_CITAS.equals(tarjetaActual)) {
+                if (accesoAdministrativo.getAsBoolean()) {
+                    mostrarVistaSegunRol(Rol.ADMINISTRATIVO);
+                } else {
+                    mostrarInicioSesion();
+                }
+            }
+        });
+        JPanel cabecera = new JPanel();
+        cabecera.setOpaque(false);
+        cabecera.add(volver);
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.setBackground(Color.WHITE);
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+        panelPrincipal.add(tarjeta, TARJETA_GESTION_CITAS);
     }
 
     /** Registra en el EDT la pantalla CU17 y sus acciones de entrada y salida. */
@@ -320,6 +410,9 @@ public class NavegadorAplicacion {
     }
 
     private void mostrarTarjeta(String nombreTarjeta) {
+        if (TARJETA_CITAS_PACIENTE.equals(tarjetaActual) && !TARJETA_CITAS_PACIENTE.equals(nombreTarjeta)) {
+            alSalirCitasPaciente.run();
+        }
         boolean saleDeCu06 = TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA.equals(tarjetaActual)
                 && !TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA.equals(nombreTarjeta);
         if (TARJETA_GESTION_PACIENTES.equals(tarjetaActual) && !TARJETA_GESTION_PACIENTES.equals(nombreTarjeta)) {
@@ -328,6 +421,9 @@ public class NavegadorAplicacion {
         if (TARJETA_GESTION_AGENDAS.equals(tarjetaActual)
                 && !TARJETA_GESTION_AGENDAS.equals(nombreTarjeta)) {
             alSalirGestionAgendas.run();
+        }
+        if (TARJETA_GESTION_CITAS.equals(tarjetaActual) && !TARJETA_GESTION_CITAS.equals(nombreTarjeta)) {
+            alSalirGestionCitas.run();
         }
         if (TARJETA_CONFIGURACION_PARAMETROS.equals(tarjetaActual)
                 && !TARJETA_CONFIGURACION_PARAMETROS.equals(nombreTarjeta)) {

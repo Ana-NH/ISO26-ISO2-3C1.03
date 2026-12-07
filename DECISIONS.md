@@ -315,3 +315,38 @@ Esta arquitectura facilita el desarrollo paralelo de los casos de uso por los in
 - Los cambios arquitectónicos serán revisados y aprobadospor los integrantes del equipo antes de su integración en `develop`.
 
 - El esfuerzo adicional derivado de esta decisión seregistrará en la planificación del proyecto, manteniendo la trazabilidad mediante Issues, commits y Pull Requests.
+
+## D-0014 — Sesiones autenticadas del servidor para CU01
+
+**Estado:** propuesta pendiente de ratificación por el equipo.
+
+**Ámbito:** CU01, RF01, issue #82, fase de Construcción, iteración 2 y release objetivo `v0.2.0`.
+
+### Contexto
+
+CU01 necesita conocer el DNI y el rol verificados del paciente en cada operación. CU00 comprueba las credenciales y devuelve el rol mediante `AutenticacionSSO.autenticar(dni, contrasena): Rol`. Los clientes existentes dependen de esa firma. El servidor de citas necesita además controlar la vigencia de la identidad y revocarla al cerrar sesión.
+
+### Decisión propuesta
+
+- Incorporar el contrato independiente `GestionSesiones` para abrir y cerrar sesiones. La apertura delega la validación en `AutenticacionSSOService` y su `ProveedorSSO`, conservando el contrato de CU00 y sus consumidores.
+- Emitir una referencia opaca con 256 bits generados por `SecureRandom`. El registro en memoria la indexa por su huella SHA-256 y guarda el principal con el DNI validado y el rol devuelto por SSO, además de las marcas de creación y última actividad. El registro excluye contraseñas y referencias en claro. El DTO entrega la referencia al cliente al abrir sesión y la omite de su representación textual.
+- Ligar el contrato `CitasPaciente` a la referencia en la composición de servidor. En cada llamada, `IdentidadPaciente` resuelve la sesión en el servidor. La admisión exige que la sesión esté vigente y su rol sea `PACIENTE`. El servicio de citas comprueba la titularidad antes de modificar.
+- Aplicar **30 minutos de inactividad** y **8 horas de vida absoluta**, ambos configurables. La expiración se calcula por tiempo transcurrido con una fuente monotónica inyectable, basada en `System.nanoTime` en producción. `Clock` aporta las marcas de fecha y hora. La admisión actualiza la última actividad y conserva el origen de la vida absoluta.
+- Revocar la referencia de forma atómica e idempotente al cerrar sesión. Una operación admitida antes de expirar o revocar conserva el principal para completar su ejecución o restauración. Las peticiones posteriores se deniegan antes de acceder a los repositorios. El monitor de sesiones se libera antes de adquirir los monitores de citación.
+
+### Alternativas consideradas
+
+- Ampliar el resultado del contrato SSO existente para devolver identidad y sesión. Esto requeriría adaptar a sus consumidores.
+- Solicitar credenciales en cada operación de citas. Aumentaría el manejo de credenciales e impediría un flujo de cierre de sesión centralizado.
+- Emitir tokens autocontenidos con firma. Para igualar la revocación inmediata se necesitaría coordinar su invalidación en el servidor.
+
+### Justificación
+
+El contrato separado reutiliza la verificación de CU00 y permite que cada cliente adopte las sesiones en su propia evolución. El registro de servidor centraliza la vigencia y la revocación. Una referencia opaca limita la información expuesta al cliente. El tiempo monotónico mantiene los plazos ante ajustes del reloj de pared.
+
+### Consecuencias y límites
+
+- La integración actual se ejecuta en una única JVM. Las sesiones residen en memoria, se pierden al reiniciar y no se comparten entre procesos. El transporte y su protección requieren una decisión posterior.
+- Los clientes existentes conservan sus contratos. La adopción por el cliente de CU01 queda para su implementación.
+- Los plazos y la política de operaciones en curso quedan pendientes de ratificación. Deben acordarse por separado el efecto de las bajas de CU12 y la consulta administrativa del motivo de cambio.
+- Si un proveedor SSO admite alias, deberá proporcionar o confirmar el DNI canónico antes de usarlo para identificar a un paciente.

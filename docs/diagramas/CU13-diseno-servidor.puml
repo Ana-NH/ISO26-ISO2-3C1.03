@@ -1,0 +1,424 @@
+@startuml CU13-diseno-servidor
+
+title CU13 - Gestión administrativa de citas\nIteración 2 - Construcción - v0.2.0
+' RF13 - Issue #90 - Servidor
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "es.uclm.esi.iso2" {
+    class Cita {
+        - idCita : String {readOnly}
+        - dniPaciente : String {readOnly}
+        - fecha : LocalDateTime {readOnly}
+        - tipoPrueba : String {readOnly}
+        - idSolicitud : String {readOnly}
+        - idHueco : String {readOnly}
+        - estado : EstadoCita
+
+        + Cita(idCita : String, dniPaciente : String, fecha : LocalDateTime, tipoPrueba : String)
+        + Cita(idCita : String, dniPaciente : String, fecha : LocalDateTime, tipoPrueba : String, idSolicitud : String, idHueco : String)
+        + Cita(original : Cita)
+        + getIdCita() : String
+        + getIdSolicitud() : String
+        + getIdHueco() : String
+        + getEstado() : EstadoCita
+        + setEstado(estado : EstadoCita) : void
+    }
+
+    enum EstadoCita {
+        PROGRAMADA
+        CONFIRMADA
+        CAMBIO_SOLICITADO
+        CANCELADA
+        REALIZADA
+    }
+
+    interface GestionCitasPaciente
+}
+
+package "es.uclm.esi.iso2.modelo" {
+    class SolicitudPrueba {
+        + {static} PENDIENTE_CITACION : String
+        + {static} CITADA : String
+        - idSolicitud : String
+        - dniPaciente : String
+        - idMedico : String
+        - codigoTipoPrueba : String
+        - estado : String
+
+        + SolicitudPrueba(original : SolicitudPrueba)
+        + getEstado() : String
+        + setEstado(estado : String) : void
+    }
+
+    class Paciente {
+        - dni : String {readOnly}
+        - activo : boolean
+
+        + isActivo() : boolean
+    }
+
+    class HuecoAgenda {
+        - idHueco : String
+        - idMedico : String
+        - fecha : LocalDate
+        - horaInicio : LocalTime
+        - horaFin : LocalTime
+        - estado : EstadoHueco
+        - idCitaAsociada : String
+
+        + HuecoAgenda(original : HuecoAgenda)
+        + getEstado() : EstadoHueco
+        + getIdCitaAsociada() : String
+        + setEstado(estado : EstadoHueco) : void
+        + setIdCitaAsociada(idCitaAsociada : String) : void
+    }
+
+    enum EstadoHueco {
+        DISPONIBLE
+        OCUPADO
+        BLOQUEADO
+    }
+}
+
+package "es.uclm.esi.iso2.servicio" {
+    interface GestionCitasAdministrativo {
+        + asignarCita(idSolicitud : String, idHueco : String) : Cita
+        + reprogramarCita(idCita : String, idNuevoHueco : String) : Cita
+        + cancelarCita(idCita : String) : Cita
+    }
+
+    class GestionCitasAdministrativoImpl {
+        - citas : RepositorioCitas {readOnly}
+        - solicitudes : RepositorioSolicitudesEnMemoria {readOnly}
+        - pacientes : RepositorioPacientes {readOnly}
+        - agendas : RepositorioAgendasMedicos {readOnly}
+
+        + GestionCitasAdministrativoImpl(citas : RepositorioCitas, solicitudes : RepositorioSolicitudesEnMemoria, pacientes : RepositorioPacientes, agendas : RepositorioAgendasMedicos)
+        + asignarCita(idSolicitud : String, idHueco : String) : Cita
+        + reprogramarCita(idCita : String, idNuevoHueco : String) : Cita
+        + cancelarCita(idCita : String) : Cita
+        - coordinar(operacion : Supplier<Cita>) : Cita
+        - guardarCambios(original : Cita, nueva : Cita, solicitudOriginal : SolicitudPrueba, nuevoEstadoSolicitud : String, cambios : CambioHueco...) : void
+    }
+
+    class "GestionCitasAdministrativoImpl.CambioHueco" as CambioHueco <<record>> {
+        - original : HuecoAgenda {readOnly}
+        - actualizado : HuecoAgenda {readOnly}
+    }
+
+    interface GestionSolicitudesMedico
+    class ServicioSolicitudesMedico
+    interface GestionPacientesAdministrativo
+    class GestionPacientesAdministrativoImpl
+    interface GestionAgendasMedicos
+    class GestionAgendasMedicosImpl
+}
+
+package "es.uclm.esi.iso2.persistencia" {
+    class RepositorioCitas {
+        - citas : Map<String, Cita> {readOnly}
+
+        + buscarPorId(idCita : String) : Cita
+        + consultarPorPaciente(dniPaciente : String) : List<Cita>
+        + existeNoCanceladaPorSolicitud(idSolicitud : String) : boolean
+        + guardar(cita : Cita) : void
+        + restaurar(idCita : String, original : Cita) : void
+    }
+
+    interface RepositorioSolicitudes {
+        + existePaciente(dniPaciente : String) : boolean
+        + existeTipoPrueba(codigoTipoPrueba : String) : boolean
+        + existeSolicitud(idSolicitud : String) : boolean
+        + buscarPorId(idSolicitud : String) : SolicitudPrueba
+        + guardar(solicitud : SolicitudPrueba) : SolicitudPrueba
+        + actualizar(solicitud : SolicitudPrueba) : void
+        + consultarPorMedico(idMedico : String) : List<SolicitudPrueba>
+    }
+
+    class RepositorioSolicitudesEnMemoria {
+        - solicitudes : Map<String, SolicitudPrueba> {readOnly}
+        - pacientes : RepositorioPacientes {readOnly}
+        - catalogoTiposPrueba : Predicate<String> {readOnly}
+
+        + RepositorioSolicitudesEnMemoria(pacientes : RepositorioPacientes, catalogoTiposPrueba : Predicate<String>)
+        + restaurar(original : SolicitudPrueba) : void
+    }
+
+    class RepositorioPacientes {
+        - pacientes : Map<String, Paciente> {readOnly}
+
+        + buscarPorDni(dni : String) : Paciente
+        + existePorDni(dni : String) : boolean
+    }
+
+    class RepositorioAgendasMedicos {
+        - huecos : Map<String, HuecoAgenda> {readOnly}
+
+        + buscarPorId(idHueco : String) : HuecoAgenda
+        + consultarPorMedicoYFecha(idMedico : String, fecha : LocalDate) : List<HuecoAgenda>
+        + guardar(hueco : HuecoAgenda) : void
+        + restaurar(original : HuecoAgenda) : void
+    }
+}
+
+GestionCitasAdministrativoImpl ..|> GestionCitasAdministrativo
+GestionCitasAdministrativo ..> Cita : devuelve
+GestionCitasAdministrativoImpl --> "1" RepositorioCitas : cita e histórico
+GestionCitasAdministrativoImpl --> "1" RepositorioSolicitudesEnMemoria : citación
+GestionCitasAdministrativoImpl --> "1" RepositorioPacientes : consulta actividad
+GestionCitasAdministrativoImpl --> "1" RepositorioAgendasMedicos : ocupa y libera huecos
+GestionCitasAdministrativoImpl ..> CambioHueco : prepara escrituras
+CambioHueco --> "1" HuecoAgenda : original
+CambioHueco --> "1" HuecoAgenda : actualizado
+
+GestionCitasPaciente ..> Cita : modelo común de CU01
+ServicioSolicitudesMedico ..|> GestionSolicitudesMedico
+ServicioSolicitudesMedico --> "1" RepositorioSolicitudes : CU06
+RepositorioSolicitudesEnMemoria ..|> RepositorioSolicitudes
+RepositorioSolicitudesEnMemoria --> "1" RepositorioPacientes : comprueba existencia
+GestionPacientesAdministrativoImpl ..|> GestionPacientesAdministrativo
+GestionPacientesAdministrativoImpl --> "1" RepositorioPacientes : CU12
+GestionAgendasMedicosImpl ..|> GestionAgendasMedicos
+GestionAgendasMedicosImpl --> "1" RepositorioAgendasMedicos : CU14
+
+RepositorioCitas "1" --> "0..*" Cita : almacena copias
+RepositorioSolicitudesEnMemoria "1" --> "0..*" SolicitudPrueba : almacena copias
+RepositorioPacientes "1" --> "0..*" Paciente : almacena
+RepositorioAgendasMedicos "1" --> "0..*" HuecoAgenda : almacena copias
+
+Cita --> "1" EstadoCita : estado
+HuecoAgenda --> EstadoHueco : estado
+Cita ..> SolicitudPrueba : idSolicitud
+Cita ..> HuecoAgenda : idHueco
+Cita ..> Paciente : dniPaciente
+HuecoAgenda ..> Cita : idCitaAsociada
+
+note right of GestionCitasAdministrativoImpl
+    El constructor recibe los cuatro repositorios.
+    coordinar() adquiere sus monitores en el orden
+    agendas, solicitudes y citas.
+    CU12 no participa en esa coordinación.
+    La autorización efectiva del servidor está pendiente.
+end note
+
+note bottom of Cita
+    La reprogramación conserva el ID y crea una cita PROGRAMADA
+    con el nuevo horario. La cancelación mantiene el histórico.
+    La migración de CU01 al repositorio de citas está pendiente.
+end note
+
+@enduml
+
+@startuml CU13-Asignacion
+
+title CU13 - Asignar cita\nIteración 2 - Construcción - v0.2.0
+
+actor Administrativo as A
+participant GestionCitasAdministrativoImpl as S
+participant RepositorioAgendasMedicos as H
+participant RepositorioSolicitudesEnMemoria as Q
+participant RepositorioCitas as C
+participant RepositorioPacientes as P
+
+A -> S : asignarCita(idSolicitud, idHueco) [GestionCitasAdministrativo]
+S -> S : validarId(idSolicitud, "solicitud")
+S -> S : validarId(idHueco, "hueco")
+break Algún identificador es nulo o está en blanco
+    S --> A : IllegalArgumentException
+end
+
+S -> S : coordinar(operacion)
+critical Monitores de agendas, solicitudes y citas, en ese orden
+    S -> Q : buscarPorId(idSolicitud)
+    Q --> S : copia de SolicitudPrueba o null
+    break Solicitud ausente o estado distinto de PENDIENTE_CITACION
+        S --> A : IllegalArgumentException
+    end
+    S -> C : existeNoCanceladaPorSolicitud(idSolicitud)
+    C --> S : resultado
+    break Ya existe una cita no cancelada para esa solicitud
+        S --> A : IllegalArgumentException
+    end
+    S -> S : exigirPacienteActivo(solicitud.getDniPaciente())
+    S -> P : buscarPorDni(dniPaciente)
+    P --> S : Paciente o null
+    break Paciente ausente o inactivo
+        S --> A : IllegalArgumentException
+    end
+    S -> S : buscarHuecoDisponible(idHueco)
+    S -> H : buscarPorId(idHueco)
+    H --> S : copia del hueco de destino o null
+    break Destino ausente, no DISPONIBLE o con cita asociada
+        S --> A : IllegalArgumentException
+    end
+    S -> S : generarIdCita()
+    loop Hasta encontrar un identificador libre
+        S -> C : buscarPorId(idGenerado)
+        C --> S : copia de Cita o null
+    end
+    S -> S : new Cita(idGenerado, dniPaciente, fechaDelHueco(destino), codigoTipoPrueba, idSolicitud, idHueco)
+    note right of S : El constructor inicia la cita en PROGRAMADA.
+    S -> S : cambiarHueco(destino, OCUPADO, idGenerado)
+    S -> S : guardarCambios(null, cita, solicitud, CITADA, cambioDestino)
+    note right of S : Prepara una copia de la solicitud con estado CITADA.
+    group Escrituras en el orden de guardarCambios()
+        S -> C : guardar(cita)
+        S -> Q : actualizar(solicitud CITADA)
+        S -> H : guardar(destino OCUPADO con idGenerado)
+        note over S, C : Una RuntimeException en cualquiera de las escrituras interrumpe las siguientes.
+    end
+    break RuntimeException durante una escritura
+        S -> H : restaurar(destino original)
+        S -> Q : restaurar(solicitud original)
+        S -> C : restaurar(idGenerado, null)
+        S --> A : IllegalStateException con la causa original
+    end
+end
+
+S --> A : Cita PROGRAMADA
+
+@enduml
+
+@startuml CU13-Reprogramacion
+
+title CU13 - Reprogramar cita\nIteración 2 - Construcción - v0.2.0
+
+actor Administrativo as A
+participant GestionCitasAdministrativoImpl as S
+participant RepositorioAgendasMedicos as H
+participant RepositorioSolicitudesEnMemoria as Q
+participant RepositorioCitas as C
+participant RepositorioPacientes as P
+
+A -> S : reprogramarCita(idCita, idNuevoHueco) [GestionCitasAdministrativo]
+S -> S : validarId(idCita, "cita")
+S -> S : validarId(idNuevoHueco, "hueco de destino")
+break Algún identificador es nulo o está en blanco
+    S --> A : IllegalArgumentException
+end
+
+S -> S : coordinar(operacion)
+critical Monitores de agendas, solicitudes y citas, en ese orden
+    S -> S : buscarCitaModificable(idCita)
+    S -> C : buscarPorId(idCita)
+    C --> S : copia de Cita o null
+    break Cita ausente, cancelada, realizada o sin vínculos de citación
+        S --> A : IllegalArgumentException
+    end
+    break El destino es el mismo hueco de la cita
+        S --> A : IllegalArgumentException
+    end
+    S -> S : buscarSolicitudCitada(original)
+    S -> Q : buscarPorId(original.getIdSolicitud())
+    Q --> S : copia de SolicitudPrueba o null
+    break Solicitud ausente, no CITADA o con DNI distinto de la cita
+        S --> A : IllegalStateException
+    end
+    S -> S : exigirPacienteActivo(original.getDniPaciente())
+    S -> P : buscarPorDni(dniPaciente)
+    P --> S : Paciente o null
+    break Paciente ausente o inactivo
+        S --> A : IllegalArgumentException
+    end
+    S -> S : buscarHuecoDeLaCita(original)
+    S -> H : buscarPorId(original.getIdHueco())
+    H --> S : copia del hueco original o null
+    break Origen ausente, no OCUPADO o asociado a otro ID de cita o a ninguno
+        S --> A : IllegalStateException
+    end
+    S -> S : buscarHuecoDisponible(idNuevoHueco)
+    S -> H : buscarPorId(idNuevoHueco)
+    H --> S : copia del hueco de destino o null
+    break Destino ausente, no DISPONIBLE o con cita asociada
+        S --> A : IllegalArgumentException
+    end
+    S -> S : new Cita(idCita, dniPaciente, fechaDelHueco(destino), tipoPrueba, idSolicitud, idNuevoHueco)
+    note right of S
+        Conserva el ID. El constructor restablece PROGRAMADA.
+        La solicitud permanece CITADA.
+    end note
+    S -> S : cambiarHueco(origen, DISPONIBLE, null)
+    S -> S : cambiarHueco(destino, OCUPADO, idCita)
+    S -> S : guardarCambios(original, reprogramada, null, null, cambioOrigen, cambioDestino)
+    group Escrituras en el orden de guardarCambios()
+        S -> C : guardar(reprogramada)
+        S -> H : guardar(origen DISPONIBLE sin asociación)
+        S -> H : guardar(destino OCUPADO con idCita)
+        note over S, C : Una RuntimeException en cualquiera de las escrituras interrumpe las siguientes.
+    end
+    break RuntimeException durante una escritura
+        S -> H : restaurar(origen original)
+        S -> H : restaurar(destino original)
+        S -> C : restaurar(idCita, cita original)
+        S --> A : IllegalStateException con la causa original
+    end
+end
+
+S --> A : Cita PROGRAMADA con el mismo ID
+
+@enduml
+
+@startuml CU13-Cancelacion
+
+title CU13 - Cancelar cita\nIteración 2 - Construcción - v0.2.0
+
+actor Administrativo as A
+participant GestionCitasAdministrativoImpl as S
+participant RepositorioAgendasMedicos as H
+participant RepositorioSolicitudesEnMemoria as Q
+participant RepositorioCitas as C
+
+A -> S : cancelarCita(idCita) [GestionCitasAdministrativo]
+S -> S : validarId(idCita, "cita")
+break Algún identificador es nulo o está en blanco
+    S --> A : IllegalArgumentException
+end
+
+S -> S : coordinar(operacion)
+critical Monitores de agendas, solicitudes y citas, en ese orden
+    S -> S : buscarCitaModificable(idCita)
+    S -> C : buscarPorId(idCita)
+    C --> S : copia de Cita o null
+    break Cita ausente, cancelada, realizada o sin vínculos de citación
+        S --> A : IllegalArgumentException
+    end
+    S -> S : buscarSolicitudCitada(original)
+    S -> Q : buscarPorId(original.getIdSolicitud())
+    Q --> S : copia de SolicitudPrueba o null
+    break Solicitud ausente, no CITADA o con DNI distinto de la cita
+        S --> A : IllegalStateException
+    end
+    S -> S : buscarHuecoDeLaCita(original)
+    S -> H : buscarPorId(original.getIdHueco())
+    H --> S : copia del hueco original o null
+    break Origen ausente, no OCUPADO o asociado a otro ID de cita o a ninguno
+        S --> A : IllegalStateException
+    end
+    S -> S : new Cita(original)
+    S -> S : cancelada.setEstado(CANCELADA)
+    note right of S
+        Conserva el ID y los vínculos históricos.
+        La cancelación no comprueba si el paciente está activo.
+    end note
+    S -> S : cambiarHueco(origen, DISPONIBLE, null)
+    S -> S : guardarCambios(original, cancelada, solicitud, PENDIENTE_CITACION, cambioOrigen)
+    note right of S : Prepara una copia de la solicitud en PENDIENTE_CITACION.
+    group Escrituras en el orden de guardarCambios()
+        S -> C : guardar(cancelada)
+        S -> Q : actualizar(solicitud PENDIENTE_CITACION)
+        S -> H : guardar(origen DISPONIBLE sin asociación)
+        note over S, C : Una RuntimeException en cualquiera de las escrituras interrumpe las siguientes.
+    end
+    break RuntimeException durante una escritura
+        S -> H : restaurar(origen original)
+        S -> Q : restaurar(solicitud original)
+        S -> C : restaurar(idCita, cita original)
+        S --> A : IllegalStateException con la causa original
+    end
+end
+
+S --> A : Cita CANCELADA
+
+@enduml

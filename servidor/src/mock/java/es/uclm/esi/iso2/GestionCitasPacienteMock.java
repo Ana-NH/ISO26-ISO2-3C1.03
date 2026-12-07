@@ -4,6 +4,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Piloto histórico conservado para la regresión de D-0011.
+ * Sus reglas pertenecen al piloto. El comportamiento funcional de CU01 se
+ * verifica sobre el servicio real y sus repositorios compartidos.
+ */
 public class GestionCitasPacienteMock implements GestionCitasPaciente {
 
     private final List<Cita> citas;

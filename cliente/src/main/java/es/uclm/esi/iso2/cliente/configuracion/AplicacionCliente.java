@@ -1,25 +1,35 @@
 package es.uclm.esi.iso2.cliente.configuracion;
 
 import java.awt.Dimension;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.Objects;
+import java.util.function.Function;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 import es.uclm.esi.iso2.cliente.controlador.ControladorAutenticacion;
+import es.uclm.esi.iso2.cliente.controlador.ControladorCitasPaciente;
 import es.uclm.esi.iso2.cliente.controlador.ControladorConfiguracionParametros;
+import es.uclm.esi.iso2.cliente.controlador.ControladorGestionCitasAdministrativas;
 import es.uclm.esi.iso2.cliente.controlador.ControladorGestionIntegraciones;
 import es.uclm.esi.iso2.cliente.controlador.ControladorGestionPacientes;
 import es.uclm.esi.iso2.cliente.controlador.ControladorSolicitudesMedico;
 import es.uclm.esi.iso2.cliente.modelo.SesionUsuario;
 import es.uclm.esi.iso2.cliente.navegacion.NavegadorAplicacion;
 import es.uclm.esi.iso2.cliente.vista.VistaConfiguracionParametros;
+import es.uclm.esi.iso2.cliente.vista.VistaCitasPaciente;
+import es.uclm.esi.iso2.cliente.vista.VistaGestionCitasAdministrativas;
 import es.uclm.esi.iso2.cliente.vista.VistaGestionIntegraciones;
 import es.uclm.esi.iso2.cliente.vista.VistaGestionPacientes;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
 import es.uclm.esi.iso2.cliente.vista.VistaSolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.contratos.AutenticacionSSO;
+import es.uclm.esi.iso2.contratos.CitasPaciente;
+import es.uclm.esi.iso2.contratos.GestionSesiones;
+import es.uclm.esi.iso2.contratos.GestionCitasAdministrativas;
 import es.uclm.esi.iso2.contratos.GestionIntegraciones;
 import es.uclm.esi.iso2.contratos.GestionPacientes;
 import es.uclm.esi.iso2.contratos.GestionParametrosSistema;
@@ -37,6 +47,9 @@ public class AplicacionCliente {
         private final SolicitudPruebaDiagnostica solicitudes;
         private final GestionIntegraciones gestionIntegraciones;
         private final GestionAgendas gestionAgendas;
+        private final GestionCitasAdministrativas gestionCitas;
+        private final GestionSesiones sesiones;
+        private final Function<String, CitasPaciente> vincularCitas;
 
         public AplicacionCliente(AutenticacionSSO autenticacion) {
                 this(exigirAutenticacion(autenticacion), null, null, null, null);
@@ -81,12 +94,35 @@ public class AplicacionCliente {
                         GestionIntegraciones gestionIntegraciones,
                         GestionAgendas gestionAgendas) {
 
+                this(autenticacion, gestionPacientes, gestionParametros, solicitudes, gestionIntegraciones,
+                                gestionAgendas, null);
+        }
+
+        private AplicacionCliente(AutenticacionSSO autenticacion,
+                        GestionPacientes gestionPacientes,
+                        GestionParametrosSistema gestionParametros,
+                        SolicitudPruebaDiagnostica solicitudes,
+                        GestionIntegraciones gestionIntegraciones,
+                        GestionAgendas gestionAgendas,
+                        GestionCitasAdministrativas gestionCitas) {
+                this(autenticacion, gestionPacientes, gestionParametros, solicitudes, gestionIntegraciones,
+                                gestionAgendas, gestionCitas, null, null);
+        }
+
+        private AplicacionCliente(AutenticacionSSO autenticacion,
+                        GestionPacientes gestionPacientes, GestionParametrosSistema gestionParametros,
+                        SolicitudPruebaDiagnostica solicitudes, GestionIntegraciones gestionIntegraciones,
+                        GestionAgendas gestionAgendas, GestionCitasAdministrativas gestionCitas,
+                        GestionSesiones sesiones, Function<String, CitasPaciente> vincularCitas) {
                 this.autenticacion = autenticacion;
                 this.gestionPacientes = gestionPacientes;
                 this.gestionParametros = gestionParametros;
                 this.solicitudes = solicitudes;
                 this.gestionIntegraciones = gestionIntegraciones;
                 this.gestionAgendas = gestionAgendas;
+                this.gestionCitas = gestionCitas;
+                this.sesiones = sesiones;
+                this.vincularCitas = vincularCitas;
         }
 
         public static AplicacionCliente conSolicitudesMedico(
@@ -171,6 +207,40 @@ public class AplicacionCliente {
                                                 "gestionAgendas no puede ser nula"));
         }
 
+        public static AplicacionCliente conGestionCitasAdministrativas(
+                        AutenticacionSSO autenticacion, GestionCitasAdministrativas gestionCitas) {
+                return new AplicacionCliente(exigirAutenticacion(autenticacion), null, null, null, null, null,
+                                Objects.requireNonNull(gestionCitas, "gestionCitas no puede ser nula"));
+        }
+
+        /** Compone las pantallas que participan en el flujo de citación. */
+        public static AplicacionCliente conGestionCitasAdministrativas(
+                        AutenticacionSSO autenticacion, GestionCitasAdministrativas gestionCitas,
+                        SolicitudPruebaDiagnostica solicitudes, GestionPacientes pacientes, GestionAgendas agendas) {
+                return new AplicacionCliente(exigirAutenticacion(autenticacion),
+                                Objects.requireNonNull(pacientes, "pacientes no puede ser nulo"), null,
+                                Objects.requireNonNull(solicitudes, "solicitudes no puede ser nula"), null,
+                                Objects.requireNonNull(agendas, "agendas no puede ser nula"),
+                                Objects.requireNonNull(gestionCitas, "gestionCitas no puede ser nula"));
+        }
+
+        /** Recibe únicamente contratos y el enlace de citas de la composición autenticada. */
+        public static AplicacionCliente conCitasPaciente(GestionSesiones sesiones,
+                        Function<String, CitasPaciente> vincularCitas, GestionCitasAdministrativas gestionCitas,
+                        SolicitudPruebaDiagnostica solicitudes, GestionPacientes pacientes, GestionAgendas agendas) {
+                return conCitasPaciente(sesiones, vincularCitas, gestionCitas, solicitudes, pacientes, agendas,
+                                null, null);
+        }
+
+        public static AplicacionCliente conCitasPaciente(GestionSesiones sesiones,
+                        Function<String, CitasPaciente> vincularCitas, GestionCitasAdministrativas gestionCitas,
+                        SolicitudPruebaDiagnostica solicitudes, GestionPacientes pacientes, GestionAgendas agendas,
+                        GestionParametrosSistema parametros, GestionIntegraciones integraciones) {
+                return new AplicacionCliente(null, pacientes, parametros, solicitudes, integraciones,
+                                agendas, gestionCitas, Objects.requireNonNull(sesiones),
+                                Objects.requireNonNull(vincularCitas));
+        }
+
         private static AutenticacionSSO exigirAutenticacion(AutenticacionSSO autenticacion) {
                 return Objects.requireNonNull(autenticacion, "autenticacion no puede ser nula");
         }
@@ -180,9 +250,18 @@ public class AplicacionCliente {
         }
 
         private void crearYMostrarVentana() {
-                NavegadorAplicacion navegador = crearNavegador();
+                var interfaz = crearInterfaz();
+                NavegadorAplicacion navegador = interfaz.navegador();
                 JFrame ventana = new JFrame("Sistema de Radiodiagnóstico");
                 ventana.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+                if (sesiones != null) {
+                        ventana.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+                        ventana.addWindowListener(new WindowAdapter() {
+                                @Override public void windowClosing(WindowEvent evento) {
+                                        interfaz.autenticacion().cerrarAplicacion(ventana::dispose);
+                                }
+                        });
+                }
                 ventana.setContentPane(navegador.getPanelPrincipal());
                 ventana.setMinimumSize(new Dimension(520, 390));
                 ventana.pack();
@@ -192,10 +271,15 @@ public class AplicacionCliente {
 
         /** Compone e inicializa las pantallas en el EDT. */
         NavegadorAplicacion crearNavegador() {
+                return crearInterfaz().navegador();
+        }
+
+        private InterfazCliente crearInterfaz() {
                 VistaInicioSesion vistaInicioSesion = new VistaInicioSesion();
                 NavegadorAplicacion navegador = new NavegadorAplicacion(vistaInicioSesion);
-                ControladorAutenticacion controlador = new ControladorAutenticacion(autenticacion, vistaInicioSesion,
-                                navegador);
+                ControladorAutenticacion controlador = sesiones == null
+                                ? new ControladorAutenticacion(autenticacion, vistaInicioSesion, navegador)
+                                : new ControladorAutenticacion(sesiones, vincularCitas, vistaInicioSesion, navegador);
                 if (gestionPacientes != null) {
                         VistaGestionPacientes vistaPacientes = new VistaGestionPacientes();
                         ControladorGestionPacientes controladorPacientes = new ControladorGestionPacientes(
@@ -253,7 +337,29 @@ public class AplicacionCliente {
                                         controladorAgendas::activar,
                                         controladorAgendas::desactivar);
                 }
+                if (gestionCitas != null) {
+                        VistaGestionCitasAdministrativas vistaCitas = new VistaGestionCitasAdministrativas();
+                        ControladorGestionCitasAdministrativas controladorCitas = new ControladorGestionCitasAdministrativas(
+                                        vistaCitas, gestionCitas, controlador::getSesionActual);
+                        navegador.registrarGestionCitasAdministrativas(vistaCitas,
+                                        () -> controlador.getSesionActual().map(SesionUsuario::rol)
+                                                        .orElse(null) == Rol.ADMINISTRATIVO,
+                                        controladorCitas::activar, controladorCitas::desactivar);
+                }
+                if (sesiones != null) {
+                        var vistaCitasPaciente = new VistaCitasPaciente();
+                        var controladorPaciente = new ControladorCitasPaciente(vistaCitasPaciente,
+                                        controlador::getSesionActual, controlador::citasDe,
+                                        controlador::accesoCitasTerminado);
+                        controladorPaciente.iniciar();
+                        navegador.registrarCitasPaciente(vistaCitasPaciente,
+                                        () -> controlador.getSesionActual().flatMap(controlador::citasDe).isPresent(),
+                                        controladorPaciente::activar, controladorPaciente::desactivar,
+                                        controlador::cerrarSesion);
+                }
                 controlador.iniciar();
-                return navegador;
+                return new InterfazCliente(navegador, controlador);
         }
+
+        private record InterfazCliente(NavegadorAplicacion navegador, ControladorAutenticacion autenticacion) { }
 }

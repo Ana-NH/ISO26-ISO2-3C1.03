@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 
+import es.uclm.esi.iso2.modelo.EstadoHueco;
 import es.uclm.esi.iso2.modelo.HuecoAgenda;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -159,6 +160,51 @@ class RepositorioAgendasMedicosTest {
         // Comprobar
         assertTrue(primero.existePorId("H-001"));
         assertTrue(segundo.consultarPorMedicoYFecha("MED-101", FECHA).isEmpty());
+    }
+
+    @Test
+    @DisplayName("PER-H-01")
+    void conservaLosHuecosAnteMutacionesExternas() {
+        var repositorio = new RepositorioAgendasMedicos();
+        var hueco = crearHueco("H-001", LocalTime.of(9, 0), LocalTime.of(9, 30));
+        repositorio.guardar(hueco);
+
+        ocupar(hueco, "C-EXTERNA");
+        ocupar(repositorio.buscarPorId("H-001"), "C-LECTURA");
+        ocupar(repositorio.consultarPorMedicoYFecha("MED-101", FECHA).getFirst(), "C-AGENDA");
+
+        comprobarHueco(repositorio.buscarPorId("H-001"), EstadoHueco.DISPONIBLE, null);
+    }
+
+    @Test
+    @DisplayName("PER-H-02")
+    void restauraConUnaCopiaDelHuecoAnterior() {
+        var repositorio = new RepositorioAgendasMedicos();
+        var anterior = crearHueco("H-001", LocalTime.of(9, 0), LocalTime.of(9, 30));
+        ocupar(anterior, "C-ORIGINAL");
+        repositorio.guardar(crearHueco("H-001", LocalTime.of(10, 0), LocalTime.of(10, 30)));
+
+        repositorio.restaurar(anterior);
+        anterior.setEstado(EstadoHueco.DISPONIBLE);
+        anterior.setIdCitaAsociada(null);
+
+        comprobarHueco(repositorio.buscarPorId("H-001"), EstadoHueco.OCUPADO, "C-ORIGINAL");
+    }
+
+    private static void ocupar(HuecoAgenda hueco, String idCita) {
+        hueco.setEstado(EstadoHueco.OCUPADO);
+        hueco.setIdCitaAsociada(idCita);
+    }
+
+    private static void comprobarHueco(HuecoAgenda hueco, EstadoHueco estado, String idCita) {
+        assertAll(
+                () -> assertEquals("H-001", hueco.getIdHueco()),
+                () -> assertEquals("MED-101", hueco.getIdMedico()),
+                () -> assertEquals(FECHA, hueco.getFecha()),
+                () -> assertEquals(LocalTime.of(9, 0), hueco.getHoraInicio()),
+                () -> assertEquals(LocalTime.of(9, 30), hueco.getHoraFin()),
+                () -> assertEquals(estado, hueco.getEstado()),
+                () -> assertEquals(idCita, hueco.getIdCitaAsociada()));
     }
 
     private static HuecoAgenda crearHueco(String id, LocalTime inicio, LocalTime fin) {

@@ -5,6 +5,7 @@ import es.uclm.esi.iso2.modelo.SolicitudPrueba;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 public class RepositorioSolicitudesMock implements RepositorioSolicitudes {
@@ -58,6 +59,14 @@ public class RepositorioSolicitudesMock implements RepositorioSolicitudes {
     }
 
     @Override
+    public SolicitudPrueba buscarPorId(String idSolicitud) {
+        comprobarDisponibilidad();
+        return solicitudes.stream()
+                .filter(solicitud -> idSolicitud != null && idSolicitud.equals(solicitud.getIdSolicitud()))
+                .findFirst().orElse(null);
+    }
+
+    @Override
     public SolicitudPrueba guardar(SolicitudPrueba solicitud) {
         comprobarDisponibilidad();
         solicitudes.add(solicitud);
@@ -65,10 +74,32 @@ public class RepositorioSolicitudesMock implements RepositorioSolicitudes {
     }
 
     @Override
+    public void actualizar(SolicitudPrueba solicitud) {
+        comprobarDisponibilidad();
+        for (int indice = 0; indice < solicitudes.size(); indice++) {
+            if (solicitud.getIdSolicitud().equals(solicitudes.get(indice).getIdSolicitud())) {
+                solicitudes.set(indice, solicitud);
+                return;
+            }
+        }
+        throw new IllegalArgumentException("La solicitud no existe.");
+    }
+
+    @Override
     public List<SolicitudPrueba> consultarPorMedico(String idMedico) {
         comprobarDisponibilidad();
         return solicitudes.stream()
                 .filter(solicitud -> solicitud.getIdMedico().equals(idMedico))
+                .toList();
+    }
+
+    @Override
+    public List<SolicitudPrueba> consultarPorPacienteYEstado(String dniPaciente, String estado) {
+        comprobarDisponibilidad();
+        return solicitudes.stream()
+                .filter(solicitud -> solicitud.getDniPaciente().equals(dniPaciente)
+                        && Objects.equals(solicitud.getEstado(), estado))
+                .map(SolicitudPrueba::new)
                 .toList();
     }
 
