@@ -1,0 +1,109 @@
+
+@startuml CU08-Consulta-Solicitudes
+
+title CU08 - Consulta de solicitudes propias
+
+actor Medico
+participant "Cliente" as Cliente
+participant "ConsultaSolicitudesAgendasAdaptador" as Adaptador
+participant "ServicioSesiones" as Sesiones
+participant "ResolutorIdentidadConsulta" as Resolutor
+participant "ServicioConsultaSolicitudesAgendas" as Servicio
+participant "ServicioSolicitudesMedico" as Solicitudes
+
+Medico -> Cliente : Consultar solicitudes
+Cliente -> Adaptador : consultarSolicitudes()
+
+Adaptador -> Sesiones : admitirMedico(referenciaSesion)
+Sesiones --> Adaptador : Optional<DNI>
+
+alt Sesion medica valida
+
+    Adaptador -> Resolutor : resolverIdMedicoSolicitudes(dni)
+    Resolutor --> Adaptador : Optional<idMedico>
+
+    alt Identidad autorizada
+
+        Adaptador -> Servicio : consultarSolicitudes(idMedico)
+        Servicio -> Solicitudes : consultarSolicitudesPorMedico(idMedico)
+        Solicitudes --> Servicio : List<SolicitudPrueba>
+        Servicio --> Adaptador : List<SolicitudPrueba>
+
+        Adaptador -> Adaptador : Convertir a DTO
+        Adaptador --> Cliente : List<SolicitudPruebaDto>
+        Cliente --> Medico : Mostrar solicitudes y estados
+
+    else Identidad no autorizada
+
+        Adaptador --> Cliente : IllegalStateException
+
+    end
+
+else Sesion no valida
+
+    Adaptador --> Cliente : IllegalStateException
+
+end
+
+@enduml
+
+
+@startuml CU08-Consulta-Agenda
+
+title CU08 - Consulta de agenda disponible
+
+actor Medico
+participant "Cliente" as Cliente
+participant "ConsultaSolicitudesAgendasAdaptador" as Adaptador
+participant "ServicioSesiones" as Sesiones
+participant "ResolutorIdentidadConsulta" as Resolutor
+participant "ServicioConsultaSolicitudesAgendas" as Servicio
+participant "GestionAgendasMedicosImpl" as Agendas
+
+Medico -> Cliente : Seleccionar fecha y consultar
+Cliente -> Adaptador : consultarAgendaDisponible(fecha)
+
+Adaptador -> Sesiones : admitirMedico(referenciaSesion)
+Sesiones --> Adaptador : Optional<DNI>
+
+alt Sesion medica valida
+
+    Adaptador -> Resolutor : resolverIdMedicoAgenda(dni)
+    Resolutor --> Adaptador : Optional<idMedico>
+
+    alt Identidad autorizada
+
+        Adaptador -> Servicio : consultarAgendaDisponible(idMedico, fecha)
+
+        alt Fecha valida
+
+            Servicio -> Agendas : consultarAgendaDiaria(idMedico, fecha)
+            Agendas --> Servicio : List<HuecoAgenda>
+
+            Servicio -> Servicio : Filtrar estado DISPONIBLE
+            Servicio --> Adaptador : List<HuecoAgenda>
+
+            Adaptador -> Adaptador : Convertir a DTO
+            Adaptador --> Cliente : List<HuecoAgendaDto>
+            Cliente --> Medico : Mostrar huecos disponibles
+
+        else Fecha nula
+
+            Servicio --> Adaptador : IllegalArgumentException
+            Adaptador --> Cliente : IllegalArgumentException
+
+        end
+
+    else Identidad no autorizada
+
+        Adaptador --> Cliente : IllegalStateException
+
+    end
+
+else Sesion no valida
+
+    Adaptador --> Cliente : IllegalStateException
+
+end
+
+@enduml

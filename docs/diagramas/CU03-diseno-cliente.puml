@@ -1,0 +1,117 @@
+@startuml CU03-diseno-cliente
+
+title CU03 - Consultar historial de pruebas realizadas (RF03) — Diseño Cliente Swing MVC\nArquitectura común (D-004, D-009, D-0012, D-0013)
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "contratos (es.uclm.esi.iso2.contratos)" {
+    enum Rol {
+        PACIENTE
+        MEDICO
+        ADMINISTRATIVO
+        ADMINISTRADOR
+    }
+
+    enum ModalidadPruebaDto {
+        RADIOGRAFIA
+        ECOGRAFIA
+        TAC
+        RESONANCIA
+        MAMOGRAFIA
+    }
+
+    class PruebaRealizadaDto <<record>> {
+        + idPrueba : String
+        + dniPaciente : String
+        + modalidad : ModalidadPruebaDto
+        + descripcion : String
+        + fechaRealizacion : LocalDateTime
+        + informeDisponible : boolean
+    }
+
+    interface HistorialPruebasPaciente {
+        + consultarHistorialPruebas() : List<PruebaRealizadaDto>
+        + consultarHistorialPorModalidad(modalidad : ModalidadPruebaDto) : List<PruebaRealizadaDto>
+        + consultarDetallePrueba(idPrueba : String) : Optional<PruebaRealizadaDto>
+    }
+}
+
+package "cliente.modelo (es.uclm.esi.iso2.cliente.modelo)" {
+    class SesionUsuario <<record>> {
+        + rol() : Rol
+    }
+}
+
+package "cliente.vista (es.uclm.esi.iso2.cliente.vista)" {
+    class VistaHistorialPruebasPaciente {
+        - selectorModalidad : JComboBox<String>
+        - tablaPruebas : JTable
+        - areaDetalle : JTextArea
+        - botonRefrescar : JButton
+        - botonFiltrar : JButton
+        - botonVerDetalle : JButton
+        - botonLimpiar : JButton
+        - etiquetaEstado : JLabel
+        + mostrarPruebas(pruebas : List<PruebaRealizadaDto>) : void
+        + mostrarDetalle(prueba : PruebaRealizadaDto) : void
+        + limpiarDetalle() : void
+        + limpiarVista() : void
+        + getModalidadSeleccionada() : Optional<ModalidadPruebaDto>
+        + getIdPruebaSeleccionada() : Optional<String>
+        + establecerCargando(cargando : boolean) : void
+        + mostrarMensajeExito(mensaje : String) : void
+        + mostrarMensajeError(mensaje : String) : void
+        + alRefrescar(accion : Runnable) : void
+        + alFiltrar(accion : Runnable) : void
+        + alVerDetalle(accion : Runnable) : void
+        + alLimpiar(accion : Runnable) : void
+    }
+}
+
+package "cliente.controlador (es.uclm.esi.iso2.cliente.controlador)" {
+    class ControladorHistorialPruebasPaciente {
+        - vista : VistaHistorialPruebasPaciente {readOnly}
+        - servicio : HistorialPruebasPaciente {readOnly}
+        - proveedorSesion : Supplier<Optional<SesionUsuario>> {readOnly}
+        - activo : boolean
+        - ocupado : boolean
+        + ControladorHistorialPruebasPaciente(vista, servicio, proveedorSesion)
+        + activar() : void
+        + desactivar() : void
+        + estaOcupado() : boolean
+        - cargarHistorialCompleto() : void
+        - filtrarPorModalidad() : void
+        - consultarDetalleSeleccionado() : void
+        - limpiar() : void
+        - verificarSesionPaciente() : boolean
+        - ejecutarEnSegundoPlano(tarea, alCompletar) : void
+    }
+}
+
+package "cliente.navegacion (es.uclm.esi.iso2.cliente.navegacion)" {
+    class NavegadorAplicacion {
+        + registrarHistorialPruebasPaciente(vista : JPanel, accesoPaciente : BooleanSupplier, alEntrar : Runnable, alSalir : Runnable) : void
+    }
+}
+
+package "cliente.configuracion (es.uclm.esi.iso2.cliente.configuracion)" {
+    class AplicacionCliente
+}
+
+ControladorHistorialPruebasPaciente --> "1" VistaHistorialPruebasPaciente : coordina en EDT
+ControladorHistorialPruebasPaciente --> "1" HistorialPruebasPaciente : invoca en SwingWorker
+ControladorHistorialPruebasPaciente ..> SesionUsuario : comprueba Rol.PACIENTE
+VistaHistorialPruebasPaciente ..> PruebaRealizadaDto : presenta
+VistaHistorialPruebasPaciente ..> ModalidadPruebaDto : filtra
+AplicacionCliente ..> ControladorHistorialPruebasPaciente : compone
+AplicacionCliente ..> VistaHistorialPruebasPaciente : crea
+AplicacionCliente ..> NavegadorAplicacion : registra pantalla en área PACIENTE
+
+note right of ControladorHistorialPruebasPaciente
+    - Sin lógica de negocio en el cliente (D-0013).
+    - Ejecuta llamadas fuera del EDT (SwingWorker).
+    - Bloquea peticiones simultáneas (ocupado).
+end note
+
+@enduml

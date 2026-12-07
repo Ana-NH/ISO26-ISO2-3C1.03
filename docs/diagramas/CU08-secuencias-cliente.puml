@@ -1,0 +1,162 @@
+@startuml
+
+title CU08 - Consulta del estado de solicitudes
+
+actor Medico
+
+participant VistaConsultaSolicitudesAgendas as Vista
+participant ControladorConsultaSolicitudesAgendas as Controlador
+participant EstadoConsultaSolicitudesAgendas as Estado
+participant SwingWorker as Worker
+participant ConsultaSolicitudesAgendas as Contrato
+participant ConsultaSolicitudesAgendasAdaptador as Servidor
+
+Medico -> Vista : Pulsar Consultar solicitudes
+Vista -> Controlador : consultarSolicitudes()
+
+Controlador -> Controlador : Comprobar sesión y disponibilidad
+
+alt Sesión activa y sin consulta pendiente
+
+    Controlador -> Estado : Iniciar consulta
+    Controlador -> Vista : renderizar(estado)
+
+    Controlador -> Worker : execute()
+    Worker -> Contrato : consultarSolicitudes()
+    Contrato -> Servidor : consultarSolicitudes()
+
+    Servidor -> Servidor : Validar sesión y autorización
+
+    alt Consulta correcta
+
+        Servidor --> Contrato : List<SolicitudPruebaDto>
+        Contrato --> Worker : Resultados
+        Worker -> Controlador : done()
+
+        alt Contexto de sesión y consulta vigente
+
+            Controlador -> Estado : Almacenar resultados
+            Controlador -> Vista : renderizar(estado)
+
+        else Contexto no vigente
+
+            Controlador -> Controlador : Descartar respuesta
+
+        end
+
+    else Error de consulta
+
+        Servidor --> Contrato : IllegalStateException
+        Contrato --> Worker : Error
+        Worker -> Controlador : done()
+
+        alt Contexto vigente
+
+            Controlador -> Estado : Limpiar resultados y registrar error
+            Controlador -> Vista : renderizar(estado)
+
+        else Contexto no vigente
+
+            Controlador -> Controlador : Descartar respuesta
+
+        end
+
+    end
+
+else Consulta no permitida
+
+    Controlador -> Controlador : No ejecutar consulta
+
+end
+
+@enduml
+
+
+@startuml
+
+title CU08 - Consulta de agendas disponibles
+
+actor Medico
+
+participant VistaConsultaSolicitudesAgendas as Vista
+participant ControladorConsultaSolicitudesAgendas as Controlador
+participant EstadoConsultaSolicitudesAgendas as Estado
+participant SwingWorker as Worker
+participant ConsultaSolicitudesAgendas as Contrato
+participant ConsultaSolicitudesAgendasAdaptador as Servidor
+
+Medico -> Vista : Introducir fecha
+Medico -> Vista : Pulsar Consultar agenda
+
+Vista -> Controlador : consultarAgenda()
+Controlador -> Controlador : Comprobar sesión y disponibilidad
+
+alt Sesión activa y sin consulta pendiente
+
+    Controlador -> Vista : leerFecha()
+    Vista --> Controlador : Fecha introducida
+
+    Controlador -> Controlador : Validar formato y fecha
+
+    alt Fecha válida
+
+        Controlador -> Estado : Iniciar consulta
+        Controlador -> Vista : renderizar(estado)
+
+        Controlador -> Worker : execute()
+        Worker -> Contrato : consultarAgendaDisponible(fecha)
+        Contrato -> Servidor : consultarAgendaDisponible(fecha)
+
+        Servidor -> Servidor : Validar sesión y autorización
+        Servidor -> Servidor : Consultar huecos disponibles
+
+        alt Consulta correcta
+
+            Servidor --> Contrato : List<HuecoAgendaDto>
+            Contrato --> Worker : Resultados
+            Worker -> Controlador : done()
+
+            alt Contexto y fecha vigentes
+
+                Controlador -> Estado : Almacenar huecos
+                Controlador -> Vista : renderizar(estado)
+
+            else Contexto o fecha no vigentes
+
+                Controlador -> Controlador : Descartar respuesta
+
+            end
+
+        else Error del servidor
+
+            Servidor --> Contrato : Excepción
+            Contrato --> Worker : Error
+            Worker -> Controlador : done()
+
+            alt Contexto vigente
+
+                Controlador -> Estado : Limpiar resultados y registrar error
+                Controlador -> Vista : renderizar(estado)
+
+            else Contexto no vigente
+
+                Controlador -> Controlador : Descartar respuesta
+
+            end
+
+        end
+
+    else Fecha incorrecta
+
+        Controlador -> Estado : Limpiar agenda y registrar error
+        Controlador -> Vista : renderizar(estado)
+
+    end
+
+else Consulta no permitida
+
+    Controlador -> Controlador : No ejecutar consulta
+
+end
+
+@enduml

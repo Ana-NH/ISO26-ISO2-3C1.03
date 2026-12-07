@@ -18,6 +18,8 @@ import es.uclm.esi.iso2.cliente.vista.VistaGestionListasEspera;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
 import es.uclm.esi.iso2.cliente.vista.VistaSeguimientoPeriodico;
 import es.uclm.esi.iso2.contratos.Rol;
+import es.uclm.esi.iso2.cliente.vista.VistaHistorialPruebasPaciente;
+import es.uclm.esi.iso2.contratos.HistorialPruebasPaciente;
 
 public class NavegadorAplicacion {
 
@@ -27,10 +29,14 @@ public class NavegadorAplicacion {
     private static final String TARJETA_GESTION_CITAS = "gestion-citas";
     private static final String TARJETA_GESTION_LISTAS_ESPERA = "gestion-listas-espera";
     private static final String TARJETA_CITAS_PACIENTE = "citas-paciente";
+    private static final String TARJETA_HISTORIAL_PRUEBAS = "historial-pruebas-paciente";
     private static final String TARJETA_CONFIGURACION_PARAMETROS = "configuracion-parametros";
     private static final String TARJETA_GESTION_INTEGRACIONES = "gestion-integraciones";
     private static final String TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA = "solicitud-prueba-diagnostica";
     private static final String TARJETA_SEGUIMIENTO_PERIODICO = "seguimiento-periodico";
+    private static final String TARJETA_REALIZACION_PRUEBAS = "realizacion-pruebas";
+    private static final String TARJETA_INFORMES_IMAGENES = "informes-imagenes";
+    private static final String TARJETA_CONSULTA_SOLICITUDES_AGENDAS = "consulta-solicitudes-agendas";
 
     private final CardLayout gestorTarjetas;
     private final JPanel panelPrincipal;
@@ -42,6 +48,7 @@ public class NavegadorAplicacion {
     private final JPanel accionesAdministrador = new JPanel();
     private final JPanel areaMedica;
     private final JPanel accionesMedico = new JPanel();
+    private final JPanel accionesPaciente = new JPanel();
     private String tarjetaActual;
     private Runnable alSalirGestionPacientes;
     private Runnable alSalirGestionAgendas;
@@ -49,11 +56,18 @@ public class NavegadorAplicacion {
     private Runnable alSalirGestionListasEspera;
     private Runnable actualizarOpcionListasEspera;
     private Runnable alSalirCitasPaciente;
+    private Runnable alSalirHistorialPruebas;
     private Runnable alSalirConfiguracionParametros;
     private Runnable alSalirGestionIntegraciones;
     private Runnable alSalirSolicitudPruebaDiagnostica;
     private Runnable alSalirSeguimiento;
     private Runnable actualizarOpcionSeguimiento;
+    private Runnable alSalirRealizacion;
+    private Runnable actualizarOpcionRealizacion;
+    private Runnable alSalirInformes;
+    private Runnable actualizarOpcionInformes;
+    private Runnable alSalirConsulta;
+    private Runnable actualizarOpcionConsulta;
 
     public NavegadorAplicacion(VistaInicioSesion vistaInicioSesion) {
         gestorTarjetas = new CardLayout();
@@ -86,6 +100,8 @@ public class NavegadorAplicacion {
             tarjetasPorRol.put(rol, nombreTarjeta);
             areasPorRol.put(rol, destino);
         }
+        accionesPaciente.setOpaque(false);
+        areasPorRol.get(Rol.PACIENTE).add(accionesPaciente, BorderLayout.SOUTH);
 
         mostrarInicioSesion();
     }
@@ -130,9 +146,7 @@ public class NavegadorAplicacion {
                 alEntrar.run();
             }
         });
-        JPanel acciones = new JPanel();
-        acciones.add(entrar);
-        areasPorRol.get(Rol.PACIENTE).add(acciones, BorderLayout.SOUTH);
+        accionesPaciente.add(entrar);
 
         JButton volver = new JButton("Volver al área del paciente");
         volver.addActionListener(evento -> {
@@ -149,6 +163,46 @@ public class NavegadorAplicacion {
         tarjeta.add(cabecera, BorderLayout.NORTH);
         tarjeta.add(vista, BorderLayout.CENTER);
         panelPrincipal.add(tarjeta, TARJETA_CITAS_PACIENTE);
+    }
+
+    /** Registra en el EDT la pantalla CU03 y sus acciones de entrada y salida. */
+    public void registrarHistorialPruebasPaciente(JPanel vista, BooleanSupplier accesoPaciente,
+            Runnable alEntrar, Runnable alSalir) {
+        if (alSalirHistorialPruebas != null) {
+            throw new IllegalStateException("El historial de pruebas ya está registrado");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(accesoPaciente);
+        Objects.requireNonNull(alEntrar);
+        alSalirHistorialPruebas = Objects.requireNonNull(alSalir);
+
+        JButton entrar = new JButton("Historial de pruebas");
+        entrar.addActionListener(evento -> {
+            if (tarjetasPorRol.get(Rol.PACIENTE).equals(tarjetaActual) && accesoPaciente.getAsBoolean()) {
+                mostrarTarjeta(TARJETA_HISTORIAL_PRUEBAS);
+                alEntrar.run();
+            }
+        });
+        accionesPaciente.add(entrar);
+
+        JButton volver = new JButton("Volver al área del paciente");
+        volver.addActionListener(evento -> {
+            if (TARJETA_HISTORIAL_PRUEBAS.equals(tarjetaActual)) {
+                if (accesoPaciente.getAsBoolean()) {
+                    mostrarVistaSegunRol(Rol.PACIENTE);
+                } else {
+                    mostrarInicioSesion();
+                }
+            }
+        });
+        JPanel cabecera = new JPanel();
+        cabecera.setOpaque(false);
+        cabecera.add(volver);
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.setBackground(Color.WHITE);
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+        panelPrincipal.add(tarjeta, TARJETA_HISTORIAL_PRUEBAS);
     }
 
     /** Registra en el EDT la pantalla CU12 y sus acciones de entrada y salida. */
@@ -460,28 +514,70 @@ public class NavegadorAplicacion {
         if (alSalirSeguimiento != null) {
             throw new IllegalStateException("El seguimiento periódico ya está registrado");
         }
+        Objects.requireNonNull(alSalir);
+        actualizarOpcionSeguimiento = registrarTarjetaMedica(TARJETA_SEGUIMIENTO_PERIODICO,
+                "Prescribir seguimiento periódico", vista, accesoMedico, alEntrar, cerrarSesion);
+        alSalirSeguimiento = alSalir;
+    }
+
+    /** Registra en el EDT la pantalla CU10 y sus acciones de entrada y salida. */
+    public void registrarRealizacionPruebas(JPanel vista, BooleanSupplier accesoMedico,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirRealizacion != null) {
+            throw new IllegalStateException("El registro de realizaciones ya está registrado");
+        }
+        Objects.requireNonNull(alSalir);
+        actualizarOpcionRealizacion = registrarTarjetaMedica(TARJETA_REALIZACION_PRUEBAS,
+                "Registrar realización de pruebas", vista, accesoMedico, alEntrar, cerrarSesion);
+        alSalirRealizacion = alSalir;
+    }
+
+    public void registrarInformesImagenes(JPanel vista, BooleanSupplier accesoMedico,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirInformes != null) {
+            throw new IllegalStateException("Informes e imágenes ya está registrado");
+        }
+        Objects.requireNonNull(alSalir);
+        actualizarOpcionInformes = registrarTarjetaMedica(TARJETA_INFORMES_IMAGENES,
+                "Informes e imágenes", vista, accesoMedico, alEntrar, cerrarSesion);
+        alSalirInformes = alSalir;
+    }
+
+    /** Registra en el EDT la pantalla CU08 y sus acciones de entrada y salida. */
+    public void registrarConsultaSolicitudesAgendas(JPanel vista, BooleanSupplier accesoMedico,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirConsulta != null) {
+            throw new IllegalStateException("La consulta de solicitudes y agendas ya está registrada");
+        }
+        Objects.requireNonNull(alSalir);
+        actualizarOpcionConsulta = registrarTarjetaMedica(TARJETA_CONSULTA_SOLICITUDES_AGENDAS,
+                "Consultar solicitudes y agendas", vista, accesoMedico, alEntrar, cerrarSesion);
+        alSalirConsulta = alSalir;
+    }
+
+    private Runnable registrarTarjetaMedica(String nombreTarjeta, String etiqueta, JPanel vista,
+            BooleanSupplier accesoMedico, Runnable alEntrar, Runnable cerrarSesion) {
         Objects.requireNonNull(vista);
         Objects.requireNonNull(accesoMedico);
         Objects.requireNonNull(alEntrar);
         Objects.requireNonNull(cerrarSesion);
-        alSalirSeguimiento = Objects.requireNonNull(alSalir);
 
         String tarjetaMedica = tarjetasPorRol.get(Rol.MEDICO);
         BooleanSupplier entradaDisponible = () -> tarjetaMedica.equals(tarjetaActual) && accesoMedico.getAsBoolean();
-        JButton entrar = new JButton("Prescribir seguimiento periódico");
+        JButton entrar = new JButton(etiqueta);
         entrar.addActionListener(evento -> {
             if (entradaDisponible.getAsBoolean()) {
                 alEntrar.run();
-                mostrarTarjeta(TARJETA_SEGUIMIENTO_PERIODICO);
+                mostrarTarjeta(nombreTarjeta);
             }
         });
         accionesMedico.add(entrar);
-        actualizarOpcionSeguimiento = () -> entrar.setVisible(entradaDisponible.getAsBoolean());
-        actualizarOpcionSeguimiento.run();
+        Runnable actualizarOpcion = () -> entrar.setVisible(entradaDisponible.getAsBoolean());
+        actualizarOpcion.run();
 
         JButton volver = new JButton("Volver al área del médico");
         volver.addActionListener(evento -> {
-            if (TARJETA_SEGUIMIENTO_PERIODICO.equals(tarjetaActual)) {
+            if (nombreTarjeta.equals(tarjetaActual)) {
                 if (accesoMedico.getAsBoolean()) {
                     mostrarVistaSegunRol(Rol.MEDICO);
                 } else {
@@ -491,7 +587,7 @@ public class NavegadorAplicacion {
         });
         JButton cerrar = new JButton("Cerrar sesión");
         cerrar.addActionListener(evento -> {
-            if (TARJETA_SEGUIMIENTO_PERIODICO.equals(tarjetaActual)) {
+            if (nombreTarjeta.equals(tarjetaActual)) {
                 cerrarSesion.run();
             }
         });
@@ -502,18 +598,35 @@ public class NavegadorAplicacion {
         tarjeta.setBackground(Color.WHITE);
         tarjeta.add(cabecera, BorderLayout.NORTH);
         tarjeta.add(vista, BorderLayout.CENTER);
-        panelPrincipal.add(tarjeta, TARJETA_SEGUIMIENTO_PERIODICO);
+        panelPrincipal.add(tarjeta, nombreTarjeta);
+        return actualizarOpcion;
     }
 
     private void mostrarTarjeta(String nombreTarjeta) {
         if (TARJETA_CITAS_PACIENTE.equals(tarjetaActual) && !TARJETA_CITAS_PACIENTE.equals(nombreTarjeta)) {
             alSalirCitasPaciente.run();
         }
+        if (TARJETA_HISTORIAL_PRUEBAS.equals(tarjetaActual)
+                && !TARJETA_HISTORIAL_PRUEBAS.equals(nombreTarjeta)) {
+            alSalirHistorialPruebas.run();
+        }
         boolean saleDeCu06 = TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA.equals(tarjetaActual)
                 && !TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA.equals(nombreTarjeta);
         if (TARJETA_SEGUIMIENTO_PERIODICO.equals(tarjetaActual)
                 && !TARJETA_SEGUIMIENTO_PERIODICO.equals(nombreTarjeta)) {
             alSalirSeguimiento.run();
+        }
+        if (TARJETA_REALIZACION_PRUEBAS.equals(tarjetaActual)
+                && !TARJETA_REALIZACION_PRUEBAS.equals(nombreTarjeta)) {
+            alSalirRealizacion.run();
+        }
+        if (TARJETA_INFORMES_IMAGENES.equals(tarjetaActual)
+                && !TARJETA_INFORMES_IMAGENES.equals(nombreTarjeta)) {
+            alSalirInformes.run();
+        }
+        if (TARJETA_CONSULTA_SOLICITUDES_AGENDAS.equals(tarjetaActual)
+                && !TARJETA_CONSULTA_SOLICITUDES_AGENDAS.equals(nombreTarjeta)) {
+            alSalirConsulta.run();
         }
         if (TARJETA_GESTION_PACIENTES.equals(tarjetaActual) && !TARJETA_GESTION_PACIENTES.equals(nombreTarjeta)) {
             alSalirGestionPacientes.run();
@@ -547,6 +660,15 @@ public class NavegadorAplicacion {
         }
         if (actualizarOpcionSeguimiento != null) {
             actualizarOpcionSeguimiento.run();
+        }
+        if (actualizarOpcionRealizacion != null) {
+            actualizarOpcionRealizacion.run();
+        }
+        if (actualizarOpcionInformes != null) {
+            actualizarOpcionInformes.run();
+        }
+        if (actualizarOpcionConsulta != null) {
+            actualizarOpcionConsulta.run();
         }
     }
 

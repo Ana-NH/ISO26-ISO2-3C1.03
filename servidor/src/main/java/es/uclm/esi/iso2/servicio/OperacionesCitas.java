@@ -7,14 +7,16 @@ import java.util.function.Supplier;
 
 import es.uclm.esi.iso2.Cita;
 import es.uclm.esi.iso2.EstadoCita;
+import es.uclm.esi.iso2.PruebaRealizada;
 import es.uclm.esi.iso2.modelo.EstadoHueco;
 import es.uclm.esi.iso2.modelo.HuecoAgenda;
 import es.uclm.esi.iso2.modelo.SolicitudPrueba;
 import es.uclm.esi.iso2.persistencia.RepositorioAgendasMedicos;
 import es.uclm.esi.iso2.persistencia.RepositorioCitas;
+import es.uclm.esi.iso2.persistencia.RepositorioPruebasRealizadas;
 import es.uclm.esi.iso2.persistencia.RepositorioSolicitudesEnMemoria;
 
-/** Coordina las escrituras sobre los almacenes compartidos por CU01 y CU13. */
+/** Coordina las escrituras de citación y realización sobre los almacenes compartidos. */
 public final class OperacionesCitas {
 
     private final RepositorioCitas citas;
@@ -101,6 +103,29 @@ public final class OperacionesCitas {
                     return operacion.get();
                 }
             }
+        }
+    }
+
+    <T> T coordinarRealizacion(RepositorioPruebasRealizadas realizaciones, Supplier<T> operacion) {
+        return coordinar(() -> {
+            synchronized (realizaciones) {
+                return operacion.get();
+            }
+        });
+    }
+
+    /** Se invoca con los cuatro monitores adquiridos y con la ausencia de realización verificada. */
+    void guardarRealizacion(Cita original, Cita realizada, SolicitudPrueba solicitudOriginal,
+            SolicitudPrueba solicitudRealizada, PruebaRealizada prueba, RepositorioPruebasRealizadas realizaciones) {
+        try {
+            citas.guardar(realizada);
+            solicitudes.actualizar(solicitudRealizada);
+            realizaciones.insertar(prueba);
+        } catch (RuntimeException fallo) {
+            realizaciones.restaurarAusencia(prueba.getIdCita(), prueba.getIdPrueba());
+            solicitudes.restaurar(solicitudOriginal);
+            citas.restaurar(original.getIdCita(), original);
+            throw new IllegalStateException("No fue posible guardar la realización de la prueba.", fallo);
         }
     }
 
