@@ -194,14 +194,30 @@ La tupla indica `ID / DNI / tipo / mensaje / fecha`. `Creada` significa que los 
 
 ## Trazabilidad
 
-| Requisito o decisión | Casos | Correspondencia con JUnit |
+Los 95 casos del diseño corresponden a 96 invocaciones JUnit. CP-Q06 tiene dos ejecuciones parametrizadas de `propagaElFalloDeLectura`, una para `TODAS` y otra para `PENDIENTES`. [Pruebas del servicio real](../../servidor/src/test/java/es/uclm/esi/iso2/servicio/GestionNotificacionesPacienteServiceTest.java) · [Pruebas del modelo](../../servidor/src/test/java/es/uclm/esi/iso2/NotificacionTest.java)
+
+| Casos | Método JUnit | Requisito o decisión |
 | --- | --- | --- |
-| RF02, consulta y marcado de los avisos del titular. Autorización en servidor, D-0012 y D-0013. | CP-S01 a CP-S45, CP-F01 a CP-F15, CP-Q05. | `GestionNotificacionesPacienteServiceTest` previsto. La matriz se puede parametrizar. CP-Q05 requiere controlar la identidad entre llamadas. |
-| D-007, modelo, estado inicial e idempotencia. | CP-N01 a CP-N26, CP-F10 y CP-F11. | `NotificacionTest` existente para regresión del modelo. Ampliación prevista para las combinaciones y casos nuevos. Las secuencias del servicio corresponden a `GestionNotificacionesPacienteServiceTest`. |
-| D-0012, inyección por constructor y separación del almacenamiento. | CP-Q01 a CP-Q04, CP-F16 y CP-F17. | `GestionNotificacionesPacienteServiceTest` previsto. La futura implementación del almacén tendrá que someterse a sus propias pruebas de copias y atomicidad. |
-| PC-01 y D-0011, confidencialidad y manejo de fallos. | CP-S con `SE`, CP-F12 a CP-F17, CP-Q05 a CP-Q07. | `GestionNotificacionesPacienteServiceTest` previsto. Estas pruebas observan acceso al almacén, aislamiento y propagación. Las comprobaciones de recuperación, auditoría e interoperabilidad real quedan pendientes. |
-| RF02, generación y entrega de los tres tipos. | Pendiente de acordar el comportamiento y las dependencias. | Casos de generación, programación, entrega e integración pendientes de diseño tras esos acuerdos. |
+| CP-S01 y CP-S07 | `GestionNotificacionesPacienteServiceTest.consultaAutorizada` | RF02, consulta autorizada. |
+| CP-S02 a CP-S06, CP-S08 a CP-S12 y CP-S14 a CP-S45 | `GestionNotificacionesPacienteServiceTest.rechazaEntradasOSesion` | D-0012 y D-0013, validación y autorización en el servidor. PC-01, confidencialidad. |
+| CP-S13 | `GestionNotificacionesPacienteServiceTest.marcadoAutorizadoAplicaElCambioDelegado` | RF02, marcado autorizado y delegación al almacén. |
+| CP-F01 a CP-F08 | `GestionNotificacionesPacienteServiceTest.consultaConjuntosDelTitular` | RF02, consulta de avisos propios y filtrado de pendientes. |
+| CP-F09 | `GestionNotificacionesPacienteServiceTest.consultaAlSegundoTitular` | RF02, regresión de consulta del segundo titular. |
+| CP-F10 | `GestionNotificacionesPacienteServiceTest.marcadoRepetidoEsIdempotente` | D-007, idempotencia del marcado y reducción de pendientes. |
+| CP-F11 | `GestionNotificacionesPacienteServiceTest.marcaAvisoDelSegundoTitular` | RF02 y D-007, marcado propio del segundo titular. |
+| CP-F12, CP-F13 y CP-F15 | `GestionNotificacionesPacienteServiceTest.marcadoSinAvisoPropioDevuelveFalse` | RF02 y PC-01, aviso ajeno, ausente e ID con espacio final. |
+| CP-F14 | `GestionNotificacionesPacienteServiceTest.comparaDniLiteralmente` | PC-01, comprobación del DNI del titular. |
+| CP-F16 | `GestionNotificacionesPacienteServiceTest.lasListasDeConsultaNoSePuedenModificar` | D-0012, encapsulación de las listas devueltas por el servicio. |
+| CP-F17 | `GestionNotificacionesPacienteServiceTest.modificarCopiaConsultadaNoActualizaElAlmacen` | D-0012 y PC-01, aislamiento de las copias con el contrato del almacén. |
+| CP-N01 a CP-N25 | `NotificacionTest.validaMatrizDelConstructor` | D-007, validación del modelo y estado inicial de lectura. |
+| CP-N26 | `NotificacionTest.marcarComoLeidaConservaElEstadoYLosOtrosCampos` | D-007, transición idempotente y conservación de los datos. |
+| CP-Q01 a CP-Q04 | `GestionNotificacionesPacienteServiceTest.validaLasDependenciasDelConstructor` | D-0012, inyección por constructor. |
+| CP-Q05 | `GestionNotificacionesPacienteServiceTest.vuelveAConsultarLaIdentidadEnCadaLlamada` | D-0013 y PC-01, autorización en cada llamada. |
+| CP-Q06 | `GestionNotificacionesPacienteServiceTest.propagaElFalloDeLectura` | PC-01 y D-0011, propagación del fallo en ambas consultas. |
+| CP-Q07 | `GestionNotificacionesPacienteServiceTest.propagaElFalloDeEscrituraSinReintentar` | PC-01 y D-0011, propagación del fallo de marcado y ausencia de reintentos. |
 
-**Regresión del piloto.** Se mantienen consultas de ambos titulares, listas vacías, DNIs nulos, vacíos y en blanco en cada consulta, marcado propio de ambos pacientes, aviso inexistente y ajeno, IDs inválidos, precedencia con entradas inválidas combinadas, reducción de pendientes e idempotencia. CP-S19 conserva el caso de DNI nulo e ID vacío. CP-N02 a CP-N13 conservan las validaciones del modelo y el caso de entradas inválidas combinadas. Las pruebas nuevas de autorización y delegación se diseñan contra el servicio real. [Pruebas anteriores del piloto](../../servidor/src/test/java/es/uclm/esi/iso2/GestionNotificacionesPacienteMockTest.java) · [Pruebas anteriores del modelo](../../servidor/src/test/java/es/uclm/esi/iso2/NotificacionTest.java)
+**Regresión del piloto.** El mock del caso de uso y su clase de prueba se retiraron tras sustituir sus escenarios por pruebas del servicio real. Se conservan las consultas y el marcado propios de ambos titulares, las listas vacías, los DNIs e IDs inválidos, el aviso ajeno o inexistente, la reducción de pendientes y la idempotencia. CP-S19 conserva la precedencia con DNI nulo e ID vacío. CP-N02 a CP-N13 conservan las validaciones del modelo y el caso de entradas inválidas combinadas. [Mock original archivado](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/blob/ce94608ec3fb74cc398d8ba3603672ab2e8806e6/servidor/src/mock/java/es/uclm/esi/iso2/GestionNotificacionesPacienteMock.java) · [Pruebas originales del piloto archivadas](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/blob/ce94608ec3fb74cc398d8ba3603672ab2e8806e6/servidor/src/test/java/es/uclm/esi/iso2/GestionNotificacionesPacienteMockTest.java)
 
-**Verificación prevista.** Cuando se implementen las pruebas, revisar informes JUnit y cobertura JaCoCo de líneas y ramas con las ramas de validación, autorización y filtrado aquí identificadas. Los recuentos de pares de este documento corresponden a la cobertura combinatoria del diseño. La ejecución de pruebas y sus resultados quedan pendientes.
+**Pendientes de RF02.** La generación, programación y entrega de los avisos de cita, informe y preparación previa siguen pendientes de los acuerdos de comportamiento e integración indicados en el alcance. Las pruebas del almacén concreto, incluidas las de copias y atomicidad, y las comprobaciones de recuperación, auditoría e interoperabilidad real quedan pendientes.
+
+**Verificación pendiente.** Los resultados definitivos de ejecución y cobertura JaCoCo se registrarán después de la nueva verificación limpia. Los recuentos de pares de este documento corresponden a la cobertura combinatoria del diseño.
