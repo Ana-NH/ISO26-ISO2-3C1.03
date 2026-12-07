@@ -12,6 +12,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import es.uclm.esi.iso2.modelo.Notificacion;
+import es.uclm.esi.iso2.modelo.TipoNotificacion;
+
 class NotificacionTest {
 
     private LocalDateTime fecha;

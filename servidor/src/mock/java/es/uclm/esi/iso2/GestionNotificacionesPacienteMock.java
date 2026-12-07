@@ -4,6 +4,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import es.uclm.esi.iso2.modelo.Notificacion;
+import es.uclm.esi.iso2.modelo.TipoNotificacion;
+import es.uclm.esi.iso2.servicio.GestionNotificacionesPaciente;
+
 public class GestionNotificacionesPacienteMock implements GestionNotificacionesPaciente {
 
     private final List<Notificacion> notificaciones;

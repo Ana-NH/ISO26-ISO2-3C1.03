@@ -1,4 +1,4 @@
-package es.uclm.esi.iso2;
+package es.uclm.esi.iso2.modelo;
 
 public enum TipoNotificacion {
     RECORDATORIO_CITA,

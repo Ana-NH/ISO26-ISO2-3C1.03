@@ -1,7 +1,13 @@
-package es.uclm.esi.iso2;
+package es.uclm.esi.iso2.servicio;
 
 import java.util.List;
 
+import es.uclm.esi.iso2.modelo.Notificacion;
+
+/**
+ * Operaciones internas de CU02. El servicio de producción lanza SecurityException
+ * si el DNI solicitado no corresponde al paciente autenticado.
+ */
 public interface GestionNotificacionesPaciente {
 
     /**
@@ -27,7 +33,8 @@ public interface GestionNotificacionesPaciente {
      *
      * @param dniPaciente DNI del paciente propietario de la notificación.
      * @param idNotificacion Identificador de la notificación.
-     * @return true si la notificación existe, pertenece al paciente y se marca como leída; false en caso contrario.
+     * @return true si la notificación existe y pertenece al paciente, incluso si ya estaba leída.
+     *         false si no existe o pertenece a otro paciente.
      * @throws IllegalArgumentException si dniPaciente o idNotificacion son nulos o están en blanco.
      */
     boolean marcarComoLeida(String dniPaciente, String idNotificacion);
