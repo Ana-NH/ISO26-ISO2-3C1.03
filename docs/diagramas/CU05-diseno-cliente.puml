@@ -1,0 +1,347 @@
+@startuml CU05_cliente_MVC
+title CU05 · Clases MVC y contrato de consulta
+hide empty members
+
+package cliente {
+  class EstadoConsultaSeguimientoPaciente {
+    -prescripciones: List<SeguimientoPacienteDto>
+    -idSeleccionado: String
+    -pagina: PaginaOcurrenciasSeguimientoDto
+    -historial: Deque<Integer>
+    -fase: Fase
+    +EstadoConsultaSeguimientoPaciente()
+    +prescripciones(): List<SeguimientoPacienteDto>
+    +seleccionada(): Optional<SeguimientoPacienteDto>
+    +pagina(): Optional<PaginaOcurrenciasSeguimientoDto>
+    +ordinalActual(): OptionalInt
+    +ordinalSiguiente(): OptionalInt
+    +ordinalAnterior(): OptionalInt
+    +fase(): Fase
+    +resultadoAnterior(): boolean
+    +establecerListado(planes: List<SeguimientoPacienteDto>)
+    +seleccionar(idPrescripcion: String)
+    +limpiarSeleccion()
+    +confirmarPagina(pagina: PaginaOcurrenciasSeguimientoDto, movimiento: Movimiento)
+    +cambiarFase(fase: Fase)
+    +limpiar()
+  }
+  enum Fase {
+    INICIAL
+    CARGANDO_LISTADO
+    CARGANDO_PAGINA
+    ACTUALIZANDO
+    LISTO
+    ERROR_LISTADO
+    ERROR_PAGINA
+    ERROR_ACTUALIZACION
+    NO_DISPONIBLE
+    ENTRADA_INVALIDA
+  }
+  enum Movimiento {
+    PRIMERA
+    SIGUIENTE
+    ANTERIOR
+    SALTO
+    REFRESCO
+  }
+  class VistaConsultaSeguimientoPaciente {
+    +VistaConsultaSeguimientoPaciente()
+    +alSeleccionarPrescripcion(accion: Consumer<Optional<String>>)
+    +alAnterior(accion: Runnable)
+    +alSiguiente(accion: Runnable)
+    +alIr(accion: Runnable)
+    +alActualizar(accion: Runnable)
+    +alVolver(accion: Runnable)
+    +textoOrdinal(): String
+    +presentarPrescripciones(planes: List<SeguimientoPacienteDto>, idSeleccionado: Optional<String>)
+    +presentarPagina(pagina: Optional<PaginaOcurrenciasSeguimientoDto>, total: OptionalInt)
+    +mostrarEstado(mensaje: String, error: boolean)
+    +habilitarControles(seleccion: boolean, anterior: boolean, siguiente: boolean, ir: boolean, actualizar: boolean)
+    +limpiar()
+  }
+  class ControladorConsultaSeguimientoPaciente {
+    -estado: EstadoConsultaSeguimientoPaciente
+    -activacion: Activacion
+    -iniciado: boolean
+    +ControladorConsultaSeguimientoPaciente(vista, sesionActual, consultaDe, accesoTerminado, volverAlAreaPaciente)
+    +iniciar()
+    +activar()
+    +desactivar()
+    -seleccionarPrescripcion(id: Optional<String>)
+    -anterior()
+    -siguiente()
+    -irAOrdinal()
+    -actualizar()
+    -solicitar(intencion: Intencion)
+    -iniciarTrabajo(contexto: Activacion, peticion: Peticion)
+    -completar(contexto: Activacion, peticion: Peticion, trabajador: SwingWorker<Resultado, Void>)
+    -aplicar(resultado: Resultado, peticion: Peticion)
+    -gestionarFallo(fallo: Throwable, peticion: Peticion)
+    -renderizar()
+    -volver()
+  }
+  class Activacion {
+    -sesion: SesionUsuario
+    -contrato: ConsultaSeguimientoPaciente
+    -secuencia: long
+    -trabajo: Peticion
+    -pendiente: Peticion
+  }
+  class Peticion <<record>> {
+    id: long
+    intencion: Intencion
+  }
+  class Intencion <<record>> {
+    operacion: Operacion
+    idPrescripcion: Optional<String>
+    ordinal: OptionalInt
+    movimiento: Optional<Movimiento>
+  }
+  enum Operacion {
+    LISTADO
+    PAGINA
+    ACTUALIZAR
+  }
+  interface Resultado
+  class Listado <<record>>
+  class Pagina <<record>>
+  class Actualizacion <<record>>
+  class SesionUsuario <<existente>>
+  class SwingWorker
+  class JPanel
+}
+package contratos {
+  interface ConsultaSeguimientoPaciente {
+    +consultarSeguimientos(): List<SeguimientoPacienteDto>
+    +consultarOcurrencias(idPrescripcion: String, desdeOcurrencia: int): Optional<PaginaOcurrenciasSeguimientoDto>
+  }
+  class SeguimientoPacienteDto <<existente>>
+  class PaginaOcurrenciasSeguimientoDto <<existente>>
+  class OcurrenciaSeguimientoDto <<existente>>
+}
+ControladorConsultaSeguimientoPaciente *-- EstadoConsultaSeguimientoPaciente
+ControladorConsultaSeguimientoPaciente --> VistaConsultaSeguimientoPaciente
+ControladorConsultaSeguimientoPaciente *-- "0..1" Activacion
+ControladorConsultaSeguimientoPaciente ..> SwingWorker
+Activacion --> SesionUsuario
+Activacion --> ConsultaSeguimientoPaciente
+Activacion --> "0..1" Peticion : activa
+Activacion --> "0..1" Peticion : pendiente
+Peticion *-- Intencion
+Intencion --> Operacion
+Intencion --> Movimiento
+Resultado <|.. Listado
+Resultado <|.. Pagina
+Resultado <|.. Actualizacion
+EstadoConsultaSeguimientoPaciente --> Fase
+EstadoConsultaSeguimientoPaciente --> Movimiento
+EstadoConsultaSeguimientoPaciente --> "0..*" SeguimientoPacienteDto
+EstadoConsultaSeguimientoPaciente --> "0..1" PaginaOcurrenciasSeguimientoDto
+PaginaOcurrenciasSeguimientoDto *-- "1..*" OcurrenciaSeguimientoDto
+VistaConsultaSeguimientoPaciente --|> JPanel
+note bottom of EstadoConsultaSeguimientoPaciente
+  Ordinal actual y siguiente derivados del DTO.
+  Historial de ordinales, con una sola página en memoria.
+  Transiciones internas accesibles al controlador.
+end note
+@enduml
+
+@startuml CU05_cliente_integracion
+title CU05 · Integración con autenticación y navegación
+
+class AplicacionCliente {
+  -vincularConsultaSeguimiento: Function<String, ConsultaSeguimientoPaciente>
+  +conConsultaSeguimientoPaciente(sesiones: GestionSesiones, proveedor: Function<String, ConsultaSeguimientoPaciente>): AplicacionCliente
+  +conCitasPaciente(..., proveedor: Function<String, ConsultaSeguimientoPaciente>): AplicacionCliente
+  -crearInterfaz(): InterfazCliente
+}
+class ControladorAutenticacion {
+  +getSesionActual(): Optional<SesionUsuario>
+  +consultaSeguimientoDe(usuario: SesionUsuario): Optional<ConsultaSeguimientoPaciente>
+  +accesoAutenticadoTerminado(usuario: SesionUsuario, operacionCompletada: boolean)
+  +cerrarSesion()
+}
+class Acceso <<interno>> {
+  usuario: SesionUsuario
+  referencia: String
+  consultaSeguimiento: ConsultaSeguimientoPaciente
+}
+class NavegadorAplicacion {
+  +registrarConsultaSeguimientoPaciente(vista: JPanel, acceso: BooleanSupplier, alEntrar: Runnable, alSalir: Runnable, cerrarSesion: Runnable)
+  +mostrarVistaSegunRol(rol: Rol): boolean
+  -mostrarTarjeta(nombreTarjeta: String)
+}
+class ControladorConsultaSeguimientoPaciente
+interface GestionSesiones
+interface ConsultaSeguimientoPaciente
+class "ConSeguimientoPeriodico\n(composición externa)" as Flujo {
+  +consultaSeguimientoPaciente(referenciaSesion: String): ConsultaSeguimientoPaciente
+}
+AplicacionCliente --> ControladorAutenticacion : inyecta proveedor opcional
+AplicacionCliente --> NavegadorAplicacion : registra tarjeta y botón
+AplicacionCliente --> ControladorConsultaSeguimientoPaciente : compone
+ControladorAutenticacion --> GestionSesiones
+ControladorAutenticacion *-- "0..1" Acceso
+Acceso --> "0..1" ConsultaSeguimientoPaciente : solo PACIENTE
+ControladorConsultaSeguimientoPaciente ..> ControladorAutenticacion : callbacks
+NavegadorAplicacion ..> ControladorConsultaSeguimientoPaciente : entrada y salida
+Flujo ..> ConsultaSeguimientoPaciente : provee adaptador real
+note right of ControladorAutenticacion
+  Las firmas actuales delegan sin proveedor CU05.
+  Al abrir sesión, un fallo de enlace revoca
+  la referencia emitida y descarta el acceso.
+end note
+note bottom of Flujo
+  Se inyecta una referencia a método desde fuera del cliente.
+  La aplicación cliente solo importa contratos.
+end note
+@enduml
+
+@startuml CU05_cliente_listado
+title CU05 · Entrada y consulta de prescripciones
+actor Paciente
+participant NavegadorAplicacion as Nav
+participant "Controlador CU05 · EDT" as C
+participant "ControladorAutenticacion · EDT" as Auth
+participant "Estado y vista · EDT" as UI
+participant "SwingWorker · segundo plano" as W
+participant "Contrato asociado a sesión" as API
+Paciente -> Nav : Seguimientos
+Nav -> C : activar()
+C -> Auth : getSesionActual(), consultaSeguimientoDe(sesion)
+Auth --> C : sesión y contrato vigentes
+C -> UI : limpiar, mostrar carga inicial
+C -> W : execute() con activación e ID
+W -> API : consultarSeguimientos()
+API --> W : lista propia
+W -> C : done() en EDT
+C -> C : liberar trabajo y verificar vigencia
+C -> UI : mostrar listado, sin seleccionar automáticamente
+alt lista vacía
+  C -> UI : «No tiene seguimientos»
+else lista disponible
+  C -> UI : «Seleccione una prescripción»
+end
+@enduml
+
+@startuml CU05_cliente_pagina
+title CU05 · Selección y consulta paginada
+actor Paciente
+participant "Vista · EDT" as V
+participant "Controlador CU05 · EDT" as C
+participant "Estado · EDT" as E
+participant "SwingWorker · segundo plano" as W
+participant ConsultaSeguimientoPaciente as API
+Paciente -> V : seleccionar fila
+V -> C : ID de prescripción
+C -> E : seleccionar ID, limpiar página e historial
+C -> W : execute() con ID de petición y ordinal 1
+W -> API : consultarOcurrencias(id, 1)
+API --> W : Optional de página
+W -> C : done() en EDT
+C -> C : liberar trabajo y verificar vigencia
+alt página presente
+  C -> E : confirmarPagina(pagina, PRIMERA)
+  C -> V : representar filas, rango y controles
+else plan no disponible
+  C -> E : limpiar selección, página e historial
+  C -> V : aviso genérico
+end
+@enduml
+
+@startuml CU05_cliente_actualizacion
+title CU05 · Navegación y actualización
+actor Paciente
+participant "Controlador CU05 · EDT" as C
+participant "Estado y vista · EDT" as UI
+participant "SwingWorker · segundo plano" as W
+participant ConsultaSeguimientoPaciente as API
+
+alt Anterior, Siguiente o Ir
+  Paciente -> C : acción de navegación
+  C -> UI : leer ordinal anterior, siguiente o texto validado
+  C -> W : execute() con destino y movimiento
+  W -> API : consultarOcurrencias(id, ordinal)
+  API --> W : página o ausencia
+  W -> C : done() en EDT
+  alt página vigente y presente
+    C -> UI : confirmar página y actualizar historial
+  else error de lectura
+    C -> UI : señalar fallo, conservar página del mismo plan e historial
+  else plan no disponible
+    C -> UI : limpiar selección, página e historial
+  end
+else Actualizar
+  Paciente -> C : actualizar()
+  C -> W : execute() con ID seleccionado y ordinal actual o 1
+  W -> API : consultarSeguimientos()
+  API --> W : lista actualizada
+  opt el plan seleccionado sigue disponible
+    W -> API : consultarOcurrencias(id, ordinal)
+    API --> W : página o ausencia
+  end
+  W -> C : done() en EDT
+  alt conjunto vigente y correcto
+    C -> UI : aplicar dato nuevo, conservar historial válido
+  else plan desaparecido o página ausente
+    C -> UI : aplicar listado y limpiar selección y detalle
+  else error de actualización
+    C -> UI : mantener el resultado anterior y avisar
+  end
+end
+@enduml
+
+@startuml CU05_cliente_denegacion
+title CU05 · Denegación y cierre común
+participant "SwingWorker · segundo plano" as W
+participant "Contrato asociado a sesión" as API
+participant "Controlador CU05 · EDT" as C
+participant "ControladorAutenticacion · EDT" as Auth
+participant NavegadorAplicacion as Nav
+W -> API : operación de consulta
+API --> W : SecurityException
+W -> C : done() en EDT
+alt misma instancia de sesión vigente
+  C -> C : dejar de tramitar peticiones de esa sesión
+  C -> Auth : accesoAutenticadoTerminado(sesion, false)
+  Auth -> Nav : mostrarInicioSesion()
+  Nav -> C : desactivar() si se abandona CU05
+  Auth -> Auth : revocar referencia fuera del EDT
+else sesión anterior
+  C -> C : descartar denegación
+end
+@enduml
+
+@startuml CU05_cliente_obsoletas
+title CU05 · Peticiones obsoletas y activaciones independientes
+actor Paciente
+participant "Controlador CU05 · EDT" as C
+participant "Activación A" as A
+participant "SwingWorker A · segundo plano" as W
+participant "Activación B" as B
+
+C -> A : registrar trabajo 1
+C -> W : execute()
+Paciente -> C : cambiar selección o actualizar
+C -> A : invalidar resultado 1, reemplazar pendiente por 2
+alt A sigue activa al terminar 1
+  W -> C : done() en EDT
+  C -> A : liberar trabajo 1, descartar su resultado
+  C -> A : extraer y ejecutar solo la última pendiente
+else salida, cierre o reapertura antes de terminar 1
+  Paciente -> C : abandonar tarjeta
+  C -> A : eliminar pendiente y soltar activación
+  C -> C : limpiar modelo y vista
+  Paciente -> C : reabrir
+  C -> B : crear activación y lanzar su consulta inicial
+  W -> C : done() en EDT
+  C -> A : liberar trabajo 1
+  C -> C : ignorar datos y errores obsoletos
+  note right of B
+    El trabajador de A no inicia trabajos
+    de B ni modifica sus referencias.
+    Una denegación de la sesión vigente sigue
+    el flujo común de cierre.
+  end note
+end
+@enduml
