@@ -14,6 +14,7 @@ import es.uclm.esi.iso2.cliente.navegacion.NavegadorAplicacion;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
 import es.uclm.esi.iso2.contratos.AutenticacionSSO;
 import es.uclm.esi.iso2.contratos.CitasPaciente;
+import es.uclm.esi.iso2.contratos.ConsultaSeguimientoPaciente;
 import es.uclm.esi.iso2.contratos.ConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.contratos.GestionListasEspera;
 import es.uclm.esi.iso2.contratos.GestionRealizacionPruebas;
@@ -43,6 +44,7 @@ public class ControladorAutenticacion {
     private final Function<String, GestionInformesImagenes> vincularInformes;
     private final Function<String, ConsultaSolicitudesAgendas> vincularConsulta;
     private final Function<String, NotificacionesPaciente> vincularNotificaciones;
+    private final Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento;
     private final VistaInicioSesion vista;
     private final NavegadorAplicacion navegador;
 
@@ -58,7 +60,7 @@ public class ControladorAutenticacion {
             VistaInicioSesion vista,
             NavegadorAplicacion navegador) {
         this(Objects.requireNonNull(autenticacion, "autenticacion no puede ser nula"),
-                null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null,
                 vista, navegador);
     }
 
@@ -86,7 +88,7 @@ public class ControladorAutenticacion {
             Function<String, GestionRealizacionPruebas> vincularRealizacion,
             VistaInicioSesion vista, NavegadorAplicacion navegador) {
         this(null, Objects.requireNonNull(sesiones), Objects.requireNonNull(vincularCitas), vincularListasEspera,
-                vincularSeguimiento, vincularRealizacion, null, null, null, vista, navegador);
+                vincularSeguimiento, vincularRealizacion, null, null, null, null, vista, navegador);
     }
 
     public ControladorAutenticacion(GestionSesiones sesiones, Function<String, CitasPaciente> vincularCitas,
@@ -110,7 +112,7 @@ public class ControladorAutenticacion {
         this(null, Objects.requireNonNull(sesiones),
                 Objects.requireNonNull(vincularCitas), vincularListasEspera,
                 vincularSeguimiento, vincularRealizacion,
-                vincularInformes, vincularConsulta, null, vista, navegador);
+                vincularInformes, vincularConsulta, null, null, vista, navegador);
     }
 
     public ControladorAutenticacion(GestionSesiones sesiones, Function<String, CitasPaciente> vincularCitas,
@@ -121,9 +123,22 @@ public class ControladorAutenticacion {
             Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
             Function<String, NotificacionesPaciente> vincularNotificaciones,
             VistaInicioSesion vista, NavegadorAplicacion navegador) {
+        this(sesiones, vincularCitas, vincularListasEspera, vincularSeguimiento, vincularRealizacion,
+                vincularInformes, vincularConsulta, vincularNotificaciones, null, vista, navegador);
+    }
+
+    public ControladorAutenticacion(GestionSesiones sesiones, Function<String, CitasPaciente> vincularCitas,
+            Function<String, GestionListasEspera> vincularListasEspera,
+            Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+            Function<String, GestionRealizacionPruebas> vincularRealizacion,
+            Function<String, GestionInformesImagenes> vincularInformes,
+            Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+            Function<String, NotificacionesPaciente> vincularNotificaciones,
+            Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
+            VistaInicioSesion vista, NavegadorAplicacion navegador) {
         this(null, Objects.requireNonNull(sesiones), vincularCitas, vincularListasEspera,
                 vincularSeguimiento, vincularRealizacion, vincularInformes, vincularConsulta,
-                vincularNotificaciones, vista, navegador);
+                vincularNotificaciones, vincularConsultaSeguimiento, vista, navegador);
     }
 
     private ControladorAutenticacion(AutenticacionSSO autenticacion, GestionSesiones sesiones,
@@ -134,6 +149,7 @@ public class ControladorAutenticacion {
             Function<String, GestionInformesImagenes> vincularInformes,
             Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
             Function<String, NotificacionesPaciente> vincularNotificaciones,
+            Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
             VistaInicioSesion vista, NavegadorAplicacion navegador) {
         this.autenticacion = autenticacion;
         this.sesiones = sesiones;
@@ -144,6 +160,7 @@ public class ControladorAutenticacion {
         this.vincularInformes = vincularInformes;
         this.vincularConsulta = vincularConsulta;
         this.vincularNotificaciones = vincularNotificaciones;
+        this.vincularConsultaSeguimiento = vincularConsultaSeguimiento;
         this.vista = Objects.requireNonNull(vista, "vista no puede ser nula");
         this.navegador = Objects.requireNonNull(navegador, "navegador no puede ser nulo");
     }
@@ -172,6 +189,11 @@ public class ControladorAutenticacion {
     public Optional<NotificacionesPaciente> notificacionesDe(SesionUsuario usuario) {
         return acceso != null && acceso.usuario() == usuario
                 ? Optional.ofNullable(acceso.notificaciones()) : Optional.empty();
+    }
+
+    public Optional<ConsultaSeguimientoPaciente> consultaSeguimientoDe(SesionUsuario usuario) {
+        return acceso != null && acceso.usuario() == usuario
+                ? Optional.ofNullable(acceso.consultaSeguimiento()) : Optional.empty();
     }
 
     public Optional<GestionListasEspera> listasEsperaDe(SesionUsuario usuario) {
@@ -369,7 +391,7 @@ public class ControladorAutenticacion {
         if (sesiones == null) {
             Rol rol = autenticacion.autenticar(dni, contrasena);
             return rol == null ? null : new Acceso(
-                    new SesionUsuario(rol), null, null, null, null, null, null, null, null);
+                    new SesionUsuario(rol), null, null, null, null, null, null, null, null, null);
         }
         var emitida = sesiones.abrirSesion(dni, contrasena).orElse(null);
         if (emitida == null) {
@@ -380,6 +402,9 @@ public class ControladorAutenticacion {
                     ? Objects.requireNonNull(vincularCitas.apply(emitida.referencia())) : null;
             NotificacionesPaciente notificaciones = emitida.rol() == Rol.PACIENTE && vincularNotificaciones != null
                     ? enlazarNotificaciones(emitida.referencia()) : null;
+            ConsultaSeguimientoPaciente consultaSeguimiento =
+                    emitida.rol() == Rol.PACIENTE && vincularConsultaSeguimiento != null
+                            ? enlazarConsultaSeguimiento(emitida.referencia()) : null;
             GestionListasEspera listasEspera = emitida.rol() == Rol.ADMINISTRATIVO && vincularListasEspera != null
                     ? Objects.requireNonNull(vincularListasEspera.apply(emitida.referencia())) : null;
             GestionSeguimientoPeriodico seguimiento = emitida.rol() == Rol.MEDICO && vincularSeguimiento != null
@@ -394,7 +419,7 @@ public class ControladorAutenticacion {
 
             return new Acceso(new SesionUsuario(emitida.rol()),
                     emitida.referencia(), citas, listasEspera,
-                    seguimiento, realizacion, informes, consulta, notificaciones);
+                    seguimiento, realizacion, informes, consulta, notificaciones, consultaSeguimiento);
         } catch (RuntimeException fallo) {
             try {
                 sesiones.cerrarSesion(emitida.referencia());
@@ -428,6 +453,14 @@ public class ControladorAutenticacion {
             return Objects.requireNonNull(vincularNotificaciones.apply(referencia));
         } catch (IllegalArgumentException fallo) {
             throw new IllegalStateException("No se pudieron vincular las notificaciones del paciente.", fallo);
+        }
+    }
+
+    private ConsultaSeguimientoPaciente enlazarConsultaSeguimiento(String referencia) {
+        try {
+            return Objects.requireNonNull(vincularConsultaSeguimiento.apply(referencia));
+        } catch (IllegalArgumentException fallo) {
+            throw new IllegalStateException("No se pudo vincular la consulta de seguimientos.", fallo);
         }
     }
 
@@ -479,7 +512,8 @@ public class ControladorAutenticacion {
     private record Acceso(SesionUsuario usuario, String referencia, CitasPaciente citas,
             GestionListasEspera listasEspera, GestionSeguimientoPeriodico seguimiento,
             GestionRealizacionPruebas realizacion, GestionInformesImagenes informes,
-            ConsultaSolicitudesAgendas consulta, NotificacionesPaciente notificaciones) { }
+            ConsultaSolicitudesAgendas consulta, NotificacionesPaciente notificaciones,
+            ConsultaSeguimientoPaciente consultaSeguimiento) { }
 
     private static final class RevocacionFallida extends RuntimeException { }
 }

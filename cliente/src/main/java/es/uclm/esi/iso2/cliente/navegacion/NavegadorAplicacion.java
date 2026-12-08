@@ -30,6 +30,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_GESTION_LISTAS_ESPERA = "gestion-listas-espera";
     private static final String TARJETA_CITAS_PACIENTE = "citas-paciente";
     private static final String TARJETA_NOTIFICACIONES_PACIENTE = "notificaciones-paciente";
+    private static final String TARJETA_SEGUIMIENTOS_PACIENTE = "seguimientos-paciente";
     private static final String TARJETA_HISTORIAL_PRUEBAS = "historial-pruebas-paciente";
     private static final String TARJETA_CONFIGURACION_PARAMETROS = "configuracion-parametros";
     private static final String TARJETA_GESTION_INTEGRACIONES = "gestion-integraciones";
@@ -59,6 +60,8 @@ public class NavegadorAplicacion {
     private Runnable alSalirCitasPaciente;
     private Runnable alSalirNotificacionesPaciente;
     private Runnable actualizarOpcionNotificaciones;
+    private Runnable alSalirSeguimientosPaciente;
+    private Runnable actualizarOpcionSeguimientos;
     private Runnable alSalirHistorialPruebas;
     private Runnable alSalirConfiguracionParametros;
     private Runnable alSalirGestionIntegraciones;
@@ -180,22 +183,44 @@ public class NavegadorAplicacion {
         Objects.requireNonNull(cerrarSesion);
         alSalirNotificacionesPaciente = Objects.requireNonNull(alSalir);
 
+        actualizarOpcionNotificaciones = agregarTarjetaConsultaPaciente(TARJETA_NOTIFICACIONES_PACIENTE,
+                "Notificaciones", vista, accesoPaciente, alEntrar, cerrarSesion);
+    }
+
+    /** Registra en el EDT la consulta CU05 con el cierre de sesión común. */
+    public void registrarConsultaSeguimientoPaciente(JPanel vista, BooleanSupplier accesoPaciente,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirSeguimientosPaciente != null) {
+            throw new IllegalStateException("Seguimientos ya está registrada");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(accesoPaciente);
+        Objects.requireNonNull(alEntrar);
+        Objects.requireNonNull(cerrarSesion);
+        alSalirSeguimientosPaciente = Objects.requireNonNull(alSalir);
+
+        actualizarOpcionSeguimientos = agregarTarjetaConsultaPaciente(TARJETA_SEGUIMIENTOS_PACIENTE,
+                "Seguimientos", vista, accesoPaciente, alEntrar, cerrarSesion);
+    }
+
+    private Runnable agregarTarjetaConsultaPaciente(String nombreTarjeta, String titulo, JPanel vista,
+            BooleanSupplier accesoPaciente, Runnable alEntrar, Runnable cerrarSesion) {
         String tarjetaPaciente = tarjetasPorRol.get(Rol.PACIENTE);
         BooleanSupplier entradaDisponible = () -> tarjetaPaciente.equals(tarjetaActual) && accesoPaciente.getAsBoolean();
-        JButton entrar = new JButton("Notificaciones");
+        JButton entrar = new JButton(titulo);
         entrar.addActionListener(evento -> {
             if (entradaDisponible.getAsBoolean()) {
-                mostrarTarjeta(TARJETA_NOTIFICACIONES_PACIENTE);
+                mostrarTarjeta(nombreTarjeta);
                 alEntrar.run();
             }
         });
         accionesPaciente.add(entrar);
-        actualizarOpcionNotificaciones = () -> entrar.setVisible(entradaDisponible.getAsBoolean());
-        actualizarOpcionNotificaciones.run();
+        Runnable actualizarOpcion = () -> entrar.setVisible(entradaDisponible.getAsBoolean());
+        actualizarOpcion.run();
 
         JButton cerrar = new JButton("Cerrar sesión");
         cerrar.addActionListener(evento -> {
-            if (TARJETA_NOTIFICACIONES_PACIENTE.equals(tarjetaActual)) {
+            if (nombreTarjeta.equals(tarjetaActual)) {
                 cerrarSesion.run();
             }
         });
@@ -204,7 +229,8 @@ public class NavegadorAplicacion {
         JPanel tarjeta = new JPanel(new BorderLayout());
         tarjeta.add(cabecera, BorderLayout.NORTH);
         tarjeta.add(vista, BorderLayout.CENTER);
-        panelPrincipal.add(tarjeta, TARJETA_NOTIFICACIONES_PACIENTE);
+        panelPrincipal.add(tarjeta, nombreTarjeta);
+        return actualizarOpcion;
     }
 
     /** Registra en el EDT la pantalla CU03 y sus acciones de entrada y salida. */
@@ -652,6 +678,10 @@ public class NavegadorAplicacion {
                 && !TARJETA_NOTIFICACIONES_PACIENTE.equals(nombreTarjeta)) {
             alSalirNotificacionesPaciente.run();
         }
+        if (TARJETA_SEGUIMIENTOS_PACIENTE.equals(tarjetaActual)
+                && !TARJETA_SEGUIMIENTOS_PACIENTE.equals(nombreTarjeta)) {
+            alSalirSeguimientosPaciente.run();
+        }
         if (TARJETA_HISTORIAL_PRUEBAS.equals(tarjetaActual)
                 && !TARJETA_HISTORIAL_PRUEBAS.equals(nombreTarjeta)) {
             alSalirHistorialPruebas.run();
@@ -703,6 +733,9 @@ public class NavegadorAplicacion {
         }
         if (actualizarOpcionNotificaciones != null) {
             actualizarOpcionNotificaciones.run();
+        }
+        if (actualizarOpcionSeguimientos != null) {
+            actualizarOpcionSeguimientos.run();
         }
         if (actualizarOpcionListasEspera != null) {
             actualizarOpcionListasEspera.run();
