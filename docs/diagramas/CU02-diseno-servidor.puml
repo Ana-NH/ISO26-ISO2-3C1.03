@@ -1,6 +1,6 @@
 @startuml CU02-clases
 title CU02 (RF02) - Diseño del servidor
-caption Propuesta para revisión del equipo | Construcción, iteración 5 | v0.5.0 | Issue #135
+caption Construcción, iteración 5 | v0.5.0 | Issues #135 y #139
 
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
@@ -17,6 +17,11 @@ package "es.uclm.esi.iso2.modelo" {
         - fechaEnvio: LocalDateTime {readOnly}
         - leida: boolean = false
         + Notificacion(idNotificacion: String, dniPaciente: String, tipo: TipoNotificacion, mensaje: String, fechaEnvio: LocalDateTime)
+        + getIdNotificacion(): String
+        + getDniPaciente(): String
+        + getTipo(): TipoNotificacion
+        + getMensaje(): String
+        + getFechaEnvio(): LocalDateTime
         + isLeida(): boolean
         + marcarComoLeida(): void
     }
@@ -35,13 +40,51 @@ package "es.uclm.esi.iso2.servicio" {
         + marcarComoLeida(dniPaciente: String, idNotificacion: String): boolean
     }
 
-    class GestionNotificacionesPacienteService <<propuesto>> {
+    class GestionNotificacionesPacienteService <<existente>> {
         - identidadPaciente: IdentidadPaciente {readOnly}
         - almacen: AlmacenNotificaciones {readOnly}
         + GestionNotificacionesPacienteService(identidadPaciente: IdentidadPaciente, almacen: AlmacenNotificaciones)
+        + consultarNotificaciones(): List<Notificacion>
         + consultarNotificaciones(dniPaciente: String): List<Notificacion>
+        + consultarNotificacionesNoLeidas(): List<Notificacion>
         + consultarNotificacionesNoLeidas(dniPaciente: String): List<Notificacion>
+        + marcarComoLeida(idNotificacion: String): boolean
         + marcarComoLeida(dniPaciente: String, idNotificacion: String): boolean
+    }
+
+    class ServicioSesiones <<existente>> {
+        + admitirPaciente(referencia: String): Optional<Principal>
+    }
+}
+
+package "es.uclm.esi.iso2.controlador" {
+    class NotificacionesPacienteAdaptador <<existente>> {
+        - servicio: GestionNotificacionesPacienteService {readOnly}
+        + NotificacionesPacienteAdaptador(servicio: GestionNotificacionesPacienteService)
+        + {static} paraSesion(sesiones: ServicioSesiones, referencia: String, almacen: AlmacenNotificaciones): NotificacionesPaciente
+        + consultarNotificaciones(): List<NotificacionDto>
+        + consultarNotificacionesNoLeidas(): List<NotificacionDto>
+        + marcarComoLeida(idNotificacion: String): boolean
+    }
+}
+
+package "es.uclm.esi.iso2.contratos" {
+    interface NotificacionesPaciente <<existente>> {
+        + consultarNotificaciones(): List<NotificacionDto>
+        + consultarNotificacionesNoLeidas(): List<NotificacionDto>
+        + marcarComoLeida(idNotificacion: String): boolean
+    }
+    class NotificacionDto <<record>> {
+        + idNotificacion: String
+        + tipo: TipoNotificacionDto
+        + mensaje: String
+        + fechaEnvio: LocalDateTime
+        + leida: boolean
+    }
+    enum TipoNotificacionDto <<existente>> {
+        RECORDATORIO_CITA
+        PREPARACION_PREVIA
+        DISPONIBILIDAD_INFORME
     }
 }
 
@@ -49,10 +92,14 @@ package "es.uclm.esi.iso2.integracion" {
     interface IdentidadPaciente <<existente>> {
         + identidadActual(): Optional<Principal>
     }
+    class "IdentidadPaciente.Principal" as Principal <<record>> {
+        + dni: String
+        + rol: Rol
+    }
 }
 
 package "es.uclm.esi.iso2.persistencia" {
-    interface AlmacenNotificaciones <<propuesto>> {
+    interface AlmacenNotificaciones <<existente>> {
         + consultarPorPaciente(dniPaciente: String): List<Notificacion>
         + actualizarPorPacienteYId(dniPaciente: String, idNotificacion: String, cambio: Consumer<Notificacion>): boolean
     }
@@ -60,7 +107,8 @@ package "es.uclm.esi.iso2.persistencia" {
 
 package "Pruebas" {
     class NotificacionTest <<existente>>
-    class GestionNotificacionesPacienteServiceTest <<propuesto>>
+    class GestionNotificacionesPacienteServiceTest <<existente>>
+    class NotificacionesPacienteAdaptadorIntegracionTest <<existente>>
 }
 
 GestionNotificacionesPacienteService ..|> GestionNotificacionesPaciente
@@ -69,27 +117,43 @@ Notificacion --> "1" TipoNotificacion
 GestionNotificacionesPacienteService --> "1" IdentidadPaciente : verifica el titular de la sesión
 GestionNotificacionesPacienteService --> "1" AlmacenNotificaciones : lee y aplica el cambio
 AlmacenNotificaciones ..> Notificacion
+IdentidadPaciente ..> Principal
+ServicioSesiones ..> Principal : devuelve el principal admitido
+NotificacionesPacienteAdaptador ..|> NotificacionesPaciente
+NotificacionesPacienteAdaptador --> GestionNotificacionesPacienteService : delega sin DNI explícito
+NotificacionesPacienteAdaptador ..> ServicioSesiones : liga admitirPaciente(referencia)
+NotificacionesPacienteAdaptador ..> AlmacenNotificaciones : lo inyecta al componer la sesión
+NotificacionesPacienteAdaptador ..> Notificacion : convierte
+NotificacionesPacienteAdaptador ..> NotificacionDto : construye los DTO
+NotificacionesPaciente ..> NotificacionDto : devuelve
+NotificacionDto --> TipoNotificacionDto
+NotificacionesPacienteAdaptadorIntegracionTest ..> NotificacionesPacienteAdaptador : prueba
 NotificacionTest ..> Notificacion : prueba
 GestionNotificacionesPacienteServiceTest ..> GestionNotificacionesPacienteService : prueba
 
 note bottom of GestionNotificacionesPaciente
-  Contrato Java interno. Se conservan las firmas de las operaciones.
-  Según D-0012, se propone trasladar la interfaz a servicio y
-  Notificacion y TipoNotificacion a modelo. El traslado requiere
-  actualizar los imports del piloto y de las pruebas afectadas.
-  D-0013 reserva la exposición al cliente para un
-  contrato compartido con datos de transferencia.
+  Contrato Java interno con DNI explícito. D-0012 sitúa
+  la interfaz en servicio y la entidad y su tipo en modelo.
+  La exposición al cliente pasa por NotificacionesPaciente
+  y sus DTO, conforme a D-0013.
 end note
 
 note top of GestionNotificacionesPacienteService
   Dependencias private final, recibidas por constructor.
-  Valida el DNI y, para el marcado, el ID del aviso.
-  Autoriza con el DNI y el rol del principal de la sesión
-  antes de acceder al almacén.
-  Filtra las no leídas y aplica Notificacion::marcarComoLeida.
-  SecurityException si falta una sesión válida de PACIENTE
-  o si su DNI difiere del solicitado. Se reutiliza
-  IdentidadPaciente con la admisión del servidor de CU00/CU01.
+  Las operaciones con y sin DNI comparten consulta, filtro
+  y marcado. El marcado valida el ID antes de autorizar.
+  Todas resuelven el DNI de un principal PACIENTE admitido.
+  Las firmas internas validan además el DNI explícito
+  y lo comparan con el autenticado. Una identidad no válida
+  o un DNI distinto producen SecurityException.
+end note
+
+note bottom of NotificacionesPacienteAdaptador
+  paraSesion inyecta una IdentidadPaciente que llama a
+  ServicioSesiones.admitirPaciente(referencia) en cada operación.
+  El adaptador convierte el tipo por nombre de enum y entrega
+  listas inmutables de DTO sin DNI ni referencia de sesión.
+  Las excepciones del servicio se propagan al contrato.
 end note
 
 note bottom of AlmacenNotificaciones
@@ -107,11 +171,10 @@ note bottom of Notificacion
 end note
 
 note bottom of GestionNotificacionesPacienteServiceTest
-  Los escenarios de GestionNotificacionesPacienteMockTest
-  pasan a probar el servicio real. Las pruebas inyectan
-  identidad y almacenamiento con datos ficticios y verifican
-  el rechazo de sesiones no válidas y de DNIs ajenos.
-  GestionNotificacionesPacienteMock es el piloto a sustituir.
+  Las pruebas del servicio real inyectan identidad y almacén,
+  y verifican, entre otros casos, el rechazo de sesiones
+  no válidas y de DNIs ajenos. La integración usa el
+  adaptador y ServicioSesiones reales con SSO y almacén dobles.
 end note
 
 legend bottom
@@ -121,8 +184,8 @@ legend bottom
   * Preparación previa. Fuente autorizada de instrucciones y actuación si faltan.
   * Entrega. Canal, momento y contenido visible. Efecto de la baja del paciente (CU12).
   * Almacenamiento y fallos. Durabilidad, duplicados, recuperación y auditoría (PC-01).
-  * Frontera cliente-servidor. Alcance y datos del eventual contrato compartido.
-  La generación y la entrega de los tres tipos quedan pendientes de ese acuerdo.
+  La generación, la programación y la entrega de los tres tipos
+  y la persistencia definitiva siguen pendientes.
 endlegend
 
 @enduml
@@ -130,37 +193,51 @@ endlegend
 @startuml CU02-operaciones
 title CU02 (RF02) - Consulta y marcado con sesión de paciente
 
-participant "Llamador interno" as Llamador
-participant "GestionNotificacionesPacienteService" as Servicio
-participant "IdentidadPaciente" as Identidad
-participant "AlmacenNotificaciones" as Almacen
+participant "Llamador interno o adaptador" as Llamador
+participant GestionNotificacionesPacienteService as Servicio
+participant IdentidadPaciente as Identidad
+participant ServicioSesiones as Sesiones
+participant AlmacenNotificaciones as Almacen
 
-Llamador -> Servicio : consultarNotificaciones(dni), consultarNotificacionesNoLeidas(dni)\no marcarComoLeida(dni, id)
-Servicio -> Servicio : validar los parámetros obligatorios
-alt DNI o ID requerido nulo, vacío o en blanco
+alt Llamada desde NotificacionesPacienteAdaptador
+    Llamador -> Servicio : consultarNotificaciones(), consultarNotificacionesNoLeidas()\no marcarComoLeida(id)
+else Llamada mediante GestionNotificacionesPaciente
+    Llamador -> Servicio : consultarNotificaciones(dni), consultarNotificacionesNoLeidas(dni)\no marcarComoLeida(dni, id)
+end
+Servicio -> Servicio : validar el DNI si es explícito y el ID para el marcado
+alt Parámetro obligatorio nulo, vacío o en blanco
     Servicio --> Llamador : IllegalArgumentException
 else Parámetros válidos
     Servicio -> Identidad : identidadActual()
-    Identidad --> Servicio : principal validado por el servidor, si existe
-    alt Sesión ausente, expirada o revocada, rol distinto de PACIENTE o DNI distinto
+    opt Identidad ligada por el adaptador
+        Identidad -> Sesiones : admitirPaciente(referencia)
+        Sesiones --> Identidad : principal PACIENTE vigente o vacío
+    end
+    Identidad --> Servicio : principal admitido o vacío
+    alt Identidad inválida o DNI explícito distinto del autenticado
         Servicio --> Llamador : SecurityException
     else Paciente titular autenticado
         alt Consultar todas o consultar no leídas
-            Servicio -> Almacen : consultarPorPaciente(dni verificado)
-            Almacen --> Servicio : copias de las notificaciones propias
-            opt Solo no leídas
+            Servicio -> Almacen : consultarPorPaciente(dni autenticado)
+            Almacen --> Servicio : copias propias o fallo técnico
+            opt Consulta de pendientes con lectura correcta
                 Servicio -> Servicio : filtrar leida == false
             end
-            Servicio --> Llamador : lista de resultados (vacía si no hay coincidencias)
+            Servicio --> Llamador : lista de dominio, vacía si no hay coincidencias, o fallo
+            opt Lista recibida por el adaptador
+                Llamador -> Llamador : convertir las entidades en una lista inmutable de DTO
+            end
         else Marcar como leída
-            Servicio -> Almacen : actualizarPorPacienteYId(dni verificado, id,\nNotificacion::marcarComoLeida)
+            Servicio -> Almacen : actualizarPorPacienteYId(dni autenticado, id,\nNotificacion::marcarComoLeida)
             alt Aviso propio, incluso si ya estaba leído
                 Almacen -> Almacen : aplicar el cambio dentro de la actualización
                 Almacen --> Servicio : true
             else Aviso ausente o de otro paciente
                 Almacen --> Servicio : false
+            else Fallo técnico
+                Almacen --> Servicio : propagar el fallo
             end
-            Servicio --> Llamador : resultado del marcado
+            Servicio --> Llamador : resultado del marcado o fallo
         end
     end
 end

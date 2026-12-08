@@ -29,6 +29,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_GESTION_CITAS = "gestion-citas";
     private static final String TARJETA_GESTION_LISTAS_ESPERA = "gestion-listas-espera";
     private static final String TARJETA_CITAS_PACIENTE = "citas-paciente";
+    private static final String TARJETA_NOTIFICACIONES_PACIENTE = "notificaciones-paciente";
     private static final String TARJETA_HISTORIAL_PRUEBAS = "historial-pruebas-paciente";
     private static final String TARJETA_CONFIGURACION_PARAMETROS = "configuracion-parametros";
     private static final String TARJETA_GESTION_INTEGRACIONES = "gestion-integraciones";
@@ -56,6 +57,8 @@ public class NavegadorAplicacion {
     private Runnable alSalirGestionListasEspera;
     private Runnable actualizarOpcionListasEspera;
     private Runnable alSalirCitasPaciente;
+    private Runnable alSalirNotificacionesPaciente;
+    private Runnable actualizarOpcionNotificaciones;
     private Runnable alSalirHistorialPruebas;
     private Runnable alSalirConfiguracionParametros;
     private Runnable alSalirGestionIntegraciones;
@@ -163,6 +166,45 @@ public class NavegadorAplicacion {
         tarjeta.add(cabecera, BorderLayout.NORTH);
         tarjeta.add(vista, BorderLayout.CENTER);
         panelPrincipal.add(tarjeta, TARJETA_CITAS_PACIENTE);
+    }
+
+    /** Registra en el EDT la tarjeta CU02 con el cierre de sesión común. */
+    public void registrarNotificacionesPaciente(JPanel vista, BooleanSupplier accesoPaciente,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirNotificacionesPaciente != null) {
+            throw new IllegalStateException("Notificaciones ya está registrada");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(accesoPaciente);
+        Objects.requireNonNull(alEntrar);
+        Objects.requireNonNull(cerrarSesion);
+        alSalirNotificacionesPaciente = Objects.requireNonNull(alSalir);
+
+        String tarjetaPaciente = tarjetasPorRol.get(Rol.PACIENTE);
+        BooleanSupplier entradaDisponible = () -> tarjetaPaciente.equals(tarjetaActual) && accesoPaciente.getAsBoolean();
+        JButton entrar = new JButton("Notificaciones");
+        entrar.addActionListener(evento -> {
+            if (entradaDisponible.getAsBoolean()) {
+                mostrarTarjeta(TARJETA_NOTIFICACIONES_PACIENTE);
+                alEntrar.run();
+            }
+        });
+        accionesPaciente.add(entrar);
+        actualizarOpcionNotificaciones = () -> entrar.setVisible(entradaDisponible.getAsBoolean());
+        actualizarOpcionNotificaciones.run();
+
+        JButton cerrar = new JButton("Cerrar sesión");
+        cerrar.addActionListener(evento -> {
+            if (TARJETA_NOTIFICACIONES_PACIENTE.equals(tarjetaActual)) {
+                cerrarSesion.run();
+            }
+        });
+        JPanel cabecera = new JPanel(new BorderLayout());
+        cabecera.add(cerrar, BorderLayout.EAST);
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+        panelPrincipal.add(tarjeta, TARJETA_NOTIFICACIONES_PACIENTE);
     }
 
     /** Registra en el EDT la pantalla CU03 y sus acciones de entrada y salida. */
@@ -606,6 +648,10 @@ public class NavegadorAplicacion {
         if (TARJETA_CITAS_PACIENTE.equals(tarjetaActual) && !TARJETA_CITAS_PACIENTE.equals(nombreTarjeta)) {
             alSalirCitasPaciente.run();
         }
+        if (TARJETA_NOTIFICACIONES_PACIENTE.equals(tarjetaActual)
+                && !TARJETA_NOTIFICACIONES_PACIENTE.equals(nombreTarjeta)) {
+            alSalirNotificacionesPaciente.run();
+        }
         if (TARJETA_HISTORIAL_PRUEBAS.equals(tarjetaActual)
                 && !TARJETA_HISTORIAL_PRUEBAS.equals(nombreTarjeta)) {
             alSalirHistorialPruebas.run();
@@ -654,6 +700,9 @@ public class NavegadorAplicacion {
         tarjetaActual = nombreTarjeta;
         if (saleDeCu06) {
             alSalirSolicitudPruebaDiagnostica.run();
+        }
+        if (actualizarOpcionNotificaciones != null) {
+            actualizarOpcionNotificaciones.run();
         }
         if (actualizarOpcionListasEspera != null) {
             actualizarOpcionListasEspera.run();
