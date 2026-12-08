@@ -1,0 +1,268 @@
+@startuml CU05_clases_servidor
+title CU05 · Clases y contratos del servidor
+hide empty members
+
+package contratos {
+  interface ConsultaSeguimientoPaciente {
+    +consultarSeguimientos(): List<SeguimientoPacienteDto>
+    +consultarOcurrencias(idPrescripcion: String, desdeOcurrencia: int): Optional<PaginaOcurrenciasSeguimientoDto>
+  }
+  class SeguimientoPacienteDto <<record>> {
+    idPrescripcion: String
+    codigoTipoPrueba: String
+    fechaInicio: LocalDate
+    intervalo: int
+    unidad: UnidadPeriodicidadDto
+    numeroPruebas: int
+  }
+  class PaginaOcurrenciasSeguimientoDto <<record>> {
+    ocurrencias: List<OcurrenciaSeguimientoDto>
+    siguienteOcurrencia: OptionalInt
+  }
+  class OcurrenciaSeguimientoDto <<record>> {
+    numeroOcurrencia: int
+    fechaTeorica: LocalDate
+    solicitud: Optional<SolicitudSeguimientoDto>
+    citaVigente: Optional<CitaPacienteDto>
+    fechaRealizacion: Optional<LocalDateTime>
+  }
+  class SolicitudSeguimientoDto <<record>> {
+    idSolicitud: String
+    estado: EstadoSolicitudSeguimientoDto
+  }
+  enum EstadoSolicitudSeguimientoDto {
+    PENDIENTE_CITACION
+    CITADA
+    REALIZADA
+  }
+  enum UnidadPeriodicidadDto {
+    DIAS
+    SEMANAS
+    MESES
+  }
+  class CitaPacienteDto <<record>> {
+    idCita: String
+    fecha: LocalDateTime
+    tipoPrueba: String
+    estado: EstadoCitaDto
+  }
+  enum EstadoCitaDto {
+    PROGRAMADA
+    CONFIRMADA
+    CAMBIO_SOLICITADO
+    CANCELADA
+    REALIZADA
+  }
+
+  ConsultaSeguimientoPaciente ..> SeguimientoPacienteDto
+  ConsultaSeguimientoPaciente ..> PaginaOcurrenciasSeguimientoDto
+  SeguimientoPacienteDto --> UnidadPeriodicidadDto
+  PaginaOcurrenciasSeguimientoDto *-- "1..*" OcurrenciaSeguimientoDto
+  OcurrenciaSeguimientoDto --> "0..1" SolicitudSeguimientoDto
+  OcurrenciaSeguimientoDto --> "0..1" CitaPacienteDto
+  SolicitudSeguimientoDto --> EstadoSolicitudSeguimientoDto
+  CitaPacienteDto --> EstadoCitaDto
+}
+
+package servidor {
+  class ConsultaSeguimientoPacienteAdaptador <<diseño>> {
+    -servicio: ServicioConsultaSeguimientoPaciente
+    -sesiones: ServicioSesiones
+    -referenciaSesion: String
+    +ConsultaSeguimientoPacienteAdaptador(servicio: ServicioConsultaSeguimientoPaciente, sesiones: ServicioSesiones, referenciaSesion: String)
+    +consultarSeguimientos(): List<SeguimientoPacienteDto>
+    +consultarOcurrencias(idPrescripcion: String, desdeOcurrencia: int): Optional<PaginaOcurrenciasSeguimientoDto>
+  }
+  class ServicioConsultaSeguimientoPaciente <<diseño>> {
+    -prescripciones: RepositorioPrescripcionesSeguimiento
+    -operaciones: OperacionesCitas
+    -realizaciones: RepositorioPruebasRealizadas
+    -maxOcurrenciasPorPagina: int
+    +ServicioConsultaSeguimientoPaciente(prescripciones: RepositorioPrescripcionesSeguimiento, operaciones: OperacionesCitas, realizaciones: RepositorioPruebasRealizadas, maxOcurrenciasPorPagina: int)
+    +consultarSeguimientos(dniAutenticado: String): List<SeguimientoPacienteDto>
+    +consultarOcurrencias(dniAutenticado: String, idPrescripcion: String, desdeOcurrencia: int): Optional<PaginaOcurrenciasSeguimientoDto>
+  }
+  class ServicioSesiones {
+    +admitirPaciente(referencia: String): Optional<Principal>
+  }
+  class RepositorioPrescripcionesSeguimiento {
+    +buscarPorId(idPrescripcion: String): PrescripcionSeguimiento
+    +consultarPorPaciente(dniPaciente: String): List<PrescripcionSeguimiento>
+  }
+  class PrescripcionSeguimiento {
+    +calcularFechaOcurrencia(numeroOcurrencia: int): LocalDate
+  }
+  class ServicioSeguimientoPeriodico {
+    ~{static} idSolicitudOcurrencia(prescripcion: PrescripcionSeguimiento, numeroOcurrencia: int): String
+  }
+  class OperacionesCitas {
+    ~solicitudes(): RepositorioSolicitudesEnMemoria
+    ~citas(): RepositorioCitas
+    ~coordinarRealizacion(realizaciones: RepositorioPruebasRealizadas, captura: Supplier<T>): T
+  }
+  class RepositorioSolicitudesEnMemoria {
+    +buscarPorId(idSolicitud: String): SolicitudPrueba
+  }
+  class RepositorioCitas {
+    +consultarNoCanceladasPorSolicitudes(dniPaciente: String, idsSolicitud: Set<String>): List<Cita>
+  }
+  class RepositorioPruebasRealizadas {
+    +buscarPorCita(idCita: String): Optional<PruebaRealizada>
+  }
+
+  ConsultaSeguimientoPacienteAdaptador ..|> ConsultaSeguimientoPaciente
+  ConsultaSeguimientoPacienteAdaptador --> ServicioSesiones
+  ConsultaSeguimientoPacienteAdaptador --> ServicioConsultaSeguimientoPaciente
+  ServicioConsultaSeguimientoPaciente --> RepositorioPrescripcionesSeguimiento
+  ServicioConsultaSeguimientoPaciente --> OperacionesCitas
+  ServicioConsultaSeguimientoPaciente --> RepositorioPruebasRealizadas
+  ServicioConsultaSeguimientoPaciente ..> ServicioSeguimientoPeriodico : regla de ID
+  RepositorioPrescripcionesSeguimiento o-- PrescripcionSeguimiento
+  OperacionesCitas --> RepositorioSolicitudesEnMemoria
+  OperacionesCitas --> RepositorioCitas
+}
+@enduml
+
+@startuml CU05_listado_correcto
+title CU05 · Consulta de prescripciones propias
+actor Paciente
+participant "Adaptador CU05" as Adaptador
+participant ServicioSesiones as Sesiones
+participant "Servicio de consulta" as Servicio
+participant "Repositorio de prescripciones" as Planes
+
+Paciente -> Adaptador : consultarSeguimientos()
+Adaptador -> Sesiones : admitirPaciente(referencia)
+Sesiones --> Adaptador : principal paciente
+Adaptador -> Servicio : consultarSeguimientos(principal.dni)
+Servicio -> Planes : consultarPorPaciente(dni)
+Planes --> Servicio : copia de los planes propios
+Servicio -> Servicio : ordenar por fecha de inicio e ID
+Servicio --> Adaptador : resúmenes inmutables
+Adaptador --> Paciente : lista, vacía si no hay planes
+@enduml
+
+@startuml CU05_rechazo
+title CU05 · Rechazo de autorización
+actor Solicitante
+participant "Adaptador CU05" as Adaptador
+participant ServicioSesiones as Sesiones
+
+Solicitante -> Adaptador : consultarSeguimientos()\no consultarOcurrencias(id, desde)
+Adaptador -> Sesiones : admitirPaciente(referencia)
+note right of Sesiones
+  Sesión inválida, caducada, revocada
+  o rol distinto de PACIENTE
+end note
+Sesiones --> Adaptador : Optional.empty()
+Adaptador --> Solicitante : SecurityException
+note over Adaptador
+  La admisión precede a la validación
+  de argumentos y a las lecturas.
+end note
+@enduml
+
+@startuml CU05_pagina_vinculada
+title CU05 · Consulta paginada con relaciones verificadas
+actor Paciente
+participant "Adaptador CU05" as A
+participant ServicioSesiones as SS
+participant "Servicio de consulta" as S
+participant "Repositorio de prescripciones" as P
+participant PrescripcionSeguimiento as Plan
+participant OperacionesCitas as O
+participant "Repositorio de solicitudes" as Sol
+participant "Repositorio de citas" as C
+participant "Repositorio de realizaciones" as R
+
+Paciente -> A : consultarOcurrencias(id, desde)
+A -> SS : admitirPaciente(referencia)
+SS --> A : principal paciente
+A -> S : consultarOcurrencias(dni, id, desde)
+S -> S : validar ID y ordinal positivo
+S -> P : buscarPorId(id)
+P --> S : prescripción inmutable o ausencia
+alt prescripción inexistente o ajena
+  S --> A : Optional.empty()
+else prescripción propia
+  S -> S : validar ordinal y calcular límites de página
+  loop por ordinal de la página
+    S -> Plan : calcularFechaOcurrencia(ordinal)
+    S -> S : obtener ID de solicitud con la regla de CU07
+  end
+  note over S,P
+    El monitor de prescripciones ya está libre.
+  end note
+  S -> O : coordinarRealizacion(realizaciones, captura)
+  group Orden de monitores: agendas → solicitudes → citas → realizaciones
+    loop por ID previsto
+      O -> Sol : buscarPorId(idSolicitud)
+      Sol --> O : copia o ausencia
+    end
+    O -> C : consultarNoCanceladasPorSolicitudes(dni, ids verificados)
+    C --> O : copias de citas
+    opt cita y solicitud realizadas y coherentes
+      O -> R : buscarPorCita(idCita)
+      R --> O : realización o ausencia
+    end
+  end
+  O --> S : datos capturados
+  S -> S : proyectar sólo relaciones verificadas\ny calcular siguiente ordinal
+  S --> A : página inmutable
+end
+A --> Paciente : resultado
+@enduml
+
+@startuml CU05_composicion
+title CU05 · Composición compartida con CU07, CU13 y CU10
+
+object "ComposicionCitasAdministrativas" as Factoria
+object "ConSeguimientoPeriodico" as Composicion
+object "ConCitasPaciente" as CitasConSesion
+object "ProgramadorSeguimientoPeriodico" as Programador
+object "ServicioSeguimientoPeriodico (CU07)" as CU07
+object "ServicioConsultaSeguimientoPaciente (CU05)" as CU05
+object "Adaptador CU05 vinculado a sesión" as Adaptador
+object "GestionCitasAdministrativoImpl (CU13)" as CU13
+object "ServicioRealizacionPruebas (CU10)" as CU10
+object "Repositorio compartido de prescripciones" as Prescripciones
+object "ServicioSolicitudesMedico" as SolicitudesMedico
+object "Repositorio compartido de solicitudes" as Solicitudes
+object "OperacionesCitas del flujo" as Operaciones
+object "Repositorio compartido de agendas" as Agendas
+object "Repositorio compartido de citas" as Citas
+object "Repositorio compartido de realizaciones" as Realizaciones
+object "ServicioSesiones del flujo" as Sesiones
+
+note right of Factoria
+  enMemoriaConSeguimientoPeriodico(...) delega
+  en la sobrecarga con maxOcurrenciasPorPagina = 100.
+  Ambas variantes construyen CU05 y CU07.
+end note
+
+Factoria ..> Composicion : ensambla una vez por llamada
+Composicion --> Programador : iniciar() y close()
+Composicion --> CU07
+Composicion --> CU05 : máximo de página positivo
+Composicion --> CitasConSesion
+Composicion ..> Adaptador : consultaSeguimientoPaciente(referencia)
+Programador --> CU07
+CU07 --> Prescripciones
+CU07 --> Solicitudes : valida referencias
+CU07 --> SolicitudesMedico : registra o recupera
+SolicitudesMedico --> Solicitudes
+CitasConSesion --> Sesiones
+CitasConSesion --> CU13 : composición administrativa
+CitasConSesion ..> CU10 : conRealizacionPruebas(...)
+Adaptador --> Sesiones
+Adaptador --> CU05
+CU05 --> Prescripciones
+CU05 --> Operaciones
+CU05 --> Realizaciones
+CU13 --> Operaciones
+CU10 --> Operaciones
+CU10 --> Realizaciones
+Operaciones --> Agendas
+Operaciones --> Solicitudes
+Operaciones --> Citas
+@enduml

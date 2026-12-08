@@ -30,4 +30,10 @@ public class RepositorioPrescripcionesSeguimiento {
     public synchronized List<PrescripcionSeguimiento> consultarTodas() {
         return List.copyOf(prescripciones.values());
     }
+
+    public synchronized List<PrescripcionSeguimiento> consultarPorPaciente(String dniPaciente) {
+        return prescripciones.values().stream()
+                .filter(prescripcion -> prescripcion.getDniPaciente().equals(dniPaciente))
+                .toList();
+    }
 }
