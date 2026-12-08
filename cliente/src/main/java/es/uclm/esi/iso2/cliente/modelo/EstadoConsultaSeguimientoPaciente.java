@@ -25,6 +25,7 @@ public final class EstadoConsultaSeguimientoPaciente {
     private List<SeguimientoPacienteDto> prescripciones = List.of();
     private String idSeleccionado;
     private PaginaOcurrenciasSeguimientoDto pagina;
+    private boolean paginaSinActualizar;
     private final Deque<Integer> historial = new ArrayDeque<>();
     private Fase fase = Fase.INICIAL;
 
@@ -68,6 +69,10 @@ public final class EstadoConsultaSeguimientoPaciente {
         };
     }
 
+    public boolean paginaSinActualizar() {
+        return paginaSinActualizar;
+    }
+
     public void establecerListado(List<SeguimientoPacienteDto> planes) {
         prescripciones = List.copyOf(planes);
         if (seleccionada().isEmpty()) {
@@ -90,6 +95,7 @@ public final class EstadoConsultaSeguimientoPaciente {
     public void limpiarSeleccion() {
         idSeleccionado = null;
         pagina = null;
+        paginaSinActualizar = false;
         historial.clear();
     }
 
@@ -115,10 +121,14 @@ public final class EstadoConsultaSeguimientoPaciente {
             case REFRESCO -> { }
         }
         pagina = nueva;
+        paginaSinActualizar = false;
     }
 
     public void cambiarFase(Fase fase) {
         this.fase = Objects.requireNonNull(fase);
+        if (fase == Fase.ERROR_ACTUALIZACION && pagina != null) {
+            paginaSinActualizar = true;
+        }
     }
 
     public void limpiar() {

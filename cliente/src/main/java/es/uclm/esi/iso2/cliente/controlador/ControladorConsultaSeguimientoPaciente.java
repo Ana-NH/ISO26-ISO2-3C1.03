@@ -232,7 +232,7 @@ public final class ControladorConsultaSeguimientoPaciente {
             } else {
                 gestionarFallo(fallo, peticion);
             }
-            renderizar();
+            renderizar(peticion.intencion().movimiento().orElse(null) == Movimiento.SALTO);
         }
         if (contexto.pendiente != null) {
             Peticion pendiente = contexto.pendiente;
@@ -273,6 +273,10 @@ public final class ControladorConsultaSeguimientoPaciente {
     }
 
     private void renderizar() {
+        renderizar(false);
+    }
+
+    private void renderizar(boolean saltoDirecto) {
         var plan = estado.seleccionada();
         vista.presentarPrescripciones(estado.prescripciones(), plan.map(SeguimientoPacienteDto::idPrescripcion));
         vista.presentarPagina(estado.pagina(),
@@ -287,8 +291,8 @@ public final class ControladorConsultaSeguimientoPaciente {
         switch (estado.fase()) {
             case INICIAL -> vista.mostrarEstado("", false);
             case CARGANDO_LISTADO -> vista.mostrarEstado("Cargando prescripciones…", false);
-            case CARGANDO_PAGINA -> vista.mostrarEstado("Cargando ocurrencias…", false);
-            case ACTUALIZANDO -> vista.mostrarEstado("Actualizando seguimientos…", false);
+            case CARGANDO_PAGINA -> mostrarConAvisoDeVigencia("Cargando ocurrencias…", false);
+            case ACTUALIZANDO -> mostrarConAvisoDeVigencia("Actualizando seguimientos…", false);
             case LISTO -> {
                 if (estado.prescripciones().isEmpty()) {
                     vista.mostrarEstado("No tiene seguimientos.", false);
@@ -297,19 +301,37 @@ public final class ControladorConsultaSeguimientoPaciente {
                 }
             }
             case ERROR_LISTADO -> vista.mostrarEstado("No se pudieron consultar las prescripciones. Pulse Actualizar.", true);
-            case ERROR_PAGINA -> vista.mostrarEstado(estado.resultadoAnterior()
-                    ? "No se pudo consultar la página solicitada. Se muestra la última página disponible."
-                    : "No se pudo consultar la página solicitada. Pulse Actualizar para reintentar.", true);
+            case ERROR_PAGINA -> mostrarErrorPagina(saltoDirecto);
             case ERROR_ACTUALIZACION -> vista.mostrarEstado(estado.resultadoAnterior()
                     ? "La información no se ha actualizado. Se mantiene el resultado anterior. Pulse Actualizar."
                     : "La información no se ha actualizado. Pulse Actualizar para reintentar.", true);
             case NO_DISPONIBLE -> vista.mostrarEstado("Prescripción no disponible.", true);
-            case ENTRADA_INVALIDA -> vista.mostrarEstado("No se pudo consultar el ordinal indicado.", true);
+            case ENTRADA_INVALIDA -> mostrarConAvisoDeVigencia("No se pudo consultar el ordinal indicado.", true);
         }
     }
 
+    private void mostrarErrorPagina(boolean saltoDirecto) {
+        String recuperacion;
+        if (estado.resultadoAnterior()) {
+            recuperacion = "Se muestra la última página disponible.";
+        } else if (saltoDirecto) {
+            recuperacion = "Pulse Ir para volver a solicitar ese ordinal.";
+        } else {
+            recuperacion = "Pulse Actualizar para reintentar.";
+        }
+        mostrarConAvisoDeVigencia("No se pudo consultar la página solicitada. " + recuperacion, true);
+    }
+
     private void mostrarIntervaloValido(int total) {
-        vista.mostrarEstado("Introduzca un ordinal entero entre 1 y " + total + ".", true);
+        mostrarConAvisoDeVigencia("Introduzca un ordinal entero entre 1 y " + total + ".", true);
+    }
+
+    private void mostrarConAvisoDeVigencia(String mensaje, boolean error) {
+        if (estado.paginaSinActualizar()) {
+            vista.mostrarEstado(mensaje + " La información no se ha actualizado.", true);
+        } else {
+            vista.mostrarEstado(mensaje, error);
+        }
     }
 
     private void volver() {
