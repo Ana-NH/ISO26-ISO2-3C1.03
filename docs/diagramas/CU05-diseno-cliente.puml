@@ -7,6 +7,7 @@ package cliente {
     -prescripciones: List<SeguimientoPacienteDto>
     -idSeleccionado: String
     -pagina: PaginaOcurrenciasSeguimientoDto
+    -paginaSinActualizar: boolean
     -historial: Deque<Integer>
     -fase: Fase
     +EstadoConsultaSeguimientoPaciente()
@@ -18,6 +19,7 @@ package cliente {
     +ordinalAnterior(): OptionalInt
     +fase(): Fase
     +resultadoAnterior(): boolean
+    +paginaSinActualizar(): boolean
     +establecerListado(planes: List<SeguimientoPacienteDto>)
     +seleccionar(idPrescripcion: String)
     +limpiarSeleccion()
@@ -78,6 +80,10 @@ package cliente {
     -aplicar(resultado: Resultado, peticion: Peticion)
     -gestionarFallo(fallo: Throwable, peticion: Peticion)
     -renderizar()
+    -renderizar(saltoDirecto: boolean)
+    -mostrarErrorPagina(saltoDirecto: boolean)
+    -mostrarIntervaloValido(total: int)
+    -mostrarConAvisoDeVigencia(mensaje: String, error: boolean)
     -volver()
   }
   class Activacion {
@@ -142,6 +148,9 @@ VistaConsultaSeguimientoPaciente --|> JPanel
 note bottom of EstadoConsultaSeguimientoPaciente
   Ordinal actual y siguiente derivados del DTO.
   Historial de ordinales, con una sola página en memoria.
+  La vigencia de la página es independiente de la fase.
+  Un fallo de actualización marca la página conservada.
+  Confirmar una página o limpiar la selección borra la marca.
   Transiciones internas accesibles al controlador.
 end note
 @enduml
@@ -259,17 +268,28 @@ participant ConsultaSeguimientoPaciente as API
 
 alt Anterior, Siguiente o Ir
   Paciente -> C : acción de navegación
-  C -> UI : leer ordinal anterior, siguiente o texto validado
-  C -> W : execute() con destino y movimiento
-  W -> API : consultarOcurrencias(id, ordinal)
-  API --> W : página o ausencia
-  W -> C : done() en EDT
-  alt página vigente y presente
-    C -> UI : confirmar página y actualizar historial
-  else error de lectura
-    C -> UI : señalar fallo, conservar página del mismo plan e historial
-  else plan no disponible
-    C -> UI : limpiar selección, página e historial
+  C -> UI : leer ordinal anterior, siguiente o texto introducido
+  alt Ir con ordinal inválido
+    C -> UI : cambiarFase(ENTRADA_INVALIDA) y mostrar intervalo válido
+    C -> UI : mantener el aviso si paginaSinActualizar es true
+    note right of C
+      Se conservan selección, página e historial.
+      La validación no invoca el contrato.
+    end note
+  else destino válido que requiere consulta
+    C -> W : execute() con destino y movimiento
+    W -> API : consultarOcurrencias(id, ordinal)
+    API --> W : página, ausencia o error
+    W -> C : done() en EDT
+    alt página vigente y presente
+      C -> UI : confirmar página, actualizar historial y borrar la marca de vigencia
+    else error técnico en salto directo sin página confirmada
+      C -> UI : indicar «Pulse Ir» y conservar selección e historial
+    else otro error de lectura
+      C -> UI : señalar el fallo y conservar selección, historial y página previa si existe
+    else plan no disponible
+      C -> UI : limpiar selección, página, historial y marca de vigencia
+    end
   end
 else Actualizar
   Paciente -> C : actualizar()
@@ -282,11 +302,11 @@ else Actualizar
   end
   W -> C : done() en EDT
   alt conjunto vigente y correcto
-    C -> UI : aplicar dato nuevo, conservar historial válido
+    C -> UI : aplicar datos nuevos, conservar el historial válido y borrar la marca al confirmar página
   else plan desaparecido o página ausente
-    C -> UI : aplicar listado y limpiar selección y detalle
+    C -> UI : aplicar listado y limpiar selección, detalle y marca de vigencia
   else error de actualización
-    C -> UI : mantener el resultado anterior y avisar
+    C -> UI : mantener el resultado anterior y marcar la página conservada, si existe
   end
 end
 @enduml

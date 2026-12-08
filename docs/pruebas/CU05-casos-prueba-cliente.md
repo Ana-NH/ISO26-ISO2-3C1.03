@@ -4,9 +4,9 @@
 
 **Issues #12 y #143 · servidor integrado mediante PR #142 · cliente objetivo 1.15.0-SNAPSHOT**
 
-**Rama:** `feature/CU05-cliente`. Diseño `a33c22e`; revisión de la implementación `eef18ff`.
+**Rama:** `feature/CU05-cliente`. Diseño `a33c22e`, implementación `eef18ff`, correcciones `e08157a`, pruebas automatizadas `1002880`, demostración `a343f8a` y versionado `88da096`.
 
-**Estado de todos los casos:** diseñados, pendientes de implementación y ejecución.
+**Estado:** 136 comprobaciones automatizadas superadas. La ingeniera responsable confirmó MAN01–MAN09 el 08/12/2026.
 
 ## 1. Objetivo, alcance y referencias
 
@@ -367,19 +367,19 @@ Se generó el producto de niveles para calcular los conjuntos, se aplicaron las 
 | P4 | 24 | 17 | 57/57 |
 | **Total** | | **90** | **363/363** |
 
-El **100 %** es cobertura combinatoria del diseño. La cobertura de las pruebas ejecutadas y la de JaCoCo quedan pendientes.
+La ejecución definitiva superó las **90 filas** y verificó el **100 % de los pares factibles**. La cobertura JaCoCo se recoge en el apartado 13.
 
-## 5. Distribución unitaria prevista
+## 5. Distribución de las pruebas automatizadas
 
 | Clase o ámbito | Trazabilidad |
 | --- | --- |
 | `EstadoConsultaSeguimientoPacienteTest` | M01–M04. Entradas y salidas del estado de presentación sin Swing. |
 | `VistaConsultaSeguimientoPacienteTest` | V01–V05 y P1. Contenido de tablas, formatos, selección por ID y supresión de eventos. V06 se comparte con el controlador para comprobar causas y efecto observable. |
 | `ControladorConsultaSeguimientoPacienteTest` | PAG01–PAG03, ORD01–ORD02, ACT01–ACT03, ERR01–ERR04, CON01–CON06, CON08–CON10, P2–P4 y la parte dinámica de V06. Usar panel real, acciones públicas y un contrato controlado. |
-| Autenticación, navegación y composición | AUT01–AUT03, NAV01–NAV02 y CON07. Reutilizar utilidades o ampliar suites del cliente cuando encaje, con precedentes en `NavegacionNotificacionesPacienteTest` y `AplicacionClienteSeguimientoPeriodicoTest`. |
-| Integración servidor | INT01–INT08 y la comprobación de referencia NAV03. Clase prevista `ConsultaSeguimientoPacienteClienteCu05IntegracionTest` en `servidor/src/test/java/es/uclm/esi/iso2/integracion/cu05/`. |
+| `NavegacionConsultaSeguimientoPacienteTest` | AUT01, AUT03 y NAV01–NAV02 en montajes del cliente. CON07 se ejecuta en `ControladorConsultaSeguimientoPacienteTest`. |
+| `ConsultaSeguimientoPacienteClienteCu05IntegracionTest` | INT01–INT08, AUT02 y la comprobación de referencia NAV03 en `servidor/src/test/java/es/uclm/esi/iso2/integracion/cu05/`. |
 
-Una invocación puede acreditar varios niveles. Si se recorren varias variantes de una fila, conservar el ID en el nombre parametrizado y registrar las invocaciones reales tras ejecutar. Las pruebas Pairwise pueden reutilizar una fuente compartida para enumerar los niveles y verificar los conjuntos.
+Una invocación puede acreditar varios niveles. Las pruebas Pairwise identifican las filas por ID y usan `DatosCu05Cliente` para leer las matrices y contrastar los pares. El apartado 12 distingue las comprobaciones de diseño de las invocaciones JUnit.
 
 ## 6. Concurrencia determinista
 
@@ -415,9 +415,9 @@ Usar la composición real `enMemoriaConSeguimientoPeriodico` y enlazar `flujo::c
 | INT07 | Respuesta de A retenida; sesión todavía activa | Salida y reapertura de Seguimientos en la misma sesión | Volver, reabrir, obtener listado nuevo y liberar el resultado retenido | Nueva tarjeta sin selección automática; la respuesta anterior carece de efectos sobre el contenido y el trabajo de la nueva activación. | Integración concurrente |
 | INT08 | Factorías anterior, específica CU05 y ampliada con CU01/CU02/CU05 | Mismas operaciones autenticadas según configuración | Crear cada montaje, iniciar sesión y recorrer los accesos disponibles | El anterior conserva sus entradas; las dos vías CU05 abren Seguimientos; la ampliada conserva Citas y Notificaciones. Cerrar sesión se realiza por una vía común. | Integración y compatibilidad |
 
-## 8. Recorrido manual pendiente
+## 8. Recorridos manuales confirmados
 
-Usar el montaje sintético de la sección siguiente. Registrar qué alias se usó, los pasos, el resultado observado y la evidencia. Las capturas se tomarán al ejecutar y contendrán únicamente los datos sintéticos preparados.
+La ingeniera responsable confirmó como superados **MAN01–MAN09 el 08/12/2026**. La aceptación corresponde a su ejecución humana. La última columna conserva la evidencia prevista en el diseño. Este documento registra la confirmación recibida.
 
 | ID | Precondiciones | Entradas | Pasos | Resultado esperado | Evidencia prevista · técnica manual |
 | --- | --- | --- | --- | --- | --- |
@@ -431,26 +431,35 @@ Usar el montaje sintético de la sección siguiente. Registrar qué alias se us�
 | MAN08 | A en Seguimientos | Volver, reabrir y Cerrar sesión | Volver desde una consulta, entrar otra vez y cerrar | Retorna al menú; nueva entrada limpia y sin selección; cierre común vuelve al inicio | Secuencia de capturas |
 | MAN09 | A y B tienen planes diferenciables | Referencias sintéticas A y B | Consultar A, cerrar y abrir B | B solo ve B1. El listado y detalle de A desaparecen | Capturas de ambos listados, sin credenciales |
 
-## 9. Diseño del montaje gráfico
+## 9. Demostración gráfica
 
-Previsto un lanzador en el ámbito de pruebas del servidor, siguiendo los precedentes de CU02 y CU10. Arrancará Swing en el EDT, usará autenticación externa sintética, una instancia real de `ServicioSesiones` y las factorías reales de servidor y cliente. Mantendrá un reloj clínico controlado y un máximo de **dos ocurrencias** por página.
+El lanzador `servidor/src/test/java/es/uclm/esi/iso2/integracion/cu05/DemoConsultaSeguimientoPacienteCu05.java` arranca Swing en el EDT. Usa autenticación externa sintética, `ServicioSesiones`, los servicios reales de CU07, CU13, CU10 y CU05 y sus repositorios compartidos. El cliente recibe el contrato mediante `flujo::consultaSeguimientoPaciente`. El reloj clínico se fija al 05/03/2026 a las 08:00, hora de Madrid, al terminar la preparación. El máximo de la demo es de **dos ocurrencias** por página.
 
-| Datos sintéticos | Preparación prevista |
+| Datos sintéticos | Montaje ejecutable |
 | --- | --- |
-| A1 | Código RX-DEMO, inicio 03/03/2026, intervalo diario, cinco ocurrencias. Preparar con reloj en la primera fecha y avanzar hasta generar las solicitudes 1–3. Registrar la realización de la primera por CU10, asignar una cita vigente a la segunda mediante CU13 y dejar pendiente la tercera. La cuarta y quinta aún carecen de solicitud. |
+| A1 | Código RX-DEMO, inicio 03/03/2026, intervalo diario, cinco ocurrencias. CU07 emite las solicitudes 1–3. CU10 registra la realización de la primera el 03/03/2026 a las 09:05 y CU13 asigna a la segunda una cita el 06/03/2026 a las 10:00. La tercera queda pendiente. La cuarta y la quinta carecen de solicitud. |
 | A2 | Mismo código RX-DEMO, intervalo de dos semanas, cuatro ocurrencias. Selección independiente de A1. |
 | B1 | Código ECO-DEMO, periodicidad mensual y un plan distinto de los de A. |
 | C | Paciente registrado y sin prescripciones. |
-| Recorrido de actualización | Disparador exclusivo del montaje que usa CU13 para reprogramar la cita vigente a otro hueco. El montaje registra el cambio y el usuario pulsa Actualizar desde CU05. |
+| Recorrido de actualización | El menú **Demostración → Reprogramar cita de A1, ordinal 2** usa CU13 para mover la cita al 07/03/2026 a las 11:00 y registra el cambio en consola. El usuario pulsa **Actualizar** en CU05 para consultar la nueva fecha. |
 
-Para preparar el estado, el reloj debe alcanzar la hora programada de la primera cita antes de registrar su realización. En el arranque se habilitan los planes y las sesiones mediante los contratos reales del flujo. La vista de CU05 emplea el contrato enlazado por referencia. La preparación y los cambios de demostración quedan fuera de la pantalla CU05. Cerrar la composición al terminar. El lanzador aún no existe.
+Los perfiles de paciente son `CU05-A`, `CU05-B` y `CU05-C`. El perfil `CU05-MEDICO` permite comprobar el menú por rol. La clave sintética común es `cu05-demo`. La composición se cierra al cerrar la ventana.
+
+Comandos verificados en PowerShell desde la raíz, con Java 21 en `JAVA_HOME`:
+
+```powershell
+mvn -pl servidor -am clean test-compile
+$cp = 'servidor\target\test-classes;servidor\target\classes;cliente\target\classes;contratos\target\classes'
+& "$env:JAVA_HOME\bin\java.exe" '-Djava.awt.headless=false' -cp $cp es.uclm.esi.iso2.integracion.cu05.DemoConsultaSeguimientoPacienteCu05
+```
 
 ## 10. Dobles, hallazgos y riesgos
 
 - **Dobles de prueba.** Contrato de consulta en guion con DTO, excepciones, contador y barreras para las pruebas unitarias. SSO sintético, reloj clínico y reloj monotónico controlados, catálogo local y observadores de apertura, revocación y finalización. En integración, el envoltorio de concurrencia delega en el CU05 real. Ningún doble pertenece a producción.
-- **Gravedad baja · aviso de datos anteriores.** Tras un error de actualización, una entrada de ordinal inválida cambia la fase a `ENTRADA_INVALIDA`. Como `resultadoAnterior()` depende de la fase, el aviso de vigencia desaparece mientras la página anterior sigue visible. ERR03 documenta el oráculo aprobado y debe confirmar la observación, sin adaptar el resultado esperado al código.
-- **Gravedad baja · recuperación de salto.** Si falla el salto directo sin una página confirmada, el mensaje indica Actualizar para reintentar. Actualizar consulta el ordinal 1 en ese estado. ERR04 comprobará que la orientación distingue repetir el salto de refrescar desde el primero.
-- **Riesgos pendientes.** La última intención de una activación espera a que termine el trabajo activo. CON01–CON06 comprueban cola, descarga y salida. El rendimiento de Swing con listados extensos y la legibilidad a distintos tamaños de ventana requieren verificación con datos de prueba. Los recorridos MAN aportarán evidencia de usabilidad. La revisión estática no identificó un bloqueo funcional ni de autorización.
+- **ERR03 · gravedad baja.** El diseño detectó que `ENTRADA_INVALIDA` sustituía la fase de error de actualización y ocultaba el aviso de vigencia mientras seguía visible la página anterior. La prueba `entradaInvalidaNoOcultaAvisoDeDatosAnteriores` reprodujo el fallo. En `e08157a` se añadió `paginaSinActualizar`, independiente de la fase. El aviso acompaña al mensaje de ordinal inválido hasta que se confirma una página o se descarta la anterior.
+- **ERR04 · gravedad baja.** El diseño detectó que el error de salto directo sin página confirmada recomendaba **Actualizar**, que consulta el ordinal 1. La prueba `recuperacionDeSaltoOrientaAlOrdinalFallido` reprodujo el fallo. En `e08157a` el mensaje pasó a indicar **Ir** para repetir el salto. La selección, el historial y la semántica de **Actualizar** se conservan.
+- **Verificación del cierre.** La ejecución inicial registró dos fallos, uno por cada defecto. Después de `e08157a` pasaron las dos pruebas originales con sus expectativas intactas y la regresión definitiva terminó sin fallos.
+- **Riesgos residuales.** Una intención en espera depende de que termine el trabajo activo de su activación. CON01–CON06 verifican este comportamiento. El rendimiento con listados extensos y la legibilidad a distintos tamaños de ventana quedan fuera de las mediciones de la regresión.
 
 ## 11. Trazabilidad y criterios de aceptación
 
@@ -463,4 +472,65 @@ Para preparar el estado, el reloj debe alcanzar la hora programada de la primera
 
 - Ejecutar al menos un caso por nivel Each-Use y por fila Pairwise. Verificar las llamadas al contrato, la corrección de datos, etiquetas, rangos, controles y limpieza. Los conjuntos Pairwise deben conservar los **363/363 pares factibles**.
 - Acreditar las pruebas unitarias, la integración con servidor real, las carreras deterministas y los nueve recorridos manuales. Registrar la regresión Java 21 y los resultados de Surefire, JaCoCo y calidad según la política del proyecto.
-- El diseño contiene **28 casos dirigidos, 90 filas Pairwise, 10 casos de concurrencia, 8 escenarios de integración y 9 manuales**, para **145 comprobaciones únicas**. Los 10 casos CON también contribuyen a Each-Use. La coincidencia de cobertura entre familias puede compartir montaje. Las cifras de ejecuciones JUnit y resultados reales se incorporarán tras la fase de implementación.
+- El diseño contiene **28 casos dirigidos, 90 filas Pairwise, 10 casos de concurrencia, 8 escenarios de integración y 9 manuales**, para **145 comprobaciones únicas**. Los 10 casos CON también contribuyen a Each-Use. La coincidencia de cobertura entre familias puede compartir montaje.
+
+## 12. Resultados definitivos y regresión
+
+Se ejercitaron los **147 niveles** de las **38 características Each-Use**. Se superaron los **28 casos dirigidos**, las **90 filas Pairwise**, los **10 casos de concurrencia** y los **8 escenarios de integración**, para un total de **136 comprobaciones automatizadas**. Los nueve recorridos confirmados por la ingeniera completan las **145 comprobaciones únicas de diseño**.
+
+| Modelo | Filas superadas | Pares factibles cubiertos |
+| --- | ---: | ---: |
+| P1 | 19/19 | 72/72 |
+| P2 | 20/20 | 119/119 |
+| P3 | 34/34 | 115/115 |
+| P4 | 17/17 | 57/57 |
+| **Total** | **90/90** | **363/363 (100 %)** |
+
+La auditoría final ejecutó con Java 21 el siguiente comando. El resultado fue **BUILD SUCCESS en 2 min 21 s**, con los controles JaCoCo superados.
+
+```powershell
+mvn "-Djava.awt.headless=true" clean verify
+```
+
+| Módulo | Ejecuciones | Fallos | Errores | Omisiones | Nuevas de CU05 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cliente | 1315 | 0 | 0 | 0 | 164 |
+| Servidor | 1810 | 0 | 0 | 0 | 13 |
+| **Total** | **3125** | **0** | **0** | **0** | **177** |
+
+Las 177 ejecuciones nuevas proceden de las suites JUnit. El lanzador gráfico queda fuera de este recuento.
+
+## 13. Cobertura JaCoCo
+
+| Ámbito | Líneas | Ramas |
+| --- | ---: | ---: |
+| Modelo CU05 | 95,00 % | 85,71 % |
+| Vista CU05 | 98,01 % | 86,11 % |
+| Controlador CU05 | 95,43 % | 89,06 % |
+| Cliente global | 94,51 % | 82,20 % |
+| Servidor global | 96,07 % | 88,51 % |
+
+Ambos módulos superaron los mínimos del **75 % de líneas** y **65 % de ramas** y el objetivo de líneas superior al **80 %**.
+
+## 14. Duplicación CPD
+
+Medición local con Maven PMD Plugin **3.26.0**, PMD CPD **7.7.0** y umbral de **100 tokens**. El análisis se ejecutó por módulo sobre Java productivo. Las duplicaciones entre módulos y las métricas de SonarQube quedan fuera de esta medición.
+
+| Módulo | Líneas duplicadas / analizadas | Duplicación por líneas | Tokens duplicados / analizados | Duplicación por tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Contratos | 0/777 | 0,0000 % | 0/1894 | 0,0000 % |
+| Cliente | 104/10170 | 1,0226 % | 568/59208 | 0,9593 % |
+| Servidor | 0/5342 | 0,0000 % | 0/27750 | 0,0000 % |
+| **Global ponderado** | **104/16289** | **0,6385 %** | **568/88852** | **0,6393 %** |
+
+Los dos bloques detectados ya existían en `10aa4a3`. CU05 añadió cero bloques. Se cumplió el objetivo de duplicación inferior al **3 %**.
+
+## 15. Versiones del reactor
+
+| Artefacto o referencia | Versión |
+| --- | --- |
+| Padre | `0.5.0-SNAPSHOT` |
+| Contratos | `0.8.0-SNAPSHOT` |
+| Servidor | `1.8.0-SNAPSHOT` |
+| Cliente | `1.15.0-SNAPSHOT` |
+| Dependencia del servidor hacia cliente, alcance `test` | `1.15.0-SNAPSHOT` |
