@@ -1,0 +1,165 @@
+
+@startuml CU04_clases_servidor
+title CU04 · Clases y contratos del servidor
+hide empty members
+
+package contratos {
+
+    interface IncidenciasEncuestasPaciente {
+        +registrarIncidencia(descripcion: String): IncidenciaDto
+        +consultarIncidencias(): List<IncidenciaDto>
+        +registrarEncuesta(puntuacion: int, comentario: String): EncuestaSatisfaccionDto
+        +consultarEncuestas(): List<EncuestaSatisfaccionDto>
+    }
+
+    class IncidenciaDto <<record>> {
+        idIncidencia: String
+        descripcion: String
+        fechaRegistro: LocalDateTime
+        estado: EstadoIncidenciaDto
+    }
+
+    class EncuestaSatisfaccionDto <<record>> {
+        idEncuesta: String
+        puntuacion: int
+        comentario: String
+        fechaEnvio: LocalDateTime
+    }
+
+    enum EstadoIncidenciaDto {
+        ABIERTA
+        EN_REVISION
+        RESUELTA
+    }
+
+    IncidenciasEncuestasPaciente ..> IncidenciaDto
+    IncidenciasEncuestasPaciente ..> EncuestaSatisfaccionDto
+    IncidenciaDto --> EstadoIncidenciaDto
+}
+
+package servidor {
+
+    interface GestionIncidenciasEncuestasPaciente {
+        +registrarIncidencia(dniPaciente: String, descripcion: String): Incidencia
+        +consultarIncidencias(dniPaciente: String): List<Incidencia>
+        +registrarEncuesta(dniPaciente: String, puntuacion: int, comentario: String): EncuestaSatisfaccion
+        +consultarEncuestas(dniPaciente: String): List<EncuestaSatisfaccion>
+    }
+
+    class IncidenciasEncuestasPacienteAdaptador {
+        -servicio: GestionIncidenciasEncuestasPaciente
+        -sesiones: ServicioSesiones
+        -referenciaSesion: String
+        -dniPacienteActual(): String
+        +registrarIncidencia(descripcion: String): IncidenciaDto
+        +consultarIncidencias(): List<IncidenciaDto>
+        +registrarEncuesta(puntuacion: int, comentario: String): EncuestaSatisfaccionDto
+        +consultarEncuestas(): List<EncuestaSatisfaccionDto>
+    }
+
+    class ServicioIncidenciasEncuestasPaciente {
+        -incidencias: RepositorioIncidencias
+        -encuestas: RepositorioEncuestas
+        -reloj: Clock
+        +registrarIncidencia(dniPaciente: String, descripcion: String): Incidencia
+        +consultarIncidencias(dniPaciente: String): List<Incidencia>
+        +registrarEncuesta(dniPaciente: String, puntuacion: int, comentario: String): EncuestaSatisfaccion
+        +consultarEncuestas(dniPaciente: String): List<EncuestaSatisfaccion>
+    }
+
+    class ServicioSesiones {
+        +admitirPaciente(referencia: String): Optional<Principal>
+    }
+
+    interface RepositorioIncidencias {
+        +siguienteIdentificador(): String
+        +guardar(incidencia: Incidencia): Incidencia
+        +consultarPorPaciente(dniPaciente: String): List<Incidencia>
+    }
+
+    interface RepositorioEncuestas {
+        +siguienteIdentificador(): String
+        +guardar(encuesta: EncuestaSatisfaccion): EncuestaSatisfaccion
+        +consultarPorPaciente(dniPaciente: String): List<EncuestaSatisfaccion>
+    }
+
+    class RepositorioIncidenciasEnMemoria
+    class RepositorioEncuestasEnMemoria
+
+    class Incidencia {
+        -idIncidencia: String
+        -dniPaciente: String
+        -descripcion: String
+        -fechaRegistro: LocalDateTime
+        -estado: EstadoIncidencia
+        +actualizarEstado(nuevoEstado: EstadoIncidencia): void
+    }
+
+    class EncuestaSatisfaccion {
+        -idEncuesta: String
+        -dniPaciente: String
+        -puntuacion: int
+        -comentario: String
+        -fechaEnvio: LocalDateTime
+    }
+
+    enum EstadoIncidencia {
+        ABIERTA
+        EN_REVISION
+        RESUELTA
+    }
+
+    IncidenciasEncuestasPacienteAdaptador ..|> IncidenciasEncuestasPaciente
+    IncidenciasEncuestasPacienteAdaptador --> ServicioSesiones
+    IncidenciasEncuestasPacienteAdaptador --> GestionIncidenciasEncuestasPaciente
+
+    ServicioIncidenciasEncuestasPaciente ..|> GestionIncidenciasEncuestasPaciente
+    ServicioIncidenciasEncuestasPaciente --> RepositorioIncidencias
+    ServicioIncidenciasEncuestasPaciente --> RepositorioEncuestas
+
+    RepositorioIncidenciasEnMemoria ..|> RepositorioIncidencias
+    RepositorioEncuestasEnMemoria ..|> RepositorioEncuestas
+
+    RepositorioIncidenciasEnMemoria o-- Incidencia
+    RepositorioEncuestasEnMemoria o-- EncuestaSatisfaccion
+
+    Incidencia --> EstadoIncidencia
+    IncidenciasEncuestasPacienteAdaptador ..> IncidenciaDto
+    IncidenciasEncuestasPacienteAdaptador ..> EncuestaSatisfaccionDto
+}
+
+note right of ServicioIncidenciasEncuestasPaciente
+    Validaciones de D-010.
+    Fecha obtenida mediante Clock.
+    Incidencias inicialmente ABIERTAS.
+    Puntuaciones entre 1 y 5.
+end note
+
+note right of IncidenciasEncuestasPacienteAdaptador
+    Autoriza cada operacion.
+    Obtiene el DNI de la sesion.
+    No recibe el DNI desde el cliente.
+end note
+
+
+class ComposicionIncidenciasEncuestasPaciente {
+    -sesiones: ServicioSesiones
+    -servicio: ServicioIncidenciasEncuestasPaciente
+    {static} +enMemoria(sesiones: ServicioSesiones, reloj: Clock): ComposicionIncidenciasEncuestasPaciente
+    +incidenciasEncuestasPaciente(referenciaSesion: String): IncidenciasEncuestasPaciente
+}
+
+ComposicionIncidenciasEncuestasPaciente --> ServicioSesiones
+ComposicionIncidenciasEncuestasPaciente --> ServicioIncidenciasEncuestasPaciente
+ComposicionIncidenciasEncuestasPaciente ..> RepositorioIncidenciasEnMemoria : crea
+ComposicionIncidenciasEncuestasPaciente ..> RepositorioEncuestasEnMemoria : crea
+ComposicionIncidenciasEncuestasPaciente ..> IncidenciasEncuestasPacienteAdaptador : crea por sesion
+
+note right of ComposicionIncidenciasEncuestasPaciente
+    Una composicion por ejecucion.
+    Repositorios compartidos entre sesiones.
+    Adaptadores vinculados a cada sesion.
+end note
+
+
+@enduml
