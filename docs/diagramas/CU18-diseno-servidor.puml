@@ -1,0 +1,452 @@
+@startuml CU18-U1-casos-de-uso
+title U1 · Gestión de roles y permisos
+left to right direction
+actor Administrador
+rectangle "CU18 · RF18" {
+  usecase "Consultar usuarios y su rol efectivo" as Usuarios
+  usecase "Consultar roles, catálogo y perfiles" as Catalogo
+  usecase "Cambiar el rol de otro usuario" as Cambiar
+  usecase "Conceder o retirar permiso\nde un rol editable" as Permiso
+  usecase "Comprobar sesión, rol y permiso" as Admitir
+}
+Administrador --> Usuarios
+Administrador --> Catalogo
+Administrador --> Cambiar
+Administrador --> Permiso
+Usuarios ..> Admitir : <<include>>
+Catalogo ..> Admitir : <<include>>
+Cambiar ..> Admitir : <<include>>
+Permiso ..> Admitir : <<include>>
+note bottom of Permiso
+Perfil ADMINISTRADOR fijo durante esta iteración.
+Solo se editan permisos con aplicación acreditada.
+El resultado confirma el estado y si hubo cambio.
+end note
+@enduml
+
+@startuml CU18-A1-componentes
+title A1 · Componentes y composición
+skinparam componentStyle rectangle
+package cliente {
+  [Consumidor futuro de CU18] as Cliente
+}
+package contratos {
+  interface GestionRolesPermisos
+  interface GestionSesiones
+  interface CitasPaciente
+}
+package "servidor · núcleo es.uclm.esi.iso2.servicio" {
+  [ComposicionSeguridad] as Comp
+  [GestionRolesPermisosAdaptador] as A
+  [ServicioRolesPermisos] as S
+  [ServicioSesiones] as Ses
+  [PoliticaAutorizacion] as P
+  [AutenticacionSSOService] as Auth
+  [EstadoSeguridadEnMemoria] as E
+  [RepositorioPrivilegiosEnMemoria] as R
+  [Fachada protegida CU01] as Piloto
+  [CitasPacienteAdaptador] as Citas
+  [GestionCitasPacienteService] as Clinica
+}
+interface ProveedorSSO
+[ProveedorSSOMock] as Mock
+Cliente ..> GestionRolesPermisos
+Cliente ..> GestionSesiones
+A ..|> GestionRolesPermisos
+Ses ..|> GestionSesiones
+Piloto ..|> CitasPaciente
+Comp ..> A : vincula referencia
+Comp ..> Ses : instancia común
+Comp ..> Piloto : enlaza cuatro operaciones
+A --> S
+S --> P
+S --> R
+S --> E
+S --> Ses : prepara revocación
+Ses --> P : evaluación pura
+P ..> E : evalúa instantánea
+Ses --> E
+R ..> E : acceso coordinado a instantánea
+Ses --> Auth
+Auth --> ProveedorSSO
+Mock ..|> ProveedorSSO
+Piloto ..> Ses : admisión obligatoria por operación
+Piloto --> Citas : tras admisión
+note bottom of Piloto
+  Consulta exige CU01_CONSULTAR_CITAS.
+  Las tres mutaciones exigen consulta y gestión.
+  Consulta 4/4. Gestión 3/3.
+  Cobertura derivada de estos enlaces obligatorios.
+end note
+Citas --> Clinica : titularidad
+note right of Comp
+La composición final y el transporte
+se coordinan en #106.
+end note
+@enduml
+
+@startuml CU18-C1-contratos
+title C1 · Contrato compartido y DTO propuestos
+interface GestionRolesPermisos {
+  +consultarUsuarios() : List<UsuarioAutenticableDto>
+  +consultarRoles() : List<Rol>
+  +consultarCatalogoPermisos() : List<PermisoDto>
+  +consultarPermisosRol(rol : Rol) : PermisosRolDto
+  +cambiarRolUsuario(idUsuario : String, rol : Rol, revisionEsperada : long) : ResultadoRolUsuarioDto
+  +concederPermiso(rol : Rol, permiso : PermisoFuncional, revisionEsperada : long) : ResultadoPermisosRolDto
+  +retirarPermiso(rol : Rol, permiso : PermisoFuncional, revisionEsperada : long) : ResultadoPermisosRolDto
+}
+class UsuarioAutenticableDto <<record>> {
+  +idUsuario : String
+  +etiqueta : String
+  +rol : Rol
+  +habilitado : boolean
+  +revision : long
+}
+class PermisoDto <<record>> {
+  +permiso : PermisoFuncional
+  +rolesElegibles : Set<Rol>
+  +esencial : boolean
+  +aplicado : boolean
+}
+class PermisosRolDto <<record>> {
+  +rol : Rol
+  +permisos : Set<PermisoFuncional>
+  +editable : boolean
+  +revision : long
+}
+class ResultadoRolUsuarioDto <<record>> {
+  +estado : EstadoModificacion
+  +usuario : UsuarioAutenticableDto
+}
+class ResultadoPermisosRolDto <<record>> {
+  +estado : EstadoModificacion
+  +perfil : PermisosRolDto
+}
+enum Rol {
+  PACIENTE
+  MEDICO
+  ADMINISTRATIVO
+  ADMINISTRADOR
+}
+enum PermisoFuncional
+enum EstadoModificacion {
+  CAMBIO_APLICADO
+  SIN_CAMBIO
+}
+enum CodigoErrorRolesPermisos {
+  ACCESO_DENEGADO
+  ENTRADA_INVALIDA
+  USUARIO_NO_ENCONTRADO
+  CAMBIO_NO_PERMITIDO
+  CONFLICTO
+  FALLO_PERSISTENCIA
+}
+class ErrorRolesPermisos {
+  +codigo() : CodigoErrorRolesPermisos
+}
+class RuntimeException
+ErrorRolesPermisos --|> RuntimeException
+ErrorRolesPermisos --> CodigoErrorRolesPermisos
+GestionRolesPermisos ..> ErrorRolesPermisos
+GestionRolesPermisos ..> UsuarioAutenticableDto
+GestionRolesPermisos ..> Rol
+GestionRolesPermisos ..> PermisoDto
+GestionRolesPermisos ..> PermisosRolDto
+GestionRolesPermisos ..> ResultadoRolUsuarioDto
+GestionRolesPermisos ..> ResultadoPermisosRolDto
+ResultadoRolUsuarioDto --> "1" UsuarioAutenticableDto
+ResultadoPermisosRolDto --> "1" PermisosRolDto
+ResultadoRolUsuarioDto --> EstadoModificacion
+ResultadoPermisosRolDto --> EstadoModificacion
+PermisosRolDto --> "0..*" PermisoFuncional
+note right of PermisoDto
+ aplicado proyecta cobertura del servidor.
+ No concede ni activa permisos.
+end note
+PermisoDto --> "1" PermisoFuncional
+PermisoDto --> "1..*" Rol : elegibilidad
+UsuarioAutenticableDto --> "1" Rol
+@enduml
+
+@startuml CU18-D1-dominio-persistencia
+title D1 · Valores internos inmutables de es.uclm.esi.iso2.servicio
+class UsuarioAutenticable {
+  -idUsuario : String
+  -etiqueta : String
+  -loginCanonico : String
+  -habilitado : boolean
+  -vinculoSsoVerificado : boolean
+  -rol : Rol
+  -revision : long
+  +conRol(nuevo : Rol) : UsuarioAutenticable
+}
+class PerfilPermisosRol {
+  -rol : Rol
+  -permisos : Set<PermisoFuncional>
+  -revision : long
+  +conPermisos(permisos : Set<PermisoFuncional>) : PerfilPermisosRol
+}
+class PrincipalAutenticado {
+  -idUsuario : String
+  -loginCanonico : String
+  -rol : Rol
+}
+class EstadoSeguridadEnMemoria {
+  -monitor : Object
+  -vigente : InstantaneaSeguridad
+  ~consultar(lectura : Function) : T
+  ~operarSesiones(plan : Function) : T
+  ~cambiarPrivilegios(plan : Function) : T
+  -publicar(candidata : InstantaneaSeguridad) : void
+}
+class InstantaneaSeguridad <<inmutable>> {
+  ~privilegios() : InstantaneaPrivilegios
+  ~sesiones() : Map<String, Sesion>
+}
+class InstantaneaPrivilegios <<inmutable>> {
+  ~usuario(idUsuario : String) : Optional<UsuarioAutenticable>
+  ~porLogin(loginCanonico : String) : Optional<UsuarioAutenticable>
+  ~usuarios() : List<UsuarioAutenticable>
+  ~perfil(rol : Rol) : PerfilPermisosRol
+  ~dniPaciente(idUsuario : String) : Optional<String>
+  ~claveProfesional(idUsuario : String) : Optional<String>
+}
+class RepositorioPrivilegiosEnMemoria {
+  ~prepararRol(origen : InstantaneaPrivilegios, usuario : UsuarioAutenticable) : InstantaneaPrivilegios
+  ~prepararPerfil(origen : InstantaneaPrivilegios, perfil : PerfilPermisosRol) : InstantaneaPrivilegios
+}
+class Sesion <<inmutable>> {
+  -principal : PrincipalAutenticado
+  -creada : Instant
+  -ultimaActividad : Instant
+  -creadaNanos : long
+  -ultimaActividadNanos : long
+}
+enum Rol
+enum PermisoFuncional
+EstadoSeguridadEnMemoria *-- "1" InstantaneaSeguridad : vigente
+InstantaneaSeguridad *-- "1" InstantaneaPrivilegios
+InstantaneaSeguridad o-- "0..*" Sesion : índice por huella
+InstantaneaPrivilegios o-- "1..*" UsuarioAutenticable : índices únicos
+InstantaneaPrivilegios o-- "4" PerfilPermisosRol
+RepositorioPrivilegiosEnMemoria ..> InstantaneaPrivilegios : prepara candidato
+Sesion *-- "1" PrincipalAutenticado
+UsuarioAutenticable --> "1" Rol
+PerfilPermisosRol --> "1" Rol
+PrincipalAutenticado --> "1" Rol
+PerfilPermisosRol --> "0..*" PermisoFuncional
+note bottom of InstantaneaSeguridad
+Publicación única bajo el monitor de seguridad.
+El registro candidato conserva solo las sesiones vigentes
+respecto de los cambios de privilegios confirmados.
+La renovación sustituye Sesion e índice.
+Conserva privilegios y marcas de creación.
+end note
+@enduml
+
+@startuml CU18-S1-servicios
+title S1 · Núcleo de paquete es.uclm.esi.iso2.servicio
+interface GestionRolesPermisos
+interface GestionSesiones
+interface AutenticacionSSO
+interface ProveedorSSO
+interface IdentidadPaciente
+interface IdentidadMedico
+interface ResolutorIdentidadProfesional
+interface ResolutorIdentidadConsulta
+interface ResolutorIdentidadRealizacion
+class GestionRolesPermisosAdaptador {
+  -referencia : String
+  ~GestionRolesPermisosAdaptador(servicio : ServicioRolesPermisos, referencia : String)
+}
+class ServicioRolesPermisos {
+  +consultarUsuarios(referencia : String) : List<UsuarioAutenticableDto>
+  +consultarRoles(referencia : String) : List<Rol>
+  +consultarCatalogoPermisos(referencia : String) : List<PermisoDto>
+  +consultarPermisosRol(referencia : String, rol : Rol) : PermisosRolDto
+  +cambiarRolUsuario(referencia : String, id : String, rol : Rol, revision : long) : ResultadoRolUsuarioDto
+  +concederPermiso(referencia : String, rol : Rol, permiso : PermisoFuncional, revision : long) : ResultadoPermisosRolDto
+  +retirarPermiso(referencia : String, rol : Rol, permiso : PermisoFuncional, revision : long) : ResultadoPermisosRolDto
+}
+class PoliticaAutorizacion {
+  ~comprobar(estado : InstantaneaSeguridad, huella : String, rol : Rol, permisos : Set<PermisoFuncional>, ahoraNanos : long) : DecisionAdmision
+  ~esElegible(rol : Rol, permiso : PermisoFuncional) : boolean
+  ~estaAplicado(permiso : PermisoFuncional) : boolean
+}
+class ServicioSesiones {
+  +abrirSesion(dni : String, contrasena : String) : Optional<SesionAutenticadaDto>
+  +cerrarSesion(referencia : String) : void
+  +admitirPaciente(referencia : String) : Optional<IdentidadPaciente.Principal>
+  +admitirAdministrativo(referencia : String) : boolean
+  +admitirMedico(referencia : String) : Optional<String>
+  ~admitir(referencia : String, rol : Rol, permisos : Set<PermisoFuncional>) : DecisionAdmision
+  ~evaluar(estado : InstantaneaSeguridad, huella : String, rol : Rol, permisos : Set<PermisoFuncional>, ahoraNanos : long) : DecisionAdmision
+  ~sinSesionesDeUsuario(origen : InstantaneaSeguridad, idUsuario : String) : Map<String, Sesion>
+  ~sinSesionesDeRol(origen : InstantaneaSeguridad, rol : Rol) : Map<String, Sesion>
+}
+class AutenticacionSSOService
+class EstadoSeguridadEnMemoria
+class RepositorioPrivilegiosEnMemoria
+class ComposicionSeguridad {
+  +{static} enMemoria(proveedor : ProveedorSSO, semilla : SemillaSeguridad, servicioCitas : GestionCitasPaciente) : ComposicionSeguridad
+  +sesiones() : GestionSesiones
+  +rolesPermisos(referencia : String) : GestionRolesPermisos
+  +citasPaciente(referencia : String) : CitasPaciente
+}
+interface AdmisionCitasPaciente {
+  ~exigir(permisos : Set<PermisoFuncional>) : IdentidadPaciente.Principal
+}
+ComposicionSeguridad ..> AdmisionCitasPaciente
+AdmisionCitasPaciente ..> ServicioSesiones : admisión tipada
+
+GestionRolesPermisosAdaptador ..|> GestionRolesPermisos
+ServicioSesiones ..|> GestionSesiones
+AutenticacionSSOService ..|> AutenticacionSSO
+AutenticacionSSOService --> ProveedorSSO
+ServicioSesiones --> AutenticacionSSO
+GestionRolesPermisosAdaptador --> ServicioRolesPermisos
+ServicioRolesPermisos --> PoliticaAutorizacion
+ServicioRolesPermisos --> ServicioSesiones : preparación de revocación
+ServicioRolesPermisos --> RepositorioPrivilegiosEnMemoria
+ServicioRolesPermisos --> EstadoSeguridadEnMemoria
+ServicioSesiones --> PoliticaAutorizacion : evaluación pura
+PoliticaAutorizacion ..> InstantaneaSeguridad : decisión pura
+note right of ComposicionSeguridad
+ Los enlaces cerrados de admisión determinan la cobertura.
+ No reciben indicadores de activación.
+end note
+ServicioSesiones --> EstadoSeguridadEnMemoria
+ComposicionSeguridad ..> GestionRolesPermisosAdaptador
+ComposicionSeguridad ..> ServicioSesiones
+ComposicionSeguridad ..> IdentidadPaciente
+ComposicionSeguridad ..> IdentidadMedico
+ComposicionSeguridad ..> ResolutorIdentidadProfesional
+ComposicionSeguridad ..> ResolutorIdentidadConsulta
+ComposicionSeguridad ..> ResolutorIdentidadRealizacion
+@enduml
+
+@startuml CU18-Q1-consulta
+title Q1 · Consulta de usuarios y permisos, con denegación
+actor Administrador as Admin
+participant GestionRolesPermisosAdaptador as A
+participant ServicioRolesPermisos as S
+participant PoliticaAutorizacion as P
+participant ServicioSesiones as Ses
+participant EstadoSeguridadEnMemoria as E
+Admin -> A : consultarUsuarios() o consultarPermisosRol(rol)
+A -> S : consulta y referencia vinculada
+critical Monitor compartido
+  S -> E : operarSesiones con consulta
+  S -> Ses : evaluar(estado, huella, ADMINISTRADOR, consulta, tiempo)
+  Ses -> P : comprobar sobre la instantánea
+  P --> Ses : DecisionAdmision
+  Ses --> S : principal o motivo de denegación
+  alt Acceso autorizado
+    S -> S : validar parámetros
+    S -> E : obtener instantánea de usuarios o perfil
+    E --> S : datos coherentes
+    S -> E : preparar resultado y variante de sesión renovada
+    E -> E : publicar con los mismos privilegios
+  else Acceso denegado
+    S -> S : distinguir sesión inválida y acceso insuficiente internamente
+    S -> S : producir ACCESO_DENEGADO en CU18
+    note right of S
+    Sin consulta del objetivo ni datos de retorno.
+    end note
+  end
+end
+S --> A : instantánea o error
+A --> Admin : DTO inmutables o error seguro
+@enduml
+
+@startuml CU18-M1-mutacion-y-revocacion
+title M1 · Cambio de rol o permiso con revocación
+actor Administrador as Admin
+participant GestionRolesPermisosAdaptador as A
+participant ServicioRolesPermisos as S
+participant PoliticaAutorizacion as P
+participant RepositorioPrivilegiosEnMemoria as R
+participant ServicioSesiones as Ses
+participant EstadoSeguridadEnMemoria as E
+Admin -> A : cambiarRolUsuario / concederPermiso / retirarPermiso
+A -> S : petición y referencia vinculada
+critical Monitor compartido
+  S -> E : cambiarPrivilegios(plan)
+  S -> Ses : evaluar(estado, huella, ADMINISTRADOR, gestión, tiempo)
+  Ses -> P : comprobar sobre la instantánea
+  P --> Ses : DecisionAdmision
+  alt Petición no admitida
+    Ses --> S : decisión denegada
+  else Petición admitida
+    Ses --> S : principal verificado
+    S -> S : validar forma, objetivo, autoprotección y elegibilidad
+    alt Rechazo, SIN_CAMBIO o revisión en conflicto
+      S -> S : producir resultado o error
+    else Puede cambiar
+      S -> R : preparar instantánea candidata de privilegios
+      S -> S : verificar invariantes y último administrador
+      alt Cambio de rol
+        S -> Ses : preparar filtrado por ID de usuario
+      else Cambio de perfil
+        S -> Ses : preparar filtrado por rol
+      end
+      alt Preparación e invariantes correctas
+        S -> S : preparar DTO, resultado y candidato compuesto inmutable
+        S -> E : devolver plan de cambio completo
+        E -> E : publicar instantánea única
+        note right of E
+        Punto único de confirmación.
+        end note
+      else Restricción o fallo antes de confirmar
+        S -> S : conservar instantánea anterior
+      end
+    end
+  end
+end
+S --> A : estado confirmado, SIN_CAMBIO o error
+A --> Admin : resultado o error seguro
+note over S,E
+CU19 podrá recibir hechos confirmados después de publicar.
+El contrato y los fallos de auditoría quedan por acordar.
+end note
+@enduml
+
+@startuml CU18-X1-concurrencia
+title X1 · Cambios administrativos simultáneos y apertura de sesión
+actor "Administrador A" as A
+actor "Administrador B" as B
+participant ServicioRolesPermisos as R
+participant ServicioSesiones as S
+participant AutenticacionSSOService as SSO
+participant EstadoSeguridadEnMemoria as E
+par Autenticación concurrente de B
+  B -> S : abrirSesion(login B, credencial)
+  S -> SSO : autenticar fuera del monitor
+  SSO --> S : credenciales válidas
+else Solicitudes de cambio
+  A -> R : cambiarRolUsuario(B, ADMINISTRATIVO, revisión)
+  B -> R : cambiarRolUsuario(A, ADMINISTRATIVO, revisión)
+end
+note over A,B : Ambos objetivos habilitados y elegibles para ADMINISTRATIVO
+critical Monitor compartido · se ordena primero A
+  R -> E : revalidar A y candidato con al menos un administrador
+  R -> E : publicar de forma atómica el rol de B y el índice filtrado
+end
+critical Monitor compartido · B intenta mutar con su referencia previa
+  R -> E : revalidar referencia de B
+  E --> R : referencia revocada
+end
+R --> B : ACCESO_DENEGADO
+critical Monitor compartido · apertura de B después del cambio
+  S -> E : resolver rol local actual y registrar sesión
+  E --> S : ADMINISTRATIVO
+end
+S --> B : SesionAutenticadaDto con ADMINISTRATIVO
+note over S,E
+La referencia previa es inválida en CU01.
+Una referencia vigente sin permiso se deniega sin cerrar sesión.
+Si la apertura de B se confirma antes del cambio de A,
+esa nueva referencia también se elimina al cambiar su rol.
+end note
+@enduml
