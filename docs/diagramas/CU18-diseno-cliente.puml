@@ -1,0 +1,318 @@
+@startuml D1-clases
+title D1 · MVC Swing · RF18
+package cliente {
+class VistaRolesPermisos {
+  +mostrarUsuarios()
+  +mostrarPermisos()
+  +confirmarCambio()
+}
+class EstadoRolesPermisos {
+  -usuarios : List<UsuarioAutenticableDto>
+  -catalogo : List<PermisoDto>
+  -perfil : PermisosRolDto
+  -seleccion por idUsuario, rol o permiso
+  -vigencia
+}
+class ControladorRolesPermisos {
+  +entrar()
+  +salir()
+  +actualizar()
+}
+class AplicacionCliente
+class NavegadorAplicacion
+class ControladorAutenticacion
+}
+interface GestionRolesPermisos <<contratos>>
+class SwingWorker <<Swing>>
+AplicacionCliente --> ControladorRolesPermisos : ensambla
+NavegadorAplicacion --> ControladorRolesPermisos : ciclo de vida
+ControladorAutenticacion --> GestionRolesPermisos : vincula a sesión
+ControladorRolesPermisos --> VistaRolesPermisos : presenta
+VistaRolesPermisos ..> ControladorRolesPermisos : emite acciones
+ControladorRolesPermisos --> EstadoRolesPermisos : actualiza en EDT
+ControladorRolesPermisos ..> SwingWorker : coordina
+SwingWorker --> GestionRolesPermisos : invoca fuera de EDT
+@enduml
+
+@startuml D2-entrada-usuarios
+title D2 · Entrada y consulta de usuarios · F1 · RN-01 a 03, 11
+actor Administrador as A
+participant NavegadorAplicacion as N
+participant ControladorAutenticacion as H
+participant ControladorRolesPermisos as C
+participant "SwingWorker (fuera de EDT)" as W
+participant GestionRolesPermisos as S
+A -> N : Gestionar roles y permisos
+N -> H : sesión y vínculo protegido
+alt sesión administradora vinculada
+  N -> C : entrar(sesión, contrato ligado)
+  C -> C : nueva activación, mostrar carga
+  C ->> W : consultar usuarios y roles
+  W -> S : consultarUsuarios()
+  S --> W : usuarios o error
+  opt acceso vigente y lectura de roles necesaria
+    W -> S : consultarRoles()
+    S --> W : roles o error
+  end
+  W -->> C : done en EDT
+  opt contexto vigente
+    C -> C : publicar por idUsuario y distinguir etiquetas repetidas
+  end
+else entrada no disponible
+  N -> N : permanecer en área actual
+end
+@enduml
+
+@startuml D3-cambiar-rol
+title D3 · Cambiar rol · F2 · RN-03 a 05, 07 a 11, 13
+actor Administrador as A
+participant VistaRolesPermisos as V
+participant ControladorRolesPermisos as C
+participant "SwingWorker (fuera de EDT)" as W
+participant GestionRolesPermisos as S
+A -> V : seleccionar fila por idUsuario y elegir destino
+V -> C : solicitar cambio
+C -> V : confirmar etiqueta, origen y destino;\nmostrar idUsuario si la etiqueta está repetida
+A -> V : confirmar
+V -> C : confirmación
+C -> C : revalidar contexto, identificación inequívoca y revisión
+opt contexto vigente y acción habilitada
+  C ->> W : reservar escritura con revisión recibida
+  W -> S : cambiarRolUsuario(id, destino, revisión)
+  S --> W : resultado con usuario o error
+  W -->> C : done en EDT
+  alt resultado vigente CAMBIO_APLICADO
+    C -> V : usuario actualizado y sesiones del usuario revocadas
+  else resultado vigente SIN_CAMBIO
+    C -> V : usuario confirmado y sin revocación
+  else error vigente
+    C -> C : tratar código o reconciliar por consulta
+  else activación obsoleta
+    C -> C : liberar registro propio y descartar resultado
+  end
+end
+@enduml
+
+@startuml D4-consultar-permisos
+title D4 · Consultar permisos · F1 servidor / F3 cliente · RN-02, 04, 06
+actor Administrador as A
+participant VistaRolesPermisos as V
+participant ControladorRolesPermisos as C
+participant "SwingWorker (fuera de EDT)" as W
+participant GestionRolesPermisos as S
+A -> V : abrir pestaña o seleccionar rol
+V -> C : solicitar datos
+C -> C : cambiar generación y limpiar perfil anterior
+C ->> W : consultar recursos requeridos
+opt roles o catálogo aún no vigentes
+  W -> S : consultarRoles() / consultarCatalogoPermisos()
+  S --> W : datos o error
+end
+opt rol seleccionado y sin denegación
+  W -> S : consultarPermisosRol(rol)
+  S --> W : perfil con revisión o error
+end
+W -->> C : done en EDT
+opt sesión, activación y generación vigentes
+  C -> V : dibujar filas y activar controles según datos vigentes
+end
+@enduml
+
+@startuml D5-conceder
+title D5 · Conceder permiso · F3 · RN-06, 08 a 10, 13
+actor Administrador as A
+participant VistaRolesPermisos as V
+participant ControladorRolesPermisos as C
+participant "SwingWorker (fuera de EDT)" as W
+participant GestionRolesPermisos as S
+A -> V : Conceder permiso
+V -> C : solicitar edición
+C -> V : confirmar permiso y rol
+A -> V : confirmar
+V -> C : decisión
+C -> C : revalidar perfil editable, aplicado y elegible\npermiso ausente, contexto y revisión
+opt acción vigente
+  C ->> W : reservar escritura
+  W -> S : concederPermiso(rol, permiso, revisión)
+  S --> W : resultado con perfil o error
+  W -->> C : done en EDT
+  alt respuesta vigente CAMBIO_APLICADO
+    C -> V : Concedido, publicar perfil y revocación por rol
+  else respuesta vigente SIN_CAMBIO
+    C -> V : publicar perfil, sin revocación
+  else error vigente
+    C -> C : resolver error
+  else activación obsoleta
+    C -> C : descartar resultado
+  end
+end
+@enduml
+
+@startuml D6-retirar
+title D6 · Retirar permiso · F3 · RN-06, 08 a 10, 13
+actor Administrador as A
+participant VistaRolesPermisos as V
+participant ControladorRolesPermisos as C
+participant "SwingWorker (fuera de EDT)" as W
+participant GestionRolesPermisos as S
+A -> V : Retirar permiso
+V -> C : solicitar edición
+C -> V : confirmar permiso y rol
+A -> V : confirmar
+V -> C : decisión
+C -> C : revalidar perfil editable, aplicado y elegible\npermiso presente y no esencial, contexto y revisión
+opt acción vigente
+  C ->> W : reservar escritura
+  W -> S : retirarPermiso(rol, permiso, revisión)
+  S --> W : resultado con perfil o error
+  W -->> C : done en EDT
+  alt respuesta vigente CAMBIO_APLICADO
+    C -> V : Retirado, publicar perfil y revocación por rol
+  else respuesta vigente SIN_CAMBIO
+    C -> V : publicar perfil, sin revocación
+  else error vigente
+    C -> C : resolver error
+  else activación obsoleta
+    C -> C : descartar resultado
+  end
+end
+@enduml
+
+@startuml D7-conflicto
+title D7 · Conflicto y actualización · F2/F3 · RN-09, 13
+participant VistaRolesPermisos as V
+participant ControladorRolesPermisos as C
+participant "SwingWorker (fuera de EDT)" as W
+participant GestionRolesPermisos as S
+W -->> C : termina escritura vigente
+alt CONFLICTO
+  C -> V : datos cambiaron, invalidar edición del objetivo
+else resultado incierto
+  C -> V : resultado sin confirmar, invalidar edición
+else resultado confirmado con recarga posterior
+  C -> V : mostrar el resultado confirmado
+end
+C ->> W : solicitar lectura del objetivo
+W -> S : consultarUsuarios() o consultarPermisosRol(rol)
+S --> W : datos o error
+W -->> C : done en EDT
+alt lectura vigente correcta
+  C -> V : publicar DTO y revisión, requerir nueva decisión
+else denegación vigente
+  C -> C : aplicar flujo D8
+else otro fallo vigente
+  C -> V : marcar datos sin vigencia y ofrecer Actualizar
+else respuesta obsoleta
+  C -> C : descartar sin afectar pantalla
+end
+note over C
+La reconciliación usa lecturas.
+Un estado coincidente no prueba autoría.
+end note
+@enduml
+
+@startuml D8-acceso
+title D8 · Acceso denegado · F1 a F3 · RN-01, 02, 11
+actor Administrador as A
+participant VistaRolesPermisos as V
+participant ControladorRolesPermisos as C
+participant "SwingWorker (fuera de EDT)" as W
+participant GestionRolesPermisos as S
+participant ControladorAutenticacion as H
+W -> S : operación sobre contrato ligado
+S --> W : ACCESO_DENEGADO
+W -->> C : done en EDT
+alt sesión y activación vigentes
+  C -> C : invalidar activación y limpiar datos
+  C -> V : mensaje de acceso, edición deshabilitada
+  alt Volver
+    A -> V : volver al área
+  else Cerrar sesión
+    A -> H : cierre habitual
+    H -> H : limpiar sesión y vínculo
+  end
+else resultado tardío
+  C -> C : descartar
+end
+@enduml
+
+@startuml D9-ciclo-asincrono
+title D9 · Ciclo asíncrono Swing · F1 a F3 · RN-01, 09, 13
+[*] --> Inactiva
+Inactiva --> Cargando : entrar / nueva activación
+Cargando --> Disponible : lecturas vigentes
+Cargando --> Pendiente : fallo vigente / permitir recarga
+Cargando --> Cargando : nueva selección / nueva generación
+Disponible --> Cargando : actualizar o cambiar selección
+Disponible --> Confirmando : solicitar edición
+Confirmando --> Disponible : cancelar o contexto sustituido
+Confirmando --> Escribiendo : aceptar y revalidar
+Escribiendo --> Disponible : resultado confirmado y DTO vigente
+Escribiendo --> Cargando : conflicto o resultado incierto / consultar
+Escribiendo --> Pendiente : rechazo que requiere recarga
+Pendiente --> Cargando : actualizar
+Cargando --> Denegada : acceso denegado vigente
+Escribiendo --> Denegada : acceso denegado vigente
+Denegada --> Inactiva : volver o cerrar sesión
+Cargando --> Inactiva : salir o cambiar sesión
+Disponible --> Inactiva : salir o cambiar sesión
+Confirmando --> Inactiva : salir o cambiar sesión
+Pendiente --> Inactiva : salir o cambiar sesión
+Escribiendo --> Inactiva : invalidar activación, conservar registro de escritura
+Inactiva --> Esperando : reentrar con escritura de esta sesión en curso
+Esperando --> Cargando : termina escritura / consultar sin publicar resultado previo
+Esperando --> Inactiva : salir o cambiar sesión
+note right of Inactiva
+Las respuestas de una activación
+anterior se descartan.
+Contratos fuera de EDT, publicación en EDT.
+end note
+@enduml
+
+@startsalt W1-usuarios-y-roles
+{
+  <b>Gestionar roles y permisos
+  {/ <b>Usuarios y roles | Permisos por rol }
+  {#
+    <b>Etiqueta pública | <b>Identificador de cuenta | <b>Rol actual | <b>Estado
+    <b>Cuenta de ejemplo A | 64a98fbf-1f12-4321-9c7d-681b123d8824 | Paciente | Habilitada
+    Cuenta de ejemplo A | e4158850-636a-48ba-82f5-f8935df26a34 | Administrativo | Habilitada
+    Cuenta de ejemplo C | — | Médico | Deshabilitada
+  }
+  { Usuario seleccionado | Cuenta de ejemplo A }
+  { Rol de destino | ^Médico^ }
+  { [Volver] | [Actualizar] | [Cambiar rol] }
+  <color:DarkSlateGray>Seleccione un rol de destino y confirme el cambio.
+  {+
+    <b>Confirmar cambio de rol
+    Cuenta de ejemplo A · Paciente → Médico
+    Identificador 64a98fbf-1f12-4321-9c7d-681b123d8824
+    El cambio revocará las sesiones de la cuenta.
+    { [Cancelar] | [Confirmar cambio] }
+  }
+}
+@endsalt
+
+@startsalt W2-permisos-por-rol
+{
+  <b>Gestionar roles y permisos
+  {/ Usuarios y roles | <b>Permisos por rol }
+  { Rol | ^Paciente^ }
+  {#
+    <b>Permiso | <b>Asignación | <b>Aplicación | <b>Compatibilidad | <b>Esencial
+    <b>Consultar citas | Concedido | Aplicado | Compatible | No
+    Gestionar citas | Sin conceder | Aplicado | Compatible | No
+    Gestionar notificaciones | Sin conceder | Pendiente | Compatible | No
+    Gestionar roles y permisos | Sin conceder | Aplicado | Incompatible | Sí
+    … | … | … | … | …
+  }
+  { [Volver] | [Actualizar] | [<color:Gray>Conceder permiso] | [Retirar permiso] }
+  <color:DarkSlateGray>Consultar citas está concedido a Paciente.
+  {+
+    <b>Confirmar retirada de permiso
+    Consultar citas · Paciente
+    El cambio revocará las sesiones del rol.
+    { [Cancelar] | [Confirmar retirada] }
+  }
+}
+@endsalt
