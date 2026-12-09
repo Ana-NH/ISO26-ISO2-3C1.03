@@ -1,0 +1,21 @@
+ID,etapa,respuesta,contexto,Oráculo,Estado
+PW-S-01,consulta,ok,vigente,aplica listado de la sesión,Pendiente
+PW-S-02,mutacion,sesion-invalida,misma-inactiva,sin efecto visual del trabajador obsoleto; vista limpia,Pendiente
+PW-S-03,refresco-tras-exito,acceso-denegado,misma-reentrada,"sin efecto visual del trabajador obsoleto; consulta fresca, sin reintentar escritura",Pendiente
+PW-S-04,consulta,tecnico,sesion-anterior,descarta efectos del trabajador anterior; sesión nueva intacta,Pendiente
+PW-S-05,consulta,sesion-invalida,trabajador-reemplazado,descarta efectos del trabajador anterior; sesión nueva intacta,Pendiente
+PW-S-06,consulta,acceso-denegado,misma-inactiva,sin efecto visual del trabajador obsoleto; vista limpia,Pendiente
+PW-S-07,mutacion,ok,misma-reentrada,"sin efecto visual del trabajador obsoleto; consulta fresca, sin reintentar escritura",Pendiente
+PW-S-08,mutacion,acceso-denegado,vigente,"bloquea gestión, conserva sesión y lectura",Pendiente
+PW-S-09,mutacion,tecnico,trabajador-reemplazado,descarta efectos del trabajador anterior; sesión nueva intacta,Pendiente
+PW-S-10,refresco-tras-exito,ok,misma-inactiva,sin efecto visual del trabajador obsoleto; vista limpia,Pendiente
+PW-S-11,refresco-tras-exito,sesion-invalida,vigente,conserva confirmación; cierra solo contexto vigente; ninguna repetición,Pendiente
+PW-S-12,consulta,sesion-invalida,misma-reentrada,"sin efecto visual del trabajador obsoleto; consulta fresca, sin reintentar escritura",Pendiente
+PW-S-13,mutacion,ok,sesion-anterior,descarta efectos del trabajador anterior; sesión nueva intacta,Pendiente
+PW-S-14,refresco-tras-exito,ok,trabajador-reemplazado,descarta efectos del trabajador anterior; sesión nueva intacta,Pendiente
+PW-S-15,refresco-tras-exito,sesion-invalida,sesion-anterior,descarta efectos del trabajador anterior; sesión nueva intacta,Pendiente
+PW-S-16,refresco-tras-exito,tecnico,vigente,"conserva confirmación; aviso técnico; sesión intacta, ninguna repetición",Pendiente
+PW-S-17,consulta,acceso-denegado,sesion-anterior,descarta efectos del trabajador anterior; sesión nueva intacta,Pendiente
+PW-S-18,consulta,acceso-denegado,trabajador-reemplazado,descarta efectos del trabajador anterior; sesión nueva intacta,Pendiente
+PW-S-19,consulta,tecnico,misma-inactiva,sin efecto visual del trabajador obsoleto; vista limpia,Pendiente
+PW-S-20,consulta,tecnico,misma-reentrada,"sin efecto visual del trabajador obsoleto; consulta fresca, sin reintentar escritura",Pendiente

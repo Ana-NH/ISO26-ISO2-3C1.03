@@ -1,0 +1,27 @@
+ID,operacion,consulta,gestion,referencia,objetivo,estado,motivo,Oráculo,Estado
+PW-C-01,Q,no,no,vigente,NA,NA,NA,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-02,S,si,si,revocada,propia,P,valido,SESION_INVALIDA; dominio intacto,Pendiente
+PW-C-03,F,no,si,revocada,ajena,C,NA,SESION_INVALIDA; dominio intacto,Pendiente
+PW-C-04,S,si,no,vigente,ajena,R,invalido,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-05,X,no,no,vigente,propia,X,NA,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-06,S,no,si,revocada,ausente,NA,invalido,SESION_INVALIDA; dominio intacto,Pendiente
+PW-C-07,F,si,no,vigente,propia,K,NA,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-08,S,no,no,revocada,ajena,K,valido,SESION_INVALIDA; dominio intacto,Pendiente
+PW-C-09,X,si,si,vigente,ausente,NA,NA,false neutro; dominio intacto,Pendiente
+PW-C-10,S,si,no,vigente,propia,C,valido,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-11,X,no,no,vigente,ajena,P,NA,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-12,X,no,si,revocada,propia,R,NA,SESION_INVALIDA; dominio intacto,Pendiente
+PW-C-13,Q,si,si,revocada,NA,NA,NA,SESION_INVALIDA; dominio intacto,Pendiente
+PW-C-14,S,si,si,revocada,propia,X,invalido,SESION_INVALIDA; dominio intacto,Pendiente
+PW-C-15,F,no,no,vigente,ausente,NA,NA,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-16,F,no,no,vigente,ajena,X,NA,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-17,S,no,no,vigente,ausente,NA,valido,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-18,S,no,si,vigente,propia,K,invalido,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-19,F,no,no,vigente,propia,P,NA,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-20,F,no,no,vigente,propia,R,NA,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-21,S,no,no,vigente,propia,P,invalido,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-22,S,no,no,vigente,propia,C,invalido,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-23,S,no,no,vigente,propia,R,valido,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-24,S,no,no,vigente,propia,X,valido,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-25,X,no,no,vigente,propia,C,NA,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
+PW-C-26,X,no,no,vigente,propia,K,NA,"ACCESO_DENEGADO; sesión vigente, dominio intacto",Pendiente
