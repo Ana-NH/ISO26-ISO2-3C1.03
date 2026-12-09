@@ -1,0 +1,8 @@
+PW-N: producto 24, factibles 13, filas 12, niveles 9/9, pares 21/21
+PW-C: producto 32, factibles 26, filas 14, niveles 10/10, pares 29/29
+PW-R: producto 108, factibles 21, filas 12, niveles 13/13, pares 42/42
+PW-P: producto 108, factibles 16, filas 15, niveles 14/14, pares 46/46
+PW-E: producto 108, factibles 52, filas 19, niveles 16/16, pares 65/65
+PW-S: producto 45, factibles 39, filas 15, niveles 11/11, pares 37/37
+TOTAL: 425 combinaciones, 167 factibles, 87 filas, 73 niveles y 240 pares cubiertos al 100 %. Cero filas inviables.
+130 IDs �nicos trazados; 13 reglas cubiertas por el dise�o.
