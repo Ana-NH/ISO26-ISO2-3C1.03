@@ -1,0 +1,19 @@
+ID,operacion,sesion,actor,Oráculo,Estado
+PW-A-01,consulta,vigente,PAC,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-02,mutacion-valida,revocada,MED,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-03,consulta,expirada,ADM,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-04,consulta,malformada,NA,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-05,consulta,revocada,ADMIN,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-06,mutacion-valida,desconocida,NA,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-07,consulta,ajena,NA,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-08,mutacion-valida,vigente,ADM,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-09,mutacion-valida,expirada,PAC,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-10,consulta,vigente,MED,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-11,mutacion-valida,vigente,ADMIN,SIN_CAMBIO; actividad renovada,Pendiente
+PW-A-12,consulta,revocada,PAC,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-13,consulta,revocada,ADM,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-14,consulta,expirada,MED,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-15,consulta,expirada,ADMIN,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-16,consulta,desconocida,NA,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-17,mutacion-valida,malformada,NA,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente
+PW-A-18,mutacion-valida,ajena,NA,ACCESO_DENEGADO; sin exposición ni escritura,Pendiente

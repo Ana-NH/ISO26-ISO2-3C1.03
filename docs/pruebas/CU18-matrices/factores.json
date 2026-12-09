@@ -1,0 +1,502 @@
+{
+  "PW-R": {
+    "factors": {
+      "origen": [
+        "PAC",
+        "MED",
+        "ADM",
+        "ADMIN"
+      ],
+      "destino": [
+        "PAC",
+        "MED",
+        "ADM",
+        "ADMIN"
+      ],
+      "actor": [
+        "otro",
+        "propio"
+      ],
+      "cuenta": [
+        "habilitada",
+        "deshabilitada"
+      ],
+      "vinculo": [
+        "acreditado",
+        "ausente"
+      ]
+    },
+    "exclude": [
+      {
+        "origen": "PAC",
+        "actor": "propio"
+      },
+      {
+        "origen": "MED",
+        "actor": "propio"
+      },
+      {
+        "origen": "ADM",
+        "actor": "propio"
+      },
+      {
+        "actor": "propio",
+        "cuenta": "deshabilitada"
+      },
+      {
+        "origen": "PAC",
+        "destino": "PAC",
+        "vinculo": "ausente",
+        "cuenta": "habilitada"
+      },
+      {
+        "origen": "MED",
+        "destino": "MED",
+        "vinculo": "ausente",
+        "cuenta": "habilitada"
+      },
+      {
+        "origen": "ADM",
+        "destino": "ADM",
+        "vinculo": "ausente",
+        "cuenta": "habilitada"
+      },
+      {
+        "origen": "ADMIN",
+        "destino": "ADMIN",
+        "vinculo": "ausente",
+        "cuenta": "habilitada"
+      },
+      {
+        "origen": "ADMIN",
+        "destino": "ADMIN",
+        "vinculo": "ausente",
+        "cuenta": "deshabilitada"
+      }
+    ],
+    "notes": "UUID y revisión válidos. Actor propio requiere origen ADMIN y cuenta habilitada. La diagonal habilitada sin requisito de destino es semilla inválida. El vínculo de destino puede estar ausente en otros destinos o en cuentas deshabilitadas. Para degradar un ADMIN objetivo usar otro administrador operativo. También es inválida como semilla la diagonal ADMIN deshabilitada sin evidencia SSO, porque la provisión exige esa evidencia para todo ADMIN inicial."
+  },
+  "PW-A": {
+    "factors": {
+      "operacion": [
+        "consulta",
+        "mutacion-valida"
+      ],
+      "sesion": [
+        "vigente",
+        "revocada",
+        "expirada",
+        "malformada",
+        "desconocida",
+        "ajena"
+      ],
+      "actor": [
+        "PAC",
+        "MED",
+        "ADM",
+        "ADMIN",
+        "NA"
+      ]
+    },
+    "exclude": [
+      {
+        "actor": "PAC",
+        "sesion": "malformada"
+      },
+      {
+        "actor": "PAC",
+        "sesion": "desconocida"
+      },
+      {
+        "actor": "PAC",
+        "sesion": "ajena"
+      },
+      {
+        "actor": "MED",
+        "sesion": "malformada"
+      },
+      {
+        "actor": "MED",
+        "sesion": "desconocida"
+      },
+      {
+        "actor": "MED",
+        "sesion": "ajena"
+      },
+      {
+        "actor": "ADM",
+        "sesion": "malformada"
+      },
+      {
+        "actor": "ADM",
+        "sesion": "desconocida"
+      },
+      {
+        "actor": "ADM",
+        "sesion": "ajena"
+      },
+      {
+        "actor": "ADMIN",
+        "sesion": "malformada"
+      },
+      {
+        "actor": "ADMIN",
+        "sesion": "desconocida"
+      },
+      {
+        "actor": "ADMIN",
+        "sesion": "ajena"
+      },
+      {
+        "actor": "NA",
+        "sesion": "vigente"
+      },
+      {
+        "actor": "NA",
+        "sesion": "revocada"
+      },
+      {
+        "actor": "NA",
+        "sesion": "expirada"
+      }
+    ],
+    "notes": "Actor previo al vencimiento o revocación, si el registro objetivo emitió la referencia. NA cuando el registro objetivo no emitió una referencia reconocible. Mutación válida = cambiarRolUsuario de tercero a su propio rol actual, con revisión vigente y sin autoedición."
+  },
+  "PW-P": {
+    "factors": {
+      "operacion": [
+        "conceder",
+        "retirar"
+      ],
+      "rol": [
+        "PAC",
+        "MED",
+        "ADM",
+        "ADMIN"
+      ],
+      "permiso": [
+        "01C",
+        "01G",
+        "06",
+        "12C",
+        "18C",
+        "17C"
+      ],
+      "presencia": [
+        "si",
+        "no"
+      ],
+      "revision": [
+        "vigente",
+        "otra"
+      ],
+      "actor": [
+        "ADMIN",
+        "PAC"
+      ]
+    },
+    "exclude": [
+      {
+        "rol": "PAC",
+        "permiso": "06",
+        "presencia": "si"
+      },
+      {
+        "rol": "PAC",
+        "permiso": "12C",
+        "presencia": "si"
+      },
+      {
+        "rol": "PAC",
+        "permiso": "18C",
+        "presencia": "si"
+      },
+      {
+        "rol": "PAC",
+        "permiso": "17C",
+        "presencia": "si"
+      },
+      {
+        "rol": "MED",
+        "permiso": "01C",
+        "presencia": "si"
+      },
+      {
+        "rol": "MED",
+        "permiso": "01G",
+        "presencia": "si"
+      },
+      {
+        "rol": "MED",
+        "permiso": "06",
+        "presencia": "no"
+      },
+      {
+        "rol": "MED",
+        "permiso": "12C",
+        "presencia": "si"
+      },
+      {
+        "rol": "MED",
+        "permiso": "18C",
+        "presencia": "si"
+      },
+      {
+        "rol": "MED",
+        "permiso": "17C",
+        "presencia": "si"
+      },
+      {
+        "rol": "ADM",
+        "permiso": "01C",
+        "presencia": "si"
+      },
+      {
+        "rol": "ADM",
+        "permiso": "01G",
+        "presencia": "si"
+      },
+      {
+        "rol": "ADM",
+        "permiso": "06",
+        "presencia": "si"
+      },
+      {
+        "rol": "ADM",
+        "permiso": "12C",
+        "presencia": "no"
+      },
+      {
+        "rol": "ADM",
+        "permiso": "18C",
+        "presencia": "si"
+      },
+      {
+        "rol": "ADM",
+        "permiso": "17C",
+        "presencia": "si"
+      },
+      {
+        "rol": "ADMIN",
+        "permiso": "01C",
+        "presencia": "si"
+      },
+      {
+        "rol": "ADMIN",
+        "permiso": "01G",
+        "presencia": "si"
+      },
+      {
+        "rol": "ADMIN",
+        "permiso": "06",
+        "presencia": "si"
+      },
+      {
+        "rol": "ADMIN",
+        "permiso": "12C",
+        "presencia": "si"
+      },
+      {
+        "rol": "ADMIN",
+        "permiso": "18C",
+        "presencia": "no"
+      },
+      {
+        "rol": "ADMIN",
+        "permiso": "17C",
+        "presencia": "no"
+      }
+    ],
+    "notes": "Incompatibles ausentes; los perfiles se inicializan con sus permisos elegibles. Los elegibles no editables se mantienen presentes, incluso los del perfil fijo. Solo 01C/01G pueden estar ausentes en PAC mediante operaciones públicas. Revisión otra = r+1 para poder construir todos los perfiles sin saltos artificiales. Los 26 permisos se enumeran aparte con una prueba dirigida."
+  },
+  "PW-V": {
+    "factors": {
+      "operacion": [
+        "rol",
+        "conceder",
+        "retirar"
+      ],
+      "estado": [
+        "efectivo",
+        "repetido"
+      ],
+      "revision": [
+        "-1",
+        "0",
+        "1",
+        "2",
+        "MAX"
+      ]
+    },
+    "exclude": [],
+    "notes": "Administrador, objetivo editable y elegible, revisión actual 1. Para cada estado precargar la revisión mediante una operación legítima, en fixture fresco. MAX enviado es una revisión superior; el desbordamiento real es un caso interno separado."
+  },
+  "PW-C": {
+    "factors": {
+      "operacion": [
+        "Q",
+        "F",
+        "S",
+        "X"
+      ],
+      "consulta": [
+        "no",
+        "si"
+      ],
+      "gestion": [
+        "no",
+        "si"
+      ],
+      "referencia": [
+        "vigente",
+        "revocada"
+      ],
+      "objetivo": [
+        "NA",
+        "propia",
+        "ajena",
+        "ausente"
+      ],
+      "estado": [
+        "NA",
+        "P",
+        "C",
+        "R",
+        "X",
+        "K"
+      ],
+      "motivo": [
+        "NA",
+        "valido",
+        "invalido"
+      ]
+    },
+    "exclude": [
+      {
+        "operacion": "Q",
+        "objetivo": "propia"
+      },
+      {
+        "operacion": "Q",
+        "objetivo": "ajena"
+      },
+      {
+        "operacion": "Q",
+        "objetivo": "ausente"
+      },
+      {
+        "operacion": "F",
+        "objetivo": "NA"
+      },
+      {
+        "operacion": "S",
+        "objetivo": "NA"
+      },
+      {
+        "operacion": "X",
+        "objetivo": "NA"
+      },
+      {
+        "objetivo": "ausente",
+        "estado": "P"
+      },
+      {
+        "objetivo": "ausente",
+        "estado": "C"
+      },
+      {
+        "objetivo": "ausente",
+        "estado": "R"
+      },
+      {
+        "objetivo": "ausente",
+        "estado": "X"
+      },
+      {
+        "objetivo": "ausente",
+        "estado": "K"
+      },
+      {
+        "objetivo": "NA",
+        "estado": "P"
+      },
+      {
+        "objetivo": "NA",
+        "estado": "C"
+      },
+      {
+        "objetivo": "NA",
+        "estado": "R"
+      },
+      {
+        "objetivo": "NA",
+        "estado": "X"
+      },
+      {
+        "objetivo": "NA",
+        "estado": "K"
+      },
+      {
+        "objetivo": "propia",
+        "estado": "NA"
+      },
+      {
+        "objetivo": "ajena",
+        "estado": "NA"
+      },
+      {
+        "operacion": "Q",
+        "motivo": "valido"
+      },
+      {
+        "operacion": "Q",
+        "motivo": "invalido"
+      },
+      {
+        "operacion": "F",
+        "motivo": "valido"
+      },
+      {
+        "operacion": "F",
+        "motivo": "invalido"
+      },
+      {
+        "operacion": "X",
+        "motivo": "valido"
+      },
+      {
+        "operacion": "X",
+        "motivo": "invalido"
+      },
+      {
+        "operacion": "S",
+        "motivo": "NA"
+      }
+    ],
+    "notes": "Q consulta sin ID; F confirma, S solicita cambio, X cancela. Estado P programada, C confirmada, R realizada, X cancelada, K cambio solicitado. Objetivo ausente o NA carece de estado. Solo S recibe motivo. Para revocada, preparar los permisos deseados antes de abrir y cerrar la referencia, sin alterar los permisos."
+  },
+  "PW-S": {
+    "factors": {
+      "etapa": [
+        "consulta",
+        "mutacion",
+        "refresco-tras-exito"
+      ],
+      "respuesta": [
+        "ok",
+        "sesion-invalida",
+        "acceso-denegado",
+        "tecnico"
+      ],
+      "contexto": [
+        "vigente",
+        "misma-inactiva",
+        "misma-reentrada",
+        "sesion-anterior",
+        "trabajador-reemplazado"
+      ]
+    },
+    "exclude": [],
+    "notes": "Resultados inyectados al contrato, no al EDT. En refresco la escritura ya devolvió true. En trabajador reemplazado la sesión nueva ya lanzó su consulta; en sesión anterior se ha iniciado sesión con otro objeto y aún no hay trabajador nuevo. La mutación ok incluye refresco exitoso cuando la etapa seleccionada es mutacion."
+  }
+}

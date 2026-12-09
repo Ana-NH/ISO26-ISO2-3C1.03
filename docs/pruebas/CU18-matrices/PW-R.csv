@@ -1,0 +1,18 @@
+ID,origen,destino,actor,cuenta,vinculo,Oráculo,Estado
+PW-R-01,PAC,PAC,otro,habilitada,acreditado,SIN_CAMBIO; misma revisión y sesiones,Pendiente
+PW-R-02,MED,MED,otro,deshabilitada,ausente,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-R-03,ADMIN,ADM,propio,habilitada,ausente,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-R-04,ADM,ADMIN,otro,deshabilitada,acreditado,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-R-05,ADMIN,MED,propio,habilitada,acreditado,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-R-06,PAC,ADM,otro,deshabilitada,acreditado,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-R-07,ADMIN,PAC,otro,deshabilitada,ausente,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-R-08,PAC,ADMIN,otro,habilitada,ausente,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-R-09,MED,PAC,otro,habilitada,acreditado,"CAMBIO_APLICADO; rol destino, r+1; revoca solo al objetivo",Pendiente
+PW-R-10,ADM,PAC,otro,habilitada,ausente,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-R-11,ADMIN,ADMIN,propio,habilitada,acreditado,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-R-12,PAC,MED,otro,habilitada,acreditado,"CAMBIO_APLICADO; rol destino, r+1; revoca solo al objetivo",Pendiente
+PW-R-13,MED,ADM,otro,habilitada,acreditado,"CAMBIO_APLICADO; rol destino, r+1; revoca solo al objetivo",Pendiente
+PW-R-14,MED,ADMIN,otro,habilitada,acreditado,"CAMBIO_APLICADO; rol destino, r+1; revoca solo al objetivo",Pendiente
+PW-R-15,ADM,MED,otro,habilitada,acreditado,"CAMBIO_APLICADO; rol destino, r+1; revoca solo al objetivo",Pendiente
+PW-R-16,ADM,ADM,otro,habilitada,acreditado,SIN_CAMBIO; misma revisión y sesiones,Pendiente
+PW-R-17,ADMIN,PAC,propio,habilitada,acreditado,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
