@@ -39,6 +39,7 @@ package "servidor · núcleo es.uclm.esi.iso2.servicio" {
   [ComposicionSeguridad] as Comp
   [GestionRolesPermisosAdaptador] as A
   [ServicioRolesPermisos] as S
+  [DespachoProtegido] as D
   [ServicioSesiones] as Ses
   [PoliticaAutorizacion] as P
   [AutenticacionSSOService] as Auth
@@ -58,6 +59,9 @@ Piloto ..|> CitasPaciente
 Comp ..> A : vincula referencia
 Comp ..> Ses : instancia común
 Comp ..> Piloto : enlaza cuatro operaciones
+Comp --> D : registra y cierra once enlaces
+S --> D : ejecuta enlaces CU18 y consulta cobertura
+Piloto --> D : ejecuta enlaces CU01
 A --> S
 S --> P
 S --> R
@@ -209,8 +213,6 @@ class InstantaneaPrivilegios <<inmutable>> {
   ~porLogin(loginCanonico : String) : Optional<UsuarioAutenticable>
   ~usuarios() : List<UsuarioAutenticable>
   ~perfil(rol : Rol) : PerfilPermisosRol
-  ~dniPaciente(idUsuario : String) : Optional<String>
-  ~claveProfesional(idUsuario : String) : Optional<String>
 }
 class RepositorioPrivilegiosEnMemoria {
   ~prepararRol(origen : InstantaneaPrivilegios, usuario : UsuarioAutenticable) : InstantaneaPrivilegios
@@ -281,6 +283,7 @@ class ServicioSesiones {
   +admitirAdministrativo(referencia : String) : boolean
   +admitirMedico(referencia : String) : Optional<String>
   ~admitir(referencia : String, rol : Rol, permisos : Set<PermisoFuncional>) : DecisionAdmision
+  ~renovarEnCambio(candidata : InstantaneaSeguridad, clave : String) : InstantaneaSeguridad
   ~evaluar(estado : InstantaneaSeguridad, huella : String, rol : Rol, permisos : Set<PermisoFuncional>, ahoraNanos : long) : DecisionAdmision
   ~sinSesionesDeUsuario(origen : InstantaneaSeguridad, idUsuario : String) : Map<String, Sesion>
   ~sinSesionesDeRol(origen : InstantaneaSeguridad, rol : Rol) : Map<String, Sesion>
@@ -381,8 +384,12 @@ critical Monitor compartido
   else Petición admitida
     Ses --> S : principal verificado
     S -> S : validar forma, objetivo, autoprotección y elegibilidad
-    alt Rechazo, SIN_CAMBIO o revisión en conflicto
-      S -> S : producir resultado o error
+    alt Rechazo o revisión en conflicto
+      S -> S : producir error sin publicar
+    else SIN_CAMBIO
+      S -> Ses : renovar actor sobre instantánea vigente
+      S -> E : devolver plan con los mismos privilegios
+      E -> E : publicar solo actividad
     else Puede cambiar
       S -> R : preparar instantánea candidata de privilegios
       S -> S : verificar invariantes y último administrador
@@ -393,6 +400,7 @@ critical Monitor compartido
       end
       alt Preparación e invariantes correctas
         S -> S : preparar DTO, resultado y candidato compuesto inmutable
+        S -> Ses : renovar actor sobre candidato filtrado
         S -> E : devolver plan de cambio completo
         E -> E : publicar instantánea única
         note right of E

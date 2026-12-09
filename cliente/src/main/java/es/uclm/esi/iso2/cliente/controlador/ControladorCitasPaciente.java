@@ -17,6 +17,8 @@ import es.uclm.esi.iso2.cliente.modelo.SesionUsuario;
 import es.uclm.esi.iso2.cliente.vista.VistaCitasPaciente;
 import es.uclm.esi.iso2.contratos.CitaPacienteDto;
 import es.uclm.esi.iso2.contratos.CitasPaciente;
+import es.uclm.esi.iso2.contratos.CodigoErrorAccesoCitas;
+import es.uclm.esi.iso2.contratos.ErrorAccesoCitas;
 import es.uclm.esi.iso2.contratos.Rol;
 
 public final class ControladorCitasPaciente {
@@ -30,6 +32,7 @@ public final class ControladorCitasPaciente {
     private Trabajo enCurso;
     private Object dialogo;
     private boolean actualizado;
+    private SesionUsuario gestionDenegadaPara;
     private boolean iniciado;
 
     public ControladorCitasPaciente(VistaCitasPaciente vista, Supplier<Optional<SesionUsuario>> sesionActual,
@@ -74,6 +77,9 @@ public final class ControladorCitasPaciente {
         activo = null;
         dialogo = null;
         actualizado = false;
+        if (!mismaSesion(gestionDenegadaPara)) {
+            gestionDenegadaPara = null;
+        }
         estado.limpiar();
         vista.limpiar();
         actualizarControles();
@@ -88,7 +94,8 @@ public final class ControladorCitasPaciente {
     private void actuar(Accion accion) {
         Contexto contexto = activo;
         CitaPacienteDto cita = estado.seleccionada().orElse(null);
-        if (!vigente(contexto) || !actualizado || ocupado() || dialogo != null || !accion.disponiblePara(cita)) {
+        if (!vigente(contexto) || !actualizado || gestionDenegadaPara == contexto.sesion()
+                || ocupado() || dialogo != null || !accion.disponiblePara(cita)) {
             return;
         }
 
@@ -154,8 +161,12 @@ public final class ControladorCitasPaciente {
                 }
                 enCurso = null;
                 if (!vigente(trabajo.contexto())) {
-                    if (vigente(activo) && activo.sesion() == trabajo.contexto().sesion()) {
-                        consultar();
+                    if (mismaSesion(trabajo.contexto().sesion())) {
+                        conservarDenegacionDeGestion();
+                        if (vigente(activo)) {
+                            consultar();
+                            actualizarControles();
+                        }
                     }
                     return;
                 }
@@ -170,12 +181,33 @@ public final class ControladorCitasPaciente {
                     actualizarControles();
                 }
             }
+
+            private void conservarDenegacionDeGestion() {
+                if (accion == null) {
+                    return;
+                }
+                try {
+                    // done() se ejecuta en el EDT una vez finalizado el trabajo.
+                    get();
+                } catch (ExecutionException fallo) {
+                    if (fallo.getCause() instanceof ErrorAccesoCitas acceso
+                            && acceso.codigo() == CodigoErrorAccesoCitas.ACCESO_DENEGADO) {
+                        gestionDenegadaPara = trabajo.contexto().sesion();
+                    }
+                } catch (InterruptedException fallo) {
+                    Thread.currentThread().interrupt();
+                }
+            }
         }.execute();
     }
 
     private void aplicar(Resultado resultado, Contexto contexto, Accion accion) {
         boolean aplicada = Boolean.TRUE.equals(resultado.aplicada());
         String mensajeEscritura = aplicada ? mensajeAplicada(accion) : "La operación ya no está disponible.";
+        if (resultado.falloRefresco() instanceof ErrorAccesoCitas acceso) {
+            atenderAcceso(acceso, contexto, true, aplicada, mensajeEscritura + " ");
+            return;
+        }
         if (resultado.falloRefresco() instanceof SecurityException) {
             accesoTerminado.accept(contexto.sesion(), aplicada);
             return;
@@ -207,7 +239,9 @@ public final class ControladorCitasPaciente {
 
     private void informarFallo(Throwable fallo, Contexto contexto, Accion accion) {
         actualizado = false;
-        if (fallo instanceof SecurityException) {
+        if (fallo instanceof ErrorAccesoCitas acceso) {
+            atenderAcceso(acceso, contexto, accion == null, false, "");
+        } else if (fallo instanceof SecurityException) {
             accesoTerminado.accept(contexto.sesion(), false);
         } else if (fallo instanceof IllegalArgumentException) {
             vista.mostrarMensaje("La entrada o la acción no es válida. Pulse Actualizar.", true);
@@ -218,8 +252,29 @@ public final class ControladorCitasPaciente {
         }
     }
 
+    private void atenderAcceso(ErrorAccesoCitas error, Contexto contexto, boolean consulta,
+            boolean aplicada, String prefijo) {
+        if (error.codigo() == CodigoErrorAccesoCitas.SESION_INVALIDA) {
+            accesoTerminado.accept(contexto.sesion(), aplicada);
+            return;
+        }
+        if (consulta) {
+            actualizado = false;
+            estado.limpiar();
+            vista.limpiar();
+            vista.mostrarMensaje(prefijo + "No tiene autorización para consultar sus citas.", true);
+        } else {
+            gestionDenegadaPara = contexto.sesion();
+            vista.mostrarMensaje("No tiene autorización para gestionar sus citas.", true);
+        }
+    }
+
     private boolean vigente(Contexto contexto) {
-        return contexto != null && activo == contexto && sesionActual.get().orElse(null) == contexto.sesion();
+        return contexto != null && activo == contexto && mismaSesion(contexto.sesion());
+    }
+
+    private boolean mismaSesion(SesionUsuario usuario) {
+        return usuario != null && sesionActual.get().orElse(null) == usuario;
     }
 
     private boolean ocupado() {
@@ -228,7 +283,8 @@ public final class ControladorCitasPaciente {
 
     private void actualizarControles() {
         boolean disponible = vigente(activo) && !ocupado() && dialogo == null;
-        CitaPacienteDto cita = disponible && actualizado ? estado.seleccionada().orElse(null) : null;
+        CitaPacienteDto cita = disponible && actualizado && gestionDenegadaPara != activo.sesion()
+                ? estado.seleccionada().orElse(null) : null;
         vista.actualizarControles(disponible, Accion.CONFIRMAR.disponiblePara(cita),
                 Accion.SOLICITAR_CAMBIO.disponiblePara(cita), Accion.CANCELAR.disponiblePara(cita));
     }
