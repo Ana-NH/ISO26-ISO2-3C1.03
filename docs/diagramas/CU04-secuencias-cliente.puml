@@ -1,0 +1,332 @@
+@startuml CU04-cliente-acceso
+
+title CU04 - Acceso y consulta inicial
+
+actor Paciente
+participant NavegadorAplicacion as Navegador
+participant ControladorAutenticacion as Autenticacion
+participant ControladorIncidenciasEncuestasPaciente as Controlador
+participant VistaIncidenciasEncuestasPaciente as Vista
+participant EstadoIncidenciasEncuestasPaciente as Modelo
+participant SwingWorker as Worker
+participant IncidenciasEncuestasPaciente as Contrato
+
+Paciente -> Navegador : Acceder a incidencias y encuestas
+Navegador -> Autenticacion : Comprobar sesión y contrato
+
+alt Paciente autenticado con contrato disponible
+
+    Navegador -> Controlador : activar()
+    Controlador -> Controlador : desactivar()
+    Controlador -> Modelo : limpiar()
+    Controlador -> Vista : limpiar()
+
+    alt Existe una operación pendiente de la misma sesión
+
+        Controlador -> Vista : habilitarControles(false, false)
+        Controlador -> Vista : Mostrar mensaje de espera
+
+    else No existe una operación pendiente
+
+        Controlador -> Modelo : cambiarFase(CARGANDO)
+        Controlador -> Vista : habilitarControles(false, false)
+        Controlador -> Worker : execute()
+
+        Worker -> Contrato : consultarIncidencias()
+        Contrato --> Worker : List<IncidenciaDto>
+
+        Worker -> Contrato : consultarEncuestas()
+        Contrato --> Worker : List<EncuestaSatisfaccionDto>
+
+        Worker -> Controlador : done() en EDT
+        Controlador -> Controlador : liberarOperacion(contexto)
+
+        alt Activación y sesión vigentes
+
+            Controlador -> Modelo : establecerIncidencias(incidencias)
+            Controlador -> Modelo : establecerEncuestas(encuestas)
+            Controlador -> Controlador : listadosActualizados = true
+            Controlador -> Modelo : cambiarFase(LISTO)
+            Controlador -> Vista : presentarIncidencias(incidencias)
+            Controlador -> Vista : presentarEncuestas(encuestas)
+            Controlador -> Vista : habilitarControles(true, true)
+
+        else Activación o sesión obsoleta
+
+            Controlador -> Controlador : Descartar resultado
+            Controlador -> Controlador : reanudarConsulta(contexto)
+
+        end
+
+    end
+
+else Acceso no autorizado
+
+    Navegador -> Navegador : No permitir acceso al CU04
+
+end
+
+@enduml
+
+
+@startuml CU04-cliente-incidencia
+
+title CU04 - Registrar una incidencia
+
+actor Paciente
+participant VistaIncidenciasEncuestasPaciente as Vista
+participant ControladorIncidenciasEncuestasPaciente as Controlador
+participant EstadoIncidenciasEncuestasPaciente as Modelo
+participant SwingWorker as Worker
+participant IncidenciasEncuestasPaciente as Contrato
+
+Paciente -> Vista : Introducir descripción
+Paciente -> Vista : Pulsar Registrar incidencia
+Vista -> Controlador : registrarIncidencia()
+
+alt Sesión vigente, listados actualizados y sin operación pendiente
+
+    Controlador -> Vista : descripcionIntroducida()
+    Vista --> Controlador : descripcion
+
+    alt Descripción vacía o en blanco
+
+        Controlador -> Modelo : cambiarFase(ERROR)
+        Controlador -> Vista : Mostrar error de validación
+
+    else Descripción válida
+
+        Controlador -> Controlador : Registrar operación pendiente
+        Controlador -> Modelo : cambiarFase(REGISTRANDO_INCIDENCIA)
+        Controlador -> Vista : habilitarControles(false, false)
+        Controlador -> Worker : execute()
+
+        Worker -> Contrato : registrarIncidencia(descripcion)
+        Contrato --> Worker : IncidenciaDto
+
+        Worker -> Controlador : done() en EDT
+        Controlador -> Controlador : liberarOperacion(contexto)
+
+        alt Activación y sesión vigentes
+
+            Controlador -> Modelo : agregarIncidencia(incidencia)
+            Controlador -> Modelo : cambiarFase(LISTO)
+            Controlador -> Vista : limpiarFormularioIncidencia()
+            Controlador -> Vista : presentarIncidencias(incidencias)
+            Controlador -> Vista : habilitarControles(true, true)
+            Controlador -> Vista : Mostrar confirmación
+
+        else Activación o sesión obsoleta
+
+            Controlador -> Controlador : Descartar resultado
+            Controlador -> Controlador : reanudarConsulta(contexto)
+
+        end
+
+    end
+
+else Operación no permitida
+
+    Controlador -> Controlador : No iniciar el registro
+
+end
+
+@enduml
+
+
+@startuml CU04-cliente-encuesta
+
+title CU04 - Completar una encuesta de satisfacción
+
+actor Paciente
+participant VistaIncidenciasEncuestasPaciente as Vista
+participant ControladorIncidenciasEncuestasPaciente as Controlador
+participant EstadoIncidenciasEncuestasPaciente as Modelo
+participant SwingWorker as Worker
+participant IncidenciasEncuestasPaciente as Contrato
+
+Paciente -> Vista : Seleccionar puntuación
+Paciente -> Vista : Introducir comentario opcional
+Paciente -> Vista : Pulsar Enviar encuesta
+
+Vista -> Controlador : registrarEncuesta()
+
+alt Sesión vigente, listados actualizados y sin operación pendiente
+
+    Controlador -> Vista : puntuacionIntroducida()
+    Vista --> Controlador : puntuacion
+    Controlador -> Vista : comentarioIntroducido()
+    Vista --> Controlador : comentario
+
+    alt Puntuación no válida
+
+        Controlador -> Modelo : cambiarFase(ERROR)
+        Controlador -> Vista : Mostrar error de validación
+
+    else Puntuación entre 1 y 5
+
+        Controlador -> Controlador : Registrar operación pendiente
+        Controlador -> Modelo : cambiarFase(REGISTRANDO_ENCUESTA)
+        Controlador -> Vista : habilitarControles(false, false)
+        Controlador -> Worker : execute()
+
+        Worker -> Contrato : registrarEncuesta(puntuacion, comentario)
+        Contrato --> Worker : EncuestaSatisfaccionDto
+
+        Worker -> Controlador : done() en EDT
+        Controlador -> Controlador : liberarOperacion(contexto)
+
+        alt Activación y sesión vigentes
+
+            Controlador -> Modelo : agregarEncuesta(encuesta)
+            Controlador -> Modelo : cambiarFase(LISTO)
+            Controlador -> Vista : limpiarFormularioEncuesta()
+            Controlador -> Vista : presentarEncuestas(encuestas)
+            Controlador -> Vista : habilitarControles(true, true)
+            Controlador -> Vista : Mostrar confirmación
+
+        else Activación o sesión obsoleta
+
+            Controlador -> Controlador : Descartar resultado
+            Controlador -> Controlador : reanudarConsulta(contexto)
+
+        end
+
+    end
+
+else Operación no permitida
+
+    Controlador -> Controlador : No iniciar el registro
+
+end
+
+@enduml
+
+
+@startuml CU04-cliente-errores
+
+title CU04 - Tratamiento de errores
+
+actor Paciente
+participant VistaIncidenciasEncuestasPaciente as Vista
+participant ControladorIncidenciasEncuestasPaciente as Controlador
+participant EstadoIncidenciasEncuestasPaciente as Modelo
+participant SwingWorker as Worker
+participant IncidenciasEncuestasPaciente as Contrato
+participant ControladorAutenticacion as Autenticacion
+
+Paciente -> Vista : Solicitar operación
+Vista -> Controlador : Ejecutar acción
+Controlador -> Worker : execute()
+Worker -> Contrato : Operación solicitada
+Contrato --> Worker : Excepción
+Worker -> Controlador : done() en EDT
+Controlador -> Controlador : liberarOperacion(contexto)
+
+alt SecurityException
+
+    alt Misma sesión
+
+        Controlador -> Controlador : desactivar()
+        Controlador -> Modelo : limpiar()
+        Controlador -> Vista : limpiar()
+        Controlador -> Autenticacion : accesoAutenticadoTerminado(sesion, false)
+        Autenticacion -> Autenticacion : Cerrar y revocar sesión
+
+    else Sesión anterior
+
+        Controlador -> Controlador : Descartar error obsoleto
+
+    end
+
+else Activación obsoleta
+
+    Controlador -> Controlador : reanudarConsulta(contexto)
+
+else IllegalArgumentException
+
+    Controlador -> Modelo : cambiarFase(ERROR)
+    Controlador -> Vista : Mostrar error de validación
+    Controlador -> Vista : habilitarControles(true, listadosActualizados)
+
+else Error técnico
+
+    Controlador -> Controlador : listadosActualizados = false
+    Controlador -> Modelo : cambiarFase(ERROR)
+    Controlador -> Vista : Mostrar error técnico
+    Controlador -> Vista : habilitarControles(true, false)
+
+    note right of Vista
+        Se conserva el formulario.
+        No se repite automáticamente el envío.
+        Se requiere actualizar antes de registrar.
+    end note
+
+end
+
+@enduml
+
+
+@startuml CU04-cliente-desactivacion
+
+title CU04 - Desactivación y protección de datos
+
+actor Paciente
+participant NavegadorAplicacion as Navegador
+participant ControladorIncidenciasEncuestasPaciente as Controlador
+participant EstadoIncidenciasEncuestasPaciente as Modelo
+participant VistaIncidenciasEncuestasPaciente as Vista
+participant SwingWorker as Worker
+
+Paciente -> Navegador : Volver o cerrar sesión
+Navegador -> Controlador : desactivar()
+Controlador -> Controlador : Invalidar activación
+Controlador -> Modelo : limpiar()
+Controlador -> Vista : limpiar()
+
+opt Existía una operación pendiente
+
+    note right of Controlador
+        La operación no se considera cancelada.
+        Se descartan sus datos si la activación
+        deja de estar vigente.
+    end note
+
+    opt Regreso antes de finalizar la operación
+
+        Paciente -> Navegador : Acceder nuevamente al CU04
+        Navegador -> Controlador : activar()
+
+        alt Misma sesión con operación pendiente
+
+            Controlador -> Vista : habilitarControles(false, false)
+            Controlador -> Vista : Mostrar mensaje de espera
+
+        end
+
+    end
+
+    Worker -> Controlador : done() en EDT
+    Controlador -> Controlador : liberarOperacion(contexto)
+
+    alt Misma sesión con nueva activación
+
+        Controlador -> Controlador : Descartar resultado anterior
+        Controlador -> Controlador : reanudarConsulta(contexto)
+        Controlador -> Controlador : actualizar()
+
+    else Sesión anterior o pantalla desactivada
+
+        Controlador -> Controlador : Descartar datos obsoletos
+
+    end
+
+end
+
+note bottom of Controlador
+    Una denegación de autorización de la sesión
+    vigente se comunica a autenticación,
+    aunque haya cambiado la activación.
+end note
+
+@enduml

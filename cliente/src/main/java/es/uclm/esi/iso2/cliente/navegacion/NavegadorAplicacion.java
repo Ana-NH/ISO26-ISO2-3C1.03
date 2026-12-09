@@ -31,6 +31,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_CITAS_PACIENTE = "citas-paciente";
     private static final String TARJETA_NOTIFICACIONES_PACIENTE = "notificaciones-paciente";
     private static final String TARJETA_SEGUIMIENTOS_PACIENTE = "seguimientos-paciente";
+    private static final String TARJETA_INCIDENCIAS_ENCUESTAS = "incidencias-encuestas-paciente";
     private static final String TARJETA_HISTORIAL_PRUEBAS = "historial-pruebas-paciente";
     private static final String TARJETA_CONFIGURACION_PARAMETROS = "configuracion-parametros";
     private static final String TARJETA_GESTION_INTEGRACIONES = "gestion-integraciones";
@@ -62,6 +63,8 @@ public class NavegadorAplicacion {
     private Runnable actualizarOpcionNotificaciones;
     private Runnable alSalirSeguimientosPaciente;
     private Runnable actualizarOpcionSeguimientos;
+    private Runnable alSalirIncidenciasEncuestas;
+    private Runnable actualizarOpcionIncidenciasEncuestas;
     private Runnable alSalirHistorialPruebas;
     private Runnable alSalirConfiguracionParametros;
     private Runnable alSalirGestionIntegraciones;
@@ -201,6 +204,23 @@ public class NavegadorAplicacion {
 
         actualizarOpcionSeguimientos = agregarTarjetaConsultaPaciente(TARJETA_SEGUIMIENTOS_PACIENTE,
                 "Seguimientos", vista, accesoPaciente, alEntrar, cerrarSesion);
+    }
+
+    /** Registra en el EDT la pantalla CU04 con el cierre de sesión común. */
+    public void registrarIncidenciasEncuestasPaciente(JPanel vista, BooleanSupplier accesoPaciente,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirIncidenciasEncuestas != null) {
+            throw new IllegalStateException("Incidencias y encuestas ya está registrada");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(accesoPaciente);
+        Objects.requireNonNull(alEntrar);
+        Objects.requireNonNull(cerrarSesion);
+        alSalirIncidenciasEncuestas = Objects.requireNonNull(alSalir);
+
+        actualizarOpcionIncidenciasEncuestas = agregarTarjetaConsultaPaciente(
+                TARJETA_INCIDENCIAS_ENCUESTAS,
+                "Incidencias y encuestas", vista, accesoPaciente, alEntrar, cerrarSesion);
     }
 
     private Runnable agregarTarjetaConsultaPaciente(String nombreTarjeta, String titulo, JPanel vista,
@@ -682,6 +702,10 @@ public class NavegadorAplicacion {
                 && !TARJETA_SEGUIMIENTOS_PACIENTE.equals(nombreTarjeta)) {
             alSalirSeguimientosPaciente.run();
         }
+        if (TARJETA_INCIDENCIAS_ENCUESTAS.equals(tarjetaActual)
+                && !TARJETA_INCIDENCIAS_ENCUESTAS.equals(nombreTarjeta)) {
+            alSalirIncidenciasEncuestas.run();
+        }
         if (TARJETA_HISTORIAL_PRUEBAS.equals(tarjetaActual)
                 && !TARJETA_HISTORIAL_PRUEBAS.equals(nombreTarjeta)) {
             alSalirHistorialPruebas.run();
@@ -736,6 +760,9 @@ public class NavegadorAplicacion {
         }
         if (actualizarOpcionSeguimientos != null) {
             actualizarOpcionSeguimientos.run();
+        }
+        if (actualizarOpcionIncidenciasEncuestas != null) {
+            actualizarOpcionIncidenciasEncuestas.run();
         }
         if (actualizarOpcionListasEspera != null) {
             actualizarOpcionListasEspera.run();
