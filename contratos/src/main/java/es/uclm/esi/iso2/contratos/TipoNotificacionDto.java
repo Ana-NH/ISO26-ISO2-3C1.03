@@ -1,6 +1,6 @@
-package es.uclm.esi.iso2;
+package es.uclm.esi.iso2.contratos;
 
-public enum TipoNotificacion {
+public enum TipoNotificacionDto {
     RECORDATORIO_CITA,
     PREPARACION_PREVIA,
     DISPONIBILIDAD_INFORME

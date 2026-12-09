@@ -1,0 +1,126 @@
+
+@startuml CU04_registrar_incidencia
+title CU04 · Registro de una incidencia
+
+actor Paciente
+participant "Adaptador CU04" as A
+participant ServicioSesiones as SS
+participant "Servicio CU04" as S
+participant "Repositorio de incidencias" as R
+
+Paciente -> A : registrarIncidencia(descripcion)
+A -> SS : admitirPaciente(referenciaSesion)
+SS --> A : principal paciente
+
+A -> S : registrarIncidencia(dni, descripcion)
+S -> S : validar DNI y descripcion
+
+alt datos validos
+    S -> R : siguienteIdentificador()
+    R --> S : identificador unico
+    S -> S : obtener fecha mediante Clock
+    S -> S : crear incidencia ABIERTA
+    S -> R : guardar(incidencia)
+    R --> S : incidencia registrada
+    S --> A : incidencia
+    A -> A : convertir a IncidenciaDto
+    A --> Paciente : incidencia registrada
+else datos incorrectos
+    S --> A : IllegalArgumentException
+    A --> Paciente : error de validacion
+end
+
+@enduml
+
+
+@startuml CU04_registrar_encuesta
+title CU04 · Registro de una encuesta
+
+actor Paciente
+participant "Adaptador CU04" as A
+participant ServicioSesiones as SS
+participant "Servicio CU04" as S
+participant "Repositorio de encuestas" as R
+
+Paciente -> A : registrarEncuesta(puntuacion, comentario)
+A -> SS : admitirPaciente(referenciaSesion)
+SS --> A : principal paciente
+
+A -> S : registrarEncuesta(dni, puntuacion, comentario)
+S -> S : validar DNI, puntuacion y comentario
+
+alt datos validos
+    S -> R : siguienteIdentificador()
+    R --> S : identificador unico
+    S -> S : obtener fecha mediante Clock
+    S -> S : crear encuesta
+    S -> R : guardar(encuesta)
+    R --> S : encuesta registrada
+    S --> A : encuesta
+    A -> A : convertir a EncuestaSatisfaccionDto
+    A --> Paciente : encuesta registrada
+else datos incorrectos
+    S --> A : IllegalArgumentException
+    A --> Paciente : error de validacion
+end
+
+@enduml
+
+
+@startuml CU04_consultar_registros
+title CU04 · Consulta de registros propios
+
+actor Paciente
+participant "Adaptador CU04" as A
+participant ServicioSesiones as SS
+participant "Servicio CU04" as S
+participant "Repositorio de incidencias" as RI
+participant "Repositorio de encuestas" as RE
+
+Paciente -> A : consultarIncidencias() o consultarEncuestas()
+A -> SS : admitirPaciente(referenciaSesion)
+SS --> A : principal paciente
+
+alt consulta de incidencias
+    A -> S : consultarIncidencias(dni)
+    S -> RI : consultarPorPaciente(dni)
+    RI --> S : incidencias propias
+    S --> A : lista de incidencias
+    A -> A : convertir a DTO
+else consulta de encuestas
+    A -> S : consultarEncuestas(dni)
+    S -> RE : consultarPorPaciente(dni)
+    RE --> S : encuestas propias
+    S --> A : lista de encuestas
+    A -> A : convertir a DTO
+end
+
+A --> Paciente : lista inmutable, vacia si no hay registros
+
+@enduml
+
+
+@startuml CU04_autorizacion
+title CU04 · Rechazo de operaciones no autorizadas
+
+actor Solicitante
+participant "Adaptador CU04" as A
+participant ServicioSesiones as SS
+
+Solicitante -> A : solicitar operacion CU04
+A -> SS : admitirPaciente(referenciaSesion)
+
+note right of SS
+    Sesion inexistente, caducada,
+    revocada o rol distinto de PACIENTE.
+end note
+
+SS --> A : Optional.empty()
+A --> Solicitante : SecurityException
+
+note over A
+    No se ejecuta el servicio.
+    No se consultan ni modifican datos.
+end note
+
+@enduml

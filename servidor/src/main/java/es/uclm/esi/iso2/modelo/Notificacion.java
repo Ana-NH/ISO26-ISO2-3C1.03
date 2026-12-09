@@ -1,4 +1,4 @@
-package es.uclm.esi.iso2;
+package es.uclm.esi.iso2.modelo;
 
 import java.time.LocalDateTime;
 import java.util.Objects;

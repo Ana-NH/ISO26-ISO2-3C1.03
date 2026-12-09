@@ -13,6 +13,8 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 import es.uclm.esi.iso2.cliente.controlador.ControladorAutenticacion;
+import es.uclm.esi.iso2.cliente.controlador.ControladorIncidenciasEncuestasPaciente;
+import es.uclm.esi.iso2.cliente.controlador.ControladorConsultaSeguimientoPaciente;
 import es.uclm.esi.iso2.cliente.controlador.ControladorConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.cliente.controlador.ControladorCitasPaciente;
 import es.uclm.esi.iso2.cliente.controlador.ControladorConfiguracionParametros;
@@ -20,6 +22,7 @@ import es.uclm.esi.iso2.cliente.controlador.ControladorGestionCitasAdministrativ
 import es.uclm.esi.iso2.cliente.controlador.ControladorGestionIntegraciones;
 import es.uclm.esi.iso2.cliente.controlador.ControladorGestionListasEspera;
 import es.uclm.esi.iso2.cliente.controlador.ControladorGestionPacientes;
+import es.uclm.esi.iso2.cliente.controlador.ControladorNotificacionesPaciente;
 import es.uclm.esi.iso2.cliente.controlador.ControladorRealizacionPruebas;
 import es.uclm.esi.iso2.cliente.controlador.ControladorInformesImagenes;
 import es.uclm.esi.iso2.cliente.modelo.DecodificadorImagenDicom;
@@ -34,6 +37,9 @@ import es.uclm.esi.iso2.cliente.vista.VistaGestionIntegraciones;
 import es.uclm.esi.iso2.cliente.vista.VistaGestionListasEspera;
 import es.uclm.esi.iso2.cliente.vista.VistaGestionPacientes;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
+import es.uclm.esi.iso2.cliente.vista.VistaIncidenciasEncuestasPaciente;
+import es.uclm.esi.iso2.cliente.vista.VistaNotificacionesPaciente;
+import es.uclm.esi.iso2.cliente.vista.VistaConsultaSeguimientoPaciente;
 import es.uclm.esi.iso2.cliente.vista.VistaConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.cliente.vista.VistaRealizacionPruebas;
 import es.uclm.esi.iso2.cliente.vista.VistaInformesImagenes;
@@ -41,8 +47,10 @@ import es.uclm.esi.iso2.cliente.vista.VistaSeguimientoPeriodico;
 import es.uclm.esi.iso2.cliente.vista.VistaSolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.contratos.AutenticacionSSO;
 import es.uclm.esi.iso2.contratos.CitasPaciente;
+import es.uclm.esi.iso2.contratos.ConsultaSeguimientoPaciente;
 import es.uclm.esi.iso2.contratos.ConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.contratos.GestionSesiones;
+import es.uclm.esi.iso2.contratos.IncidenciasEncuestasPaciente;
 import es.uclm.esi.iso2.contratos.GestionCitasAdministrativas;
 import es.uclm.esi.iso2.contratos.GestionIntegraciones;
 import es.uclm.esi.iso2.contratos.GestionListasEspera;
@@ -51,6 +59,7 @@ import es.uclm.esi.iso2.contratos.GestionParametrosSistema;
 import es.uclm.esi.iso2.contratos.GestionRealizacionPruebas;
 import es.uclm.esi.iso2.contratos.GestionInformesImagenes;
 import es.uclm.esi.iso2.contratos.GestionSeguimientoPeriodico;
+import es.uclm.esi.iso2.contratos.NotificacionesPaciente;
 import es.uclm.esi.iso2.contratos.Rol;
 import es.uclm.esi.iso2.contratos.SolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.cliente.controlador.ControladorGestionAgendas;
@@ -73,6 +82,9 @@ public class AplicacionCliente {
         private final Function<String, GestionRealizacionPruebas> vincularRealizacion;
         private final Function<String, GestionInformesImagenes> vincularInformes;
         private final Function<String, ConsultaSolicitudesAgendas> vincularConsulta;
+        private final Function<String, NotificacionesPaciente> vincularNotificaciones;
+        private final Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento;
+        private final Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas;
 
         public AplicacionCliente(AutenticacionSSO autenticacion) {
                 this(exigirAutenticacion(autenticacion), null, null, null, null);
@@ -129,7 +141,7 @@ public class AplicacionCliente {
                         GestionAgendas gestionAgendas,
                         GestionCitasAdministrativas gestionCitas) {
                 this(autenticacion, gestionPacientes, gestionParametros, solicitudes, gestionIntegraciones,
-                                gestionAgendas, gestionCitas, null, null, null, null, null, null, null);
+                                gestionAgendas, gestionCitas, null, null, null, null, null, null, null, null, null);
         }
 
         private AplicacionCliente(AutenticacionSSO autenticacion,
@@ -141,7 +153,30 @@ public class AplicacionCliente {
                         Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
                         Function<String, GestionRealizacionPruebas> vincularRealizacion,
                         Function<String, GestionInformesImagenes> vincularInformes,
-                        Function<String, ConsultaSolicitudesAgendas> vincularConsulta) {
+                        Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+                        Function<String, NotificacionesPaciente> vincularNotificaciones,
+                        Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento) {
+                this(autenticacion, gestionPacientes, gestionParametros, solicitudes,
+                                gestionIntegraciones, gestionAgendas, gestionCitas,
+                                sesiones, vincularCitas, vincularListasEspera,
+                                vincularSeguimiento, vincularRealizacion, vincularInformes,
+                                vincularConsulta, vincularNotificaciones,
+                                vincularConsultaSeguimiento, null);
+        }
+
+        private AplicacionCliente(AutenticacionSSO autenticacion,
+                        GestionPacientes gestionPacientes, GestionParametrosSistema gestionParametros,
+                        SolicitudPruebaDiagnostica solicitudes, GestionIntegraciones gestionIntegraciones,
+                        GestionAgendas gestionAgendas, GestionCitasAdministrativas gestionCitas,
+                        GestionSesiones sesiones, Function<String, CitasPaciente> vincularCitas,
+                        Function<String, GestionListasEspera> vincularListasEspera,
+                        Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+                        Function<String, GestionRealizacionPruebas> vincularRealizacion,
+                        Function<String, GestionInformesImagenes> vincularInformes,
+                        Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+                        Function<String, NotificacionesPaciente> vincularNotificaciones,
+                        Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
+                        Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas) {
                 this.autenticacion = autenticacion;
                 this.gestionPacientes = gestionPacientes;
                 this.gestionParametros = gestionParametros;
@@ -156,6 +191,9 @@ public class AplicacionCliente {
                 this.vincularRealizacion = vincularRealizacion;
                 this.vincularInformes = vincularInformes;
                 this.vincularConsulta = vincularConsulta;
+                this.vincularNotificaciones = vincularNotificaciones;
+                this.vincularConsultaSeguimiento = vincularConsultaSeguimiento;
+                this.vincularIncidenciasEncuestas = vincularIncidenciasEncuestas;
         }
 
         public static AplicacionCliente conSolicitudesMedico(
@@ -332,10 +370,88 @@ public class AplicacionCliente {
                         Function<String, GestionRealizacionPruebas> vincularRealizacion,
                         Function<String, GestionInformesImagenes> vincularInformes,
                         Function<String, ConsultaSolicitudesAgendas> vincularConsulta) {
+                return conCitasPaciente(sesiones, vincularCitas, gestionCitas, solicitudes, pacientes, agendas,
+                                parametros, integraciones, vincularListasEspera, vincularSeguimiento,
+                                vincularRealizacion, vincularInformes, vincularConsulta, null);
+        }
+
+        /** El enlace de notificaciones habilita CU02 en la composición autenticada. */
+        public static AplicacionCliente conCitasPaciente(GestionSesiones sesiones,
+                        Function<String, CitasPaciente> vincularCitas, GestionCitasAdministrativas gestionCitas,
+                        SolicitudPruebaDiagnostica solicitudes, GestionPacientes pacientes, GestionAgendas agendas,
+                        GestionParametrosSistema parametros, GestionIntegraciones integraciones,
+                        Function<String, GestionListasEspera> vincularListasEspera,
+                        Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+                        Function<String, GestionRealizacionPruebas> vincularRealizacion,
+                        Function<String, GestionInformesImagenes> vincularInformes,
+                        Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+                        Function<String, NotificacionesPaciente> vincularNotificaciones) {
+                return conCitasPaciente(sesiones, vincularCitas, gestionCitas, solicitudes, pacientes, agendas,
+                                parametros, integraciones, vincularListasEspera, vincularSeguimiento,
+                                vincularRealizacion, vincularInformes, vincularConsulta, vincularNotificaciones, null);
+        }
+
+        /** El proveedor de consulta habilita CU05 en la composición autenticada. */
+        public static AplicacionCliente conCitasPaciente(GestionSesiones sesiones,
+                        Function<String, CitasPaciente> vincularCitas, GestionCitasAdministrativas gestionCitas,
+                        SolicitudPruebaDiagnostica solicitudes, GestionPacientes pacientes, GestionAgendas agendas,
+                        GestionParametrosSistema parametros, GestionIntegraciones integraciones,
+                        Function<String, GestionListasEspera> vincularListasEspera,
+                        Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+                        Function<String, GestionRealizacionPruebas> vincularRealizacion,
+                        Function<String, GestionInformesImagenes> vincularInformes,
+                        Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+                        Function<String, NotificacionesPaciente> vincularNotificaciones,
+                        Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento) {
                 return new AplicacionCliente(null, pacientes, parametros, solicitudes, integraciones,
                                 agendas, gestionCitas, Objects.requireNonNull(sesiones),
                                 Objects.requireNonNull(vincularCitas), vincularListasEspera, vincularSeguimiento,
-                                vincularRealizacion, vincularInformes, vincularConsulta);
+                                vincularRealizacion, vincularInformes, vincularConsulta, vincularNotificaciones,
+                                vincularConsultaSeguimiento);
+        }
+
+        /** El proveedor de incidencias y encuestas habilita CU04 en la composición autenticada. */
+        public static AplicacionCliente conCitasPaciente(GestionSesiones sesiones,
+                        Function<String, CitasPaciente> vincularCitas, GestionCitasAdministrativas gestionCitas,
+                        SolicitudPruebaDiagnostica solicitudes, GestionPacientes pacientes, GestionAgendas agendas,
+                        GestionParametrosSistema parametros, GestionIntegraciones integraciones,
+                        Function<String, GestionListasEspera> vincularListasEspera,
+                        Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+                        Function<String, GestionRealizacionPruebas> vincularRealizacion,
+                        Function<String, GestionInformesImagenes> vincularInformes,
+                        Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+                        Function<String, NotificacionesPaciente> vincularNotificaciones,
+                        Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
+                        Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas) {
+                return new AplicacionCliente(null, pacientes, parametros, solicitudes, integraciones,
+                                agendas, gestionCitas, Objects.requireNonNull(sesiones),
+                                Objects.requireNonNull(vincularCitas), vincularListasEspera, vincularSeguimiento,
+                                vincularRealizacion, vincularInformes, vincularConsulta, vincularNotificaciones,
+                                vincularConsultaSeguimiento, vincularIncidenciasEncuestas);
+        }
+
+        /** Compone CU02 con el inicio de sesión y la navegación comunes. */
+        public static AplicacionCliente conNotificacionesPaciente(GestionSesiones sesiones,
+                        Function<String, NotificacionesPaciente> vincularNotificaciones) {
+                return new AplicacionCliente(null, null, null, null, null, null, null,
+                                Objects.requireNonNull(sesiones), null, null, null, null, null, null,
+                                Objects.requireNonNull(vincularNotificaciones), null);
+        }
+
+        /** Compone CU05 con el inicio de sesión y la navegación comunes. */
+        public static AplicacionCliente conConsultaSeguimientoPaciente(GestionSesiones sesiones,
+                        Function<String, ConsultaSeguimientoPaciente> proveedor) {
+                return new AplicacionCliente(null, null, null, null, null, null, null,
+                                Objects.requireNonNull(sesiones), null, null, null, null, null, null,
+                                null, Objects.requireNonNull(proveedor));
+        }
+
+        /** Compone CU04 con el inicio de sesión y la navegación comunes. */
+        public static AplicacionCliente conIncidenciasEncuestasPaciente(GestionSesiones sesiones,
+                        Function<String, IncidenciasEncuestasPaciente> proveedor) {
+                return new AplicacionCliente(null, null, null, null, null, null, null,
+                                Objects.requireNonNull(sesiones), null, null, null, null, null, null,
+                                null, null, Objects.requireNonNull(proveedor));
         }
 
         private static AutenticacionSSO exigirAutenticacion(AutenticacionSSO autenticacion) {
@@ -378,7 +494,8 @@ public class AplicacionCliente {
                                 ? new ControladorAutenticacion(autenticacion, vistaInicioSesion, navegador)
                                 : new ControladorAutenticacion(sesiones, vincularCitas, vincularListasEspera,
                                                 vincularSeguimiento, vincularRealizacion, vincularInformes,
-                                                vincularConsulta, vistaInicioSesion, navegador);
+                                                vincularConsulta, vincularNotificaciones, vincularConsultaSeguimiento,
+                                                vincularIncidenciasEncuestas, vistaInicioSesion, navegador);
                 if (gestionPacientes != null) {
                         VistaGestionPacientes vistaPacientes = new VistaGestionPacientes();
                         ControladorGestionPacientes controladorPacientes = new ControladorGestionPacientes(
@@ -445,7 +562,7 @@ public class AplicacionCliente {
                                                         .orElse(null) == Rol.ADMINISTRATIVO,
                                         controladorCitas::activar, controladorCitas::desactivar);
                 }
-                if (sesiones != null) {
+                if (vincularCitas != null) {
                         var vistaCitasPaciente = new VistaCitasPaciente();
                         var controladorPaciente = new ControladorCitasPaciente(vistaCitasPaciente,
                                         controlador::getSesionActual, controlador::citasDe,
@@ -454,6 +571,48 @@ public class AplicacionCliente {
                         navegador.registrarCitasPaciente(vistaCitasPaciente,
                                         () -> controlador.getSesionActual().flatMap(controlador::citasDe).isPresent(),
                                         controladorPaciente::activar, controladorPaciente::desactivar,
+                                        controlador::cerrarSesion);
+                }
+                if (vincularNotificaciones != null) {
+                        var vistaNotificaciones = new VistaNotificacionesPaciente();
+                        var controladorNotificaciones = new ControladorNotificacionesPaciente(vistaNotificaciones,
+                                        controlador::getSesionActual, controlador::notificacionesDe,
+                                        controlador::accesoAutenticadoTerminado,
+                                        () -> navegador.mostrarVistaSegunRol(Rol.PACIENTE));
+                        controladorNotificaciones.iniciar();
+                        navegador.registrarNotificacionesPaciente(vistaNotificaciones,
+                                        () -> controlador.getSesionActual()
+                                                        .flatMap(controlador::notificacionesDe).isPresent(),
+                                        controladorNotificaciones::activar, controladorNotificaciones::desactivar,
+                                        controlador::cerrarSesion);
+                }
+                if (vincularConsultaSeguimiento != null) {
+                        var vistaSeguimientos = new VistaConsultaSeguimientoPaciente();
+                        var controladorSeguimientos = new ControladorConsultaSeguimientoPaciente(vistaSeguimientos,
+                                        controlador::getSesionActual, controlador::consultaSeguimientoDe,
+                                        controlador::accesoAutenticadoTerminado,
+                                        () -> navegador.mostrarVistaSegunRol(Rol.PACIENTE));
+                        controladorSeguimientos.iniciar();
+                        navegador.registrarConsultaSeguimientoPaciente(vistaSeguimientos,
+                                        () -> controlador.getSesionActual()
+                                                        .flatMap(controlador::consultaSeguimientoDe).isPresent(),
+                                        controladorSeguimientos::activar, controladorSeguimientos::desactivar,
+                                        controlador::cerrarSesion);
+                }
+                if (vincularIncidenciasEncuestas != null) {
+                        var vistaIncidenciasEncuestas = new VistaIncidenciasEncuestasPaciente();
+                        var controladorIncidenciasEncuestas = new ControladorIncidenciasEncuestasPaciente(
+                                        vistaIncidenciasEncuestas,
+                                        controlador::getSesionActual,
+                                        controlador::incidenciasEncuestasDe,
+                                        controlador::accesoAutenticadoTerminado,
+                                        () -> navegador.mostrarVistaSegunRol(Rol.PACIENTE));
+                        controladorIncidenciasEncuestas.iniciar();
+                        navegador.registrarIncidenciasEncuestasPaciente(vistaIncidenciasEncuestas,
+                                        () -> controlador.getSesionActual()
+                                                        .flatMap(controlador::incidenciasEncuestasDe).isPresent(),
+                                        controladorIncidenciasEncuestas::activar,
+                                        controladorIncidenciasEncuestas::desactivar,
                                         controlador::cerrarSesion);
                 }
                 if (vincularListasEspera != null) {

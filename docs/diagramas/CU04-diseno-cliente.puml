@@ -1,0 +1,209 @@
+@startuml CU04-diseno-cliente
+
+title CU04 - Comunicar incidencias y completar encuestas\nDiseño del cliente
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "cliente.modelo" {
+
+    class EstadoIncidenciasEncuestasPaciente {
+        - incidencias : List<IncidenciaDto>
+        - encuestas : List<EncuestaSatisfaccionDto>
+        - fase : Fase
+        + incidencias() : List<IncidenciaDto>
+        + encuestas() : List<EncuestaSatisfaccionDto>
+        + fase() : Fase
+        + establecerIncidencias(incidencias)
+        + establecerEncuestas(encuestas)
+        + agregarIncidencia(incidencia)
+        + agregarEncuesta(encuesta)
+        + cambiarFase(fase)
+        + limpiar()
+    }
+
+    enum Fase {
+        INICIAL
+        LISTO
+        CARGANDO
+        REGISTRANDO_INCIDENCIA
+        REGISTRANDO_ENCUESTA
+        ERROR
+    }
+
+    class SesionUsuario {
+        + rol() : Rol
+    }
+}
+
+package "cliente.vista" {
+
+    class VistaIncidenciasEncuestasPaciente {
+        - descripcion : JTextArea
+        - puntuacion : JComboBox
+        - comentario : JTextArea
+        - tablaIncidencias : JTable
+        - tablaEncuestas : JTable
+        - registrarIncidencia : JButton
+        - registrarEncuesta : JButton
+        - actualizar : JButton
+        - volver : JButton
+        - estado : JLabel
+        + descripcionIntroducida() : String
+        + puntuacionIntroducida() : int
+        + comentarioIntroducido() : String
+        + alRegistrarIncidencia(accion)
+        + alRegistrarEncuesta(accion)
+        + alActualizar(accion)
+        + alVolver(accion)
+        + presentarIncidencias(incidencias)
+        + presentarEncuestas(encuestas)
+        + mostrarEstado(mensaje, error)
+        + habilitarControles(habilitados)
+        + habilitarControles(permitirActualizar, permitirRegistrar)
+        + limpiarFormularioIncidencia()
+        + limpiarFormularioEncuesta()
+        + limpiar()
+    }
+}
+
+package "cliente.controlador" {
+
+    class ControladorIncidenciasEncuestasPaciente {
+        - vista : VistaIncidenciasEncuestasPaciente
+        - estado : EstadoIncidenciasEncuestasPaciente
+        - sesionActual : Supplier
+        - incidenciasEncuestasDe : Function
+        - accesoTerminado : BiConsumer
+        - volverAlAreaPaciente : Runnable
+        - activacion : Activacion
+        - operacionPendiente : Activacion
+        - ejecutarTrabajo : Consumer
+        - iniciado : boolean
+        + iniciar()
+        + activar()
+        + desactivar()
+        - registrarIncidencia()
+        - registrarEncuesta()
+        - actualizar()
+        - volver()
+        - renderizar()
+        - sesionVigente(contexto) : boolean
+        - mismaSesion(contexto) : boolean
+        - puedeOperar() : boolean
+        - liberarOperacion(contexto)
+        - reanudarConsulta(contexto)
+        - ejecutar(...)
+        - completar(...)
+        - gestionarFallo(...)
+    }
+
+    class Activacion {
+        - sesion : SesionUsuario
+        - contrato : IncidenciasEncuestasPaciente
+        - ocupado : boolean
+        - listadosActualizados : boolean
+    }
+
+    class ControladorAutenticacion {
+        - vincularIncidenciasEncuestas : Function
+        + incidenciasEncuestasDe(sesion) : Optional
+        + getSesionActual() : Optional
+        + accesoAutenticadoTerminado(sesion, completada)
+        + cerrarSesion()
+    }
+}
+
+package "cliente.navegacion" {
+
+    class NavegadorAplicacion {
+        + registrarIncidenciasEncuestasPaciente(...)
+        + mostrarVistaSegunRol(rol) : boolean
+        + mostrarInicioSesion()
+    }
+}
+
+package "cliente.configuracion" {
+
+    class AplicacionCliente {
+        - vincularIncidenciasEncuestas : Function
+        + conIncidenciasEncuestasPaciente(...)
+        + conCitasPaciente(...)
+        + iniciar()
+        - crearInterfaz()
+    }
+}
+
+package "contratos" {
+
+    interface IncidenciasEncuestasPaciente {
+        + registrarIncidencia(descripcion) : IncidenciaDto
+        + consultarIncidencias() : List<IncidenciaDto>
+        + registrarEncuesta(puntuacion, comentario) : EncuestaSatisfaccionDto
+        + consultarEncuestas() : List<EncuestaSatisfaccionDto>
+    }
+
+    class IncidenciaDto <<record>> {
+        + idIncidencia() : String
+        + descripcion() : String
+        + fechaRegistro() : LocalDateTime
+        + estado() : EstadoIncidenciaDto
+    }
+
+    class EncuestaSatisfaccionDto <<record>> {
+        + idEncuesta() : String
+        + puntuacion() : int
+        + comentario() : String
+        + fechaEnvio() : LocalDateTime
+    }
+
+    enum EstadoIncidenciaDto {
+        ABIERTA
+        EN_REVISION
+        RESUELTA
+    }
+}
+
+EstadoIncidenciasEncuestasPaciente --> Fase
+EstadoIncidenciasEncuestasPaciente --> IncidenciaDto
+EstadoIncidenciasEncuestasPaciente --> EncuestaSatisfaccionDto
+
+ControladorIncidenciasEncuestasPaciente --> VistaIncidenciasEncuestasPaciente
+ControladorIncidenciasEncuestasPaciente *-- EstadoIncidenciasEncuestasPaciente
+ControladorIncidenciasEncuestasPaciente *-- Activacion
+
+Activacion --> SesionUsuario
+Activacion --> IncidenciasEncuestasPaciente
+
+VistaIncidenciasEncuestasPaciente ..> IncidenciaDto
+VistaIncidenciasEncuestasPaciente ..> EncuestaSatisfaccionDto
+
+ControladorAutenticacion ..> IncidenciasEncuestasPaciente
+ControladorAutenticacion --> SesionUsuario
+ControladorAutenticacion --> NavegadorAplicacion
+
+NavegadorAplicacion --> VistaIncidenciasEncuestasPaciente
+
+AplicacionCliente ..> ControladorAutenticacion
+AplicacionCliente ..> NavegadorAplicacion
+AplicacionCliente ..> ControladorIncidenciasEncuestasPaciente
+AplicacionCliente ..> VistaIncidenciasEncuestasPaciente
+
+IncidenciasEncuestasPaciente ..> IncidenciaDto
+IncidenciasEncuestasPaciente ..> EncuestaSatisfaccionDto
+IncidenciaDto --> EstadoIncidenciaDto
+
+note right of ControladorIncidenciasEncuestasPaciente
+    Operaciones del servidor mediante SwingWorker.
+    Actualizaciones de la interfaz en el EDT.
+    Una operación simultánea por activación.
+    Descarte de resultados obsoletos.
+end note
+
+note bottom of IncidenciasEncuestasPaciente
+    Contrato compartido implementado en el servidor.
+    La identidad del paciente procede de la sesión.
+    El cliente no proporciona el DNI.
+end note
+
+@enduml

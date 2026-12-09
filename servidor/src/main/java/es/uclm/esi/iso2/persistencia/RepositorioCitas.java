@@ -3,6 +3,7 @@ package es.uclm.esi.iso2.persistencia;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import es.uclm.esi.iso2.Cita;
 import es.uclm.esi.iso2.EstadoCita;
@@ -28,6 +29,16 @@ public class RepositorioCitas {
         return citas.values().stream()
                 .anyMatch(cita -> idSolicitud.equals(cita.getIdSolicitud())
                         && cita.getEstado() != EstadoCita.CANCELADA);
+    }
+
+    public synchronized List<Cita> consultarNoCanceladasPorSolicitudes(String dniPaciente, Set<String> idsSolicitud) {
+        return citas.values().stream()
+                .filter(cita -> cita.getDniPaciente().equals(dniPaciente)
+                        && cita.getIdSolicitud() != null
+                        && idsSolicitud.contains(cita.getIdSolicitud())
+                        && cita.getEstado() != EstadoCita.CANCELADA)
+                .map(Cita::new)
+                .toList();
     }
 
     public synchronized void guardar(Cita cita) {

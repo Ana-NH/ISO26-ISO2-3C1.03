@@ -7,7 +7,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>es.uclm.esi.iso2</groupId>
   <artifactId>radiodiagnostico</artifactId>
-  <version>0.4.0</version>
+  <version>0.5.0</version>
   <packaging>pom</packaging>
 
   <url>https://example.org/radiodiagnostico</url>
@@ -28,7 +28,7 @@
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <contratos.version>0.6.0</contratos.version>
+    <contratos.version>0.8.0</contratos.version>
   </properties>
 
   <dependencyManagement>

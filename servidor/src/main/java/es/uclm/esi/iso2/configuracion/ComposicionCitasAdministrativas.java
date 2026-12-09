@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 import es.uclm.esi.iso2.contratos.CitasPaciente;
+import es.uclm.esi.iso2.contratos.ConsultaSeguimientoPaciente;
 import es.uclm.esi.iso2.contratos.ConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.contratos.GestionAgendas;
 import es.uclm.esi.iso2.contratos.GestionCitasAdministrativas;
@@ -18,6 +19,7 @@ import es.uclm.esi.iso2.contratos.GestionSeguimientoPeriodico;
 import es.uclm.esi.iso2.contratos.GestionSesiones;
 import es.uclm.esi.iso2.contratos.SolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.controlador.CitasPacienteAdaptador;
+import es.uclm.esi.iso2.controlador.ConsultaSeguimientoPacienteAdaptador;
 import es.uclm.esi.iso2.controlador.ConsultaSolicitudesAgendasAdaptador;
 import es.uclm.esi.iso2.controlador.GestionAgendasAdaptador;
 import es.uclm.esi.iso2.controlador.GestionCitasAdministrativasAdaptador;
@@ -49,6 +51,7 @@ import es.uclm.esi.iso2.servicio.GestionPacientesAdministrativoImpl;
 import es.uclm.esi.iso2.servicio.ServicioInformesImagenes;
 import es.uclm.esi.iso2.servicio.OperacionesCitas;
 import es.uclm.esi.iso2.servicio.ProgramadorSeguimientoPeriodico;
+import es.uclm.esi.iso2.servicio.ServicioConsultaSeguimientoPaciente;
 import es.uclm.esi.iso2.servicio.ServicioConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.servicio.ServicioListasEspera;
 import es.uclm.esi.iso2.servicio.ServicioRealizacionPruebas;
@@ -59,6 +62,8 @@ import es.uclm.esi.iso2.servicio.ServicioSolicitudesMedico;
 /** Contratos del flujo de citación respaldados por un conjunto común de repositorios. */
 public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
         SolicitudPruebaDiagnostica solicitudes, GestionPacientes pacientes, GestionAgendas agendas) {
+
+    private static final int MAX_OCURRENCIAS_POR_PAGINA_PREDETERMINADO = 100;
 
     public static ComposicionCitasAdministrativas enMemoria(
             IdentidadMedico identidadMedico, Predicate<String> catalogoTiposPrueba) {
@@ -72,7 +77,7 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
     }
 
     /**
-     * Ensambla CU07 en el mismo flujo de citación. El entorno propietario llama
+     * Ensambla CU07 y CU05 en el mismo flujo de citación. El entorno propietario llama
      * a iniciar y cierra la composición al terminar.
      *
      * @param relojClinico reloj para las fechas del SESCAM, con zona Europe/Madrid en ejecución
@@ -80,13 +85,25 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
     public static ConSeguimientoPeriodico enMemoriaConSeguimientoPeriodico(IdentidadMedico identidadMedico,
             Predicate<String> catalogoTiposPrueba, ServicioSesiones sesiones,
             ResolutorIdentidadProfesional resolutor, Clock relojClinico, Duration frecuencia) {
+        return enMemoriaConSeguimientoPeriodico(identidadMedico, catalogoTiposPrueba, sesiones, resolutor,
+                relojClinico, frecuencia, MAX_OCURRENCIAS_POR_PAGINA_PREDETERMINADO);
+    }
+
+    /** Ensambla CU07 y CU05 con un máximo de ocurrencias por página configurable. */
+    public static ConSeguimientoPeriodico enMemoriaConSeguimientoPeriodico(IdentidadMedico identidadMedico,
+            Predicate<String> catalogoTiposPrueba, ServicioSesiones sesiones,
+            ResolutorIdentidadProfesional resolutor, Clock relojClinico, Duration frecuencia,
+            int maxOcurrenciasPorPagina) {
         Objects.requireNonNull(resolutor, "El resolutor de identidad profesional es obligatorio.");
         var flujo = crearFlujo(identidadMedico, catalogoTiposPrueba);
         var citasConSesiones = new ConCitasPaciente(flujo, sesiones);
-        var seguimiento = new ServicioSeguimientoPeriodico(new RepositorioPrescripcionesSeguimiento(),
+        var prescripciones = new RepositorioPrescripcionesSeguimiento();
+        var seguimiento = new ServicioSeguimientoPeriodico(prescripciones,
                 flujo.repositorioSolicitudes(), relojClinico, flujo.servicioSolicitudes());
+        var consulta = new ServicioConsultaSeguimientoPaciente(prescripciones, flujo.operaciones(),
+                flujo.realizaciones(), maxOcurrenciasPorPagina);
         var programador = new ProgramadorSeguimientoPeriodico(seguimiento, frecuencia);
-        return new ConSeguimientoPeriodico(citasConSesiones, resolutor, seguimiento, programador);
+        return new ConSeguimientoPeriodico(citasConSesiones, resolutor, seguimiento, consulta, programador);
     }
 
     /**
@@ -286,13 +303,16 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
         private final ConCitasPaciente citasConSesiones;
         private final ResolutorIdentidadProfesional resolutor;
         private final ServicioSeguimientoPeriodico seguimiento;
+        private final ServicioConsultaSeguimientoPaciente consulta;
         private final ProgramadorSeguimientoPeriodico programador;
 
         private ConSeguimientoPeriodico(ConCitasPaciente citasConSesiones, ResolutorIdentidadProfesional resolutor,
-                ServicioSeguimientoPeriodico seguimiento, ProgramadorSeguimientoPeriodico programador) {
+                ServicioSeguimientoPeriodico seguimiento, ServicioConsultaSeguimientoPaciente consulta,
+                ProgramadorSeguimientoPeriodico programador) {
             this.citasConSesiones = citasConSesiones;
             this.resolutor = resolutor;
             this.seguimiento = seguimiento;
+            this.consulta = consulta;
             this.programador = programador;
         }
 
@@ -304,6 +324,10 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
             return new PrescripcionSeguimientoAdaptador(seguimiento, () -> citasConSesiones.sesiones
                     .admitirMedico(referenciaSesion)
                     .flatMap(resolutor::resolverIdMedicoAutorizado));
+        }
+
+        public ConsultaSeguimientoPaciente consultaSeguimientoPaciente(String referenciaSesion) {
+            return new ConsultaSeguimientoPacienteAdaptador(consulta, citasConSesiones.sesiones, referenciaSesion);
         }
 
         public void iniciar() {

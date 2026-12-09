@@ -95,10 +95,14 @@ public final class ServicioSeguimientoPeriodico {
     }
 
     private SolicitudPrueba emitirOcurrencia(PrescripcionSeguimiento prescripcion, int numeroOcurrencia) {
-        String idSolicitud = "SOL-SEG-" + prescripcion.getIdPrescripcion() + "-" + numeroOcurrencia;
+        String idSolicitud = idSolicitudOcurrencia(prescripcion, numeroOcurrencia);
         return servicioSolicitudes.registrarORecuperarSolicitud(idSolicitud,
                 prescripcion.getDniPaciente(), prescripcion.getIdMedico(), prescripcion.getCodigoTipoPrueba(),
                 prescripcion.getIndicacionClinica(), prescripcion.getJustificacion(), prescripcion.getPrioridad());
+    }
+
+    static String idSolicitudOcurrencia(PrescripcionSeguimiento prescripcion, int numeroOcurrencia) {
+        return "SOL-SEG-" + prescripcion.getIdPrescripcion() + "-" + numeroOcurrencia;
     }
 
     private String generarIdPrescripcion() {
