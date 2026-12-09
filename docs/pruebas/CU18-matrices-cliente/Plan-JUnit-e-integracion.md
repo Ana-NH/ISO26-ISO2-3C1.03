@@ -1,5 +1,7 @@
 # Plan JUnit, integración y calidad
 
+El [resumen de cierre](../CU18-resumen-testing-cliente.md) recoge los resultados de la ejecución automatizada y la confirmación humana. El resto del documento conserva el plan aprobado como referencia.
+
 ## Fuentes de trabajo
 
 - HEAD cliente `cc7e9eef766c0ff94493f91106ebef23ffe7d755` en `feature/CU18-cliente`, copia `ISO26-ISO2-3C1.03-6`. La revisión parte de árbol limpio. Base servidor `76864b3ec9d32913a4ce990f6467e03d9fdde3e4` y `origin/develop` local `3aa7d8b74ef84884978c6cfea81a6b74e8b75e4d`. PR #154 abierta con servidor aún pendiente de integración. [PR #154](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/pull/154)

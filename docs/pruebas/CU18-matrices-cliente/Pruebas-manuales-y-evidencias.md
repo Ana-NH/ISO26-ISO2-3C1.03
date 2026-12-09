@@ -1,6 +1,6 @@
 # Recorridos manuales y evidencias
 
-Estado de MAN-01 a MAN-12: **pendientes de ejecución**. Técnica de diseño: recorrido manual de aceptación, con comprobación por observación y escenario real. Nivel: Swing con servidor en JVM de pruebas. Los números RN remiten a RN-CU18-xx y el flujo remite a RF18.
+Estado de MAN-01 a MAN-12: **12/12 superados**, según confirmación humana del 10 de diciembre de 2026. El [registro de evidencias](../evidencias/CU18-cliente/README.md) indica cuáles se han recibido. Técnica de diseño: recorrido manual de aceptación, con comprobación por observación y escenario real. Nivel: Swing con servidor en JVM de pruebas. Los números RN remiten a RN-CU18-xx y el flujo remite a RF18.
 
 | ID | Flujo | RN | Objetivo | Precondiciones | Entradas | Pasos | Resultado esperado | Archivos previstos |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -42,6 +42,6 @@ java "-Djava.awt.headless=false" -cp $classpathDemo es.uclm.esi.iso2.integracion
 
 Antes de guardar una evidencia, anotar fecha, commit, recorrido, rol, semilla, resultado e incidencia en el acta de ejecución. Guardar solo la evidencia observada bajo `docs/pruebas/evidencias/CU18-cliente/`, con los nombres MAN propuestos. En la futura Wiki incluir un índice con la captura y sus pasos, usando las mismas referencias MAN. Ocultar campos de credenciales, referencias de sesión y datos clínicos. Mantener el ID opaco sintético visible solo donde se necesita acreditar un homónimo. Los resultados que requieran contrastar sesiones o revisiones se acompañan de un registro anonimizado. Las capturas se obtendrán al ejecutar los recorridos.
 
-## Observación visual pendiente
+## Observación visual corregida
 
-Registrar como mejora menor que el encabezado «Compatibilidad» puede aparecer cortado y que queda espacio horizontal aprovechable. Durante la implementación autorizada de pruebas, comprobar la ventana mínima y una ventana ampliada con ambos catálogos y una etiqueta duplicada. Una futura mejora debe mantener el estilo Swing y la legibilidad del ID opaco. La revisión de diseño de pruebas deja esa observación pendiente.
+Durante Testing se ajustó el ancho mínimo del encabezado «Compatibilidad» y la expansión de ambas tablas. VIS-01 y VIS-02 verificaron el dimensionamiento, el ordenamiento y la selección. MAN-07 forma parte de la confirmación humana.

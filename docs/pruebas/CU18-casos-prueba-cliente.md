@@ -2,7 +2,7 @@
 
 RF18 · Administrador · Iteración 6 replanificada · v0.6.0 · Revisión de diseño · 9 de diciembre de 2026.
 
-Diseño pendiente de ejecución. La cobertura combinatoria mide las entradas diseñadas. La línea base acreditada del reactor es de 4.047 pruebas (1.528 cliente y 2.519 servidor), con cero fallos, errores u omisiones. JaCoCo cliente de referencia: 86,40 % de líneas y 72,77 % de ramas.
+Testing concluido. Se superaron las 118 pruebas automatizadas de CU18 cliente (105 en el módulo cliente y 13 de integración real), las 4.165 pruebas globales y los 12 recorridos manuales MAN-01 a MAN-12, estos últimos según confirmación humana del 10 de diciembre de 2026. La ejecución acredita Each-Use 73/73 y Pairwise 240/240. JaCoCo MVC: 92,15 % de líneas y 83,48 % de ramas. CPD global: 0,5771 %. [Resultados y resumen para Wiki y PR](CU18-resumen-testing-cliente.md).
 
 [Factores y restricciones](CU18-matrices-cliente/Factores-y-matrices.md) · [Índice de trazabilidad](CU18-matrices-cliente/Indice-trazabilidad.md) · [Recorridos manuales](CU18-matrices-cliente/Pruebas-manuales-y-evidencias.md) · [Plan JUnit e integración](CU18-matrices-cliente/Plan-JUnit-e-integracion.md)
 

@@ -7,6 +7,8 @@ import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.BiPredicate;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
@@ -50,9 +52,16 @@ public final class VistaRolesPermisos extends JPanel {
     private List<String> ids = List.of();
     private List<PermisoFuncional> clavesPermisos = List.of();
     private boolean presentando;
+    private final BiPredicate<String, String> confirmador;
 
     public VistaRolesPermisos() {
+        this(null);
+    }
+
+    /** Permite proporcionar la decisión de confirmación en una composición alternativa. */
+    public VistaRolesPermisos(BiPredicate<String, String> confirmador) {
         super(new BorderLayout(0, 8));
+        this.confirmador = Objects.requireNonNullElse(confirmador, this::abrirConfirmacion);
         setBorder(BorderFactory.createEmptyBorder(8, 12, 12, 12));
         add(new JLabel("Gestionar roles y permisos"), BorderLayout.NORTH);
         pestanas.addTab("Usuarios y roles", panel(usuarios, estadoUsuarios,
@@ -66,8 +75,20 @@ public final class VistaRolesPermisos extends JPanel {
         usuarios.getColumnModel().getColumn(2).setPreferredWidth(110);
         usuarios.getColumnModel().getColumn(3).setPreferredWidth(100);
         permisos.getColumnModel().getColumn(0).setPreferredWidth(220);
-        usuarios.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        permisos.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        ajustarEncabezados(usuarios);
+        ajustarEncabezados(permisos);
+    }
+
+    private static void ajustarEncabezados(JTable tabla) {
+        var cabecera = tabla.getTableHeader();
+        for (int i = 0; i < tabla.getColumnCount(); i++) {
+            var columna = tabla.getColumnModel().getColumn(i);
+            var rotulo = cabecera.getDefaultRenderer().getTableCellRendererComponent(
+                    tabla, columna.getHeaderValue(), false, false, -1, i);
+            int ancho = rotulo.getPreferredSize().width + 8;
+            columna.setMinWidth(ancho);
+            columna.setPreferredWidth(Math.max(ancho, columna.getPreferredWidth()));
+        }
     }
 
     private static JLabel etiqueta(String texto, Component control) {
@@ -114,7 +135,19 @@ public final class VistaRolesPermisos extends JPanel {
             public boolean isCellEditable(int fila, int columna) {
                 return false;
             }
-        });
+        }) {
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
+                if (getParent() == null) {
+                    return false;
+                }
+                int anchoPreferido = 0;
+                for (int i = 0; i < getColumnCount(); i++) {
+                    anchoPreferido += getColumnModel().getColumn(i).getPreferredWidth();
+                }
+                return getParent().getWidth() >= anchoPreferido;
+            }
+        };
         tabla.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
             @Override
             protected void setValue(Object valor) {
@@ -273,6 +306,10 @@ public final class VistaRolesPermisos extends JPanel {
     }
 
     public boolean confirmar(String titulo, String contenido) {
+        return confirmador.test(titulo, contenido);
+    }
+
+    private boolean abrirConfirmacion(String titulo, String contenido) {
         var mensaje = new JTextArea(contenido, 0, 44);
         mensaje.setEditable(false);
         mensaje.setLineWrap(true);

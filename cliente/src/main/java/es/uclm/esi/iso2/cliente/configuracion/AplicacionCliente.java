@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
@@ -520,7 +521,15 @@ public class AplicacionCliente {
                 return crearInterfaz().navegador();
         }
 
+        NavegadorAplicacion crearNavegadorConVistaRoles(Supplier<VistaRolesPermisos> crearVistaRoles) {
+                return crearInterfaz(crearVistaRoles).navegador();
+        }
+
         private InterfazCliente crearInterfaz() {
+                return crearInterfaz(VistaRolesPermisos::new);
+        }
+
+        private InterfazCliente crearInterfaz(Supplier<VistaRolesPermisos> crearVistaRoles) {
                 VistaInicioSesion vistaInicioSesion = new VistaInicioSesion();
                 NavegadorAplicacion navegador = new NavegadorAplicacion(vistaInicioSesion);
                 ControladorAutenticacion controlador = sesiones == null
@@ -531,7 +540,7 @@ public class AplicacionCliente {
                                                 vincularIncidenciasEncuestas, vincularRolesPermisos,
                                                 vistaInicioSesion, navegador);
                 if (vincularRolesPermisos != null) {
-                        VistaRolesPermisos vistaRoles = new VistaRolesPermisos();
+                        VistaRolesPermisos vistaRoles = crearVistaRoles.get();
                         ControladorRolesPermisos controladorRoles = new ControladorRolesPermisos(
                                         vistaRoles, controlador::getSesionActual, controlador::rolesPermisosDe);
                         navegador.registrarRolesPermisos(vistaRoles, controladorRoles::disponible,
