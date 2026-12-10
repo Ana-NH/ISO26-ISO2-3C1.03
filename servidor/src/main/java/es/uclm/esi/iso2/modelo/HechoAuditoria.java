@@ -100,10 +100,10 @@ public record HechoAuditoria(
         }
 
         boolean admiteIdentificador = switch (operacion) {
-            case CU18_CAMBIAR_ROL, CU18_CONCEDER_PERMISO, CU18_RETIRAR_PERMISO ->
+            case CU18_CAMBIAR_ROL, CU18_CONCEDER_PERMISO, CU18_RETIRAR_PERMISO, CU09_CREAR_INFORME ->
                 resultado == ResultadoAuditoria.EXITO || resultado == ResultadoAuditoria.SIN_CAMBIO;
             case CU18_CONSULTAR_PERMISOS_ROL, CU07_PRESCRIBIR, CU07_EMITIR_SOLICITUD,
-                    CU09_CREAR_INFORME, CU09_CONSULTAR_INFORME, CU09_INCORPORAR_IMAGEN, CU09_OBTENER_IMAGEN ->
+                    CU09_CONSULTAR_INFORME, CU09_INCORPORAR_IMAGEN, CU09_OBTENER_IMAGEN ->
                 resultado == ResultadoAuditoria.EXITO;
             default -> false;
         };
@@ -116,8 +116,13 @@ public record HechoAuditoria(
         }
     }
 
+    public static boolean esIdentificadorInternoValido(String identificador) {
+        return identificador != null && identificador.length() <= LONGITUD_MAXIMA_ID
+                && ID_INTERNO.matcher(identificador).matches();
+    }
+
     private static void validarIdentificador(String identificador) {
-        if (identificador.length() > LONGITUD_MAXIMA_ID || !ID_INTERNO.matcher(identificador).matches()) {
+        if (!esIdentificadorInternoValido(identificador)) {
             throw new IllegalArgumentException("Formato de identificador de auditoría inválido.");
         }
     }

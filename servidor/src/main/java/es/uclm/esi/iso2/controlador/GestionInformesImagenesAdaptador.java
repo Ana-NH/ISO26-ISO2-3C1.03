@@ -72,9 +72,17 @@ public final class GestionInformesImagenesAdaptador implements GestionInformesIm
     }
 
     @Override public InformeMedicoDto crearInforme(String idPrueba, DatosInformeMedicoDto datos) {
-        return ejecutar(OperacionAuditoria.CU09_CREAR_INFORME, TipoObjetoAuditoria.INFORME, InformeMedicoDto::idInforme,
-                (medico, readmitir) -> informe(servicio.crearInforme(medico, idPrueba,
-                datos == null ? null : datos.hallazgos(), datos == null ? null : datos.conclusiones())));
+        if (auditoria == null) {
+            return ejecutar(() -> informe(servicio.crearInforme(admitir(), idPrueba,
+                    datos == null ? null : datos.hallazgos(), datos == null ? null : datos.conclusiones())));
+        }
+        return ejecutar(OperacionAuditoria.CU09_CREAR_INFORME, TipoObjetoAuditoria.INFORME,
+                (CreacionInformeAuditada creacion) -> creacion.informe().idInforme(),
+                (medico, readmitir) -> {
+                    var creacion = servicio.crearInformeConResultado(medico, idPrueba,
+                            datos == null ? null : datos.hallazgos(), datos == null ? null : datos.conclusiones());
+                    return new CreacionInformeAuditada(informe(creacion.informe()), creacion.creado());
+                }).informe();
     }
 
     @Override public Optional<InformeMedicoDto> consultarInforme(String idPrueba) {
@@ -177,11 +185,17 @@ public final class GestionInformesImagenesAdaptador implements GestionInformesIm
                 if (escritura && negocioInvocado && tecnico && !falloAdmision) {
                     certeza = CertezaEfectoAuditoria.INCIERTO;
                 }
+            } else if (respuesta instanceof CreacionInformeAuditada creacion && !creacion.creado()) {
+                resultado = ResultadoAuditoria.SIN_CAMBIO;
+                certeza = CertezaEfectoAuditoria.SIN_EFECTO;
             }
-            return new HechoAuditoria(relojAuditoria.instant(), operacion,
+            var instante = relojAuditoria.instant();
+            String identificador = fallo == null ? idObjeto.apply(respuesta) : null;
+            return new HechoAuditoria(instante, operacion,
                     actor == null ? OrigenAuditoria.DESCONOCIDO : OrigenAuditoria.USUARIO,
                     actor, actor == null ? null : contexto.rolActor(), objeto,
-                    fallo == null ? idObjeto.apply(respuesta) : null, null, resultado, certeza, motivo);
+                    HechoAuditoria.esIdentificadorInternoValido(identificador) ? identificador : null,
+                    null, resultado, certeza, motivo);
         });
     }
 
@@ -217,4 +231,6 @@ public final class GestionInformesImagenesAdaptador implements GestionInformesIm
         return new ImagenMedicaDto(i.id(), i.idPrueba(), i.uid(), i.tamano(),
                 OrigenImagenDto.PROVEEDOR_SINTETICO, i.fecha());
     }
+
+    private record CreacionInformeAuditada(InformeMedicoDto informe, boolean creado) { }
 }

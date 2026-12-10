@@ -161,13 +161,19 @@ public final class ServicioSeguimientoPeriodico {
 
     private void registrarEmision(PrescripcionSeguimiento prescripcion, SolicitudPrueba creada,
             boolean escrituraIniciada) {
-        auditoria.registrar(() -> new HechoAuditoria(relojAuditoria.instant(),
-                OperacionAuditoria.CU07_EMITIR_SOLICITUD, OrigenAuditoria.SISTEMA, null, null,
-                TipoObjetoAuditoria.SOLICITUD, creada == null ? null : creada.getIdSolicitud(),
-                prescripcion.getIdPrescripcion(), creada == null ? ResultadoAuditoria.FALLO : ResultadoAuditoria.EXITO,
-                creada != null ? CertezaEfectoAuditoria.CONFIRMADO
-                        : escrituraIniciada ? CertezaEfectoAuditoria.INCIERTO : CertezaEfectoAuditoria.SIN_EFECTO,
-                creada == null ? MotivoAuditoria.FALLO_TECNICO : null));
+        auditoria.registrar(() -> {
+            var instante = relojAuditoria.instant();
+            String idSolicitud = creada == null ? null : creada.getIdSolicitud();
+            String idPrescripcion = prescripcion.getIdPrescripcion();
+            return new HechoAuditoria(instante, OperacionAuditoria.CU07_EMITIR_SOLICITUD,
+                    OrigenAuditoria.SISTEMA, null, null, TipoObjetoAuditoria.SOLICITUD,
+                    HechoAuditoria.esIdentificadorInternoValido(idSolicitud) ? idSolicitud : null,
+                    HechoAuditoria.esIdentificadorInternoValido(idPrescripcion) ? idPrescripcion : null,
+                    creada == null ? ResultadoAuditoria.FALLO : ResultadoAuditoria.EXITO,
+                    creada != null ? CertezaEfectoAuditoria.CONFIRMADO
+                            : escrituraIniciada ? CertezaEfectoAuditoria.INCIERTO : CertezaEfectoAuditoria.SIN_EFECTO,
+                    creada == null ? MotivoAuditoria.FALLO_TECNICO : null);
+        });
     }
 
     private SolicitudPrueba emitirOcurrencia(PrescripcionSeguimiento prescripcion, int numeroOcurrencia) {

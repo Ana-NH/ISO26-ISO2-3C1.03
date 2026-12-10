@@ -147,10 +147,13 @@ public final class PrescripcionSeguimientoAdaptador implements GestionSeguimient
                     motivo = MotivoAuditoria.FALLO_TECNICO;
                 }
             }
-            return new HechoAuditoria(relojAuditoria.instant(), OperacionAuditoria.CU07_PRESCRIBIR,
+            var instante = relojAuditoria.instant();
+            String idPrescripcion = respuesta == null ? null : respuesta.idPrescripcion();
+            return new HechoAuditoria(instante, OperacionAuditoria.CU07_PRESCRIBIR,
                     actor == null ? OrigenAuditoria.DESCONOCIDO : OrigenAuditoria.USUARIO,
                     actor, actor == null ? null : admision.rolActor(), TipoObjetoAuditoria.PRESCRIPCION,
-                    respuesta == null ? null : respuesta.idPrescripcion(), null, resultado, certeza, motivo);
+                    HechoAuditoria.esIdentificadorInternoValido(idPrescripcion) ? idPrescripcion : null,
+                    null, resultado, certeza, motivo);
         });
     }
 

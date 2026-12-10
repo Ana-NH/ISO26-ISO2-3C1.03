@@ -250,7 +250,8 @@ final class ServicioRolesPermisos {
             } else {
                 resultado = ResultadoAuditoria.EXITO;
                 if (respuesta instanceof ResultadoRolUsuarioDto cambio) {
-                    idObjeto = cambio.usuario().idUsuario();
+                    String idUsuario = cambio.usuario().idUsuario();
+                    idObjeto = HechoAuditoria.esIdentificadorInternoValido(idUsuario) ? idUsuario : null;
                     resultado = cambio.estado() == CAMBIO_APLICADO ? ResultadoAuditoria.EXITO
                             : ResultadoAuditoria.SIN_CAMBIO;
                 } else if (respuesta instanceof ResultadoPermisosRolDto cambio) {
