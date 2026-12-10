@@ -35,6 +35,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_HISTORIAL_PRUEBAS = "historial-pruebas-paciente";
     private static final String TARJETA_CONFIGURACION_PARAMETROS = "configuracion-parametros";
     private static final String TARJETA_GESTION_INTEGRACIONES = "gestion-integraciones";
+    private static final String TARJETA_ROLES_PERMISOS = "roles-permisos";
     private static final String TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA = "solicitud-prueba-diagnostica";
     private static final String TARJETA_SEGUIMIENTO_PERIODICO = "seguimiento-periodico";
     private static final String TARJETA_REALIZACION_PRUEBAS = "realizacion-pruebas";
@@ -68,6 +69,7 @@ public class NavegadorAplicacion {
     private Runnable alSalirHistorialPruebas;
     private Runnable alSalirConfiguracionParametros;
     private Runnable alSalirGestionIntegraciones;
+    private Runnable alSalirRolesPermisos;
     private Runnable alSalirSolicitudPruebaDiagnostica;
     private Runnable alSalirSeguimiento;
     private Runnable actualizarOpcionSeguimiento;
@@ -690,7 +692,58 @@ public class NavegadorAplicacion {
         return actualizarOpcion;
     }
 
+    public void registrarRolesPermisos(JPanel vista, BooleanSupplier accesoAdministrador,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirRolesPermisos != null) {
+            throw new IllegalStateException("La gestión de roles y permisos ya está registrada");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(accesoAdministrador);
+        Objects.requireNonNull(alEntrar);
+        Objects.requireNonNull(cerrarSesion);
+        alSalirRolesPermisos = Objects.requireNonNull(alSalir);
+
+        JButton abrir = new JButton("Gestionar roles y permisos");
+        abrir.addActionListener(evento -> {
+            if (tarjetasPorRol.get(Rol.ADMINISTRADOR).equals(tarjetaActual) && accesoAdministrador.getAsBoolean()) {
+                mostrarTarjeta(TARJETA_ROLES_PERMISOS);
+                alEntrar.run();
+            }
+        });
+        accionesAdministrador.add(abrir);
+
+        JButton volver = new JButton("Volver al área de administrador");
+        volver.addActionListener(evento -> {
+            if (TARJETA_ROLES_PERMISOS.equals(tarjetaActual)) {
+                if (accesoAdministrador.getAsBoolean()) {
+                    mostrarVistaSegunRol(Rol.ADMINISTRADOR);
+                } else {
+                    mostrarInicioSesion();
+                }
+            }
+        });
+        JButton cerrar = new JButton("Cerrar sesión");
+        cerrar.addActionListener(evento -> {
+            if (TARJETA_ROLES_PERMISOS.equals(tarjetaActual)) {
+                cerrarSesion.run();
+            }
+        });
+
+        JPanel cabecera = new JPanel();
+        cabecera.setOpaque(false);
+        cabecera.add(volver);
+        cabecera.add(cerrar);
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.setBackground(Color.WHITE);
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+        panelPrincipal.add(tarjeta, TARJETA_ROLES_PERMISOS);
+    }
+
     private void mostrarTarjeta(String nombreTarjeta) {
+        if (TARJETA_ROLES_PERMISOS.equals(tarjetaActual) && !TARJETA_ROLES_PERMISOS.equals(nombreTarjeta)) {
+            alSalirRolesPermisos.run();
+        }
         if (TARJETA_CITAS_PACIENTE.equals(tarjetaActual) && !TARJETA_CITAS_PACIENTE.equals(nombreTarjeta)) {
             alSalirCitasPaciente.run();
         }

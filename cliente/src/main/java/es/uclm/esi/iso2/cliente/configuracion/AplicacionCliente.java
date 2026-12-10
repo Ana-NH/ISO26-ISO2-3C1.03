@@ -7,12 +7,14 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 import es.uclm.esi.iso2.cliente.controlador.ControladorAutenticacion;
+import es.uclm.esi.iso2.cliente.controlador.ControladorRolesPermisos;
 import es.uclm.esi.iso2.cliente.controlador.ControladorIncidenciasEncuestasPaciente;
 import es.uclm.esi.iso2.cliente.controlador.ControladorConsultaSeguimientoPaciente;
 import es.uclm.esi.iso2.cliente.controlador.ControladorConsultaSolicitudesAgendas;
@@ -37,6 +39,7 @@ import es.uclm.esi.iso2.cliente.vista.VistaGestionIntegraciones;
 import es.uclm.esi.iso2.cliente.vista.VistaGestionListasEspera;
 import es.uclm.esi.iso2.cliente.vista.VistaGestionPacientes;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
+import es.uclm.esi.iso2.cliente.vista.VistaRolesPermisos;
 import es.uclm.esi.iso2.cliente.vista.VistaIncidenciasEncuestasPaciente;
 import es.uclm.esi.iso2.cliente.vista.VistaNotificacionesPaciente;
 import es.uclm.esi.iso2.cliente.vista.VistaConsultaSeguimientoPaciente;
@@ -50,6 +53,7 @@ import es.uclm.esi.iso2.contratos.CitasPaciente;
 import es.uclm.esi.iso2.contratos.ConsultaSeguimientoPaciente;
 import es.uclm.esi.iso2.contratos.ConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.contratos.GestionSesiones;
+import es.uclm.esi.iso2.contratos.GestionRolesPermisos;
 import es.uclm.esi.iso2.contratos.IncidenciasEncuestasPaciente;
 import es.uclm.esi.iso2.contratos.GestionCitasAdministrativas;
 import es.uclm.esi.iso2.contratos.GestionIntegraciones;
@@ -77,6 +81,7 @@ public class AplicacionCliente {
         private final GestionCitasAdministrativas gestionCitas;
         private final GestionSesiones sesiones;
         private final Function<String, CitasPaciente> vincularCitas;
+        private final Function<String, GestionRolesPermisos> vincularRolesPermisos;
         private final Function<String, GestionListasEspera> vincularListasEspera;
         private final Function<String, GestionSeguimientoPeriodico> vincularSeguimiento;
         private final Function<String, GestionRealizacionPruebas> vincularRealizacion;
@@ -177,6 +182,26 @@ public class AplicacionCliente {
                         Function<String, NotificacionesPaciente> vincularNotificaciones,
                         Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
                         Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas) {
+                this(autenticacion, gestionPacientes, gestionParametros, solicitudes, gestionIntegraciones,
+                                gestionAgendas, gestionCitas, sesiones, vincularCitas, vincularListasEspera,
+                                vincularSeguimiento, vincularRealizacion, vincularInformes, vincularConsulta,
+                                vincularNotificaciones, vincularConsultaSeguimiento, vincularIncidenciasEncuestas, null);
+        }
+
+        private AplicacionCliente(AutenticacionSSO autenticacion,
+                        GestionPacientes gestionPacientes, GestionParametrosSistema gestionParametros,
+                        SolicitudPruebaDiagnostica solicitudes, GestionIntegraciones gestionIntegraciones,
+                        GestionAgendas gestionAgendas, GestionCitasAdministrativas gestionCitas,
+                        GestionSesiones sesiones, Function<String, CitasPaciente> vincularCitas,
+                        Function<String, GestionListasEspera> vincularListasEspera,
+                        Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+                        Function<String, GestionRealizacionPruebas> vincularRealizacion,
+                        Function<String, GestionInformesImagenes> vincularInformes,
+                        Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+                        Function<String, NotificacionesPaciente> vincularNotificaciones,
+                        Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
+                        Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas,
+                        Function<String, GestionRolesPermisos> vincularRolesPermisos) {
                 this.autenticacion = autenticacion;
                 this.gestionPacientes = gestionPacientes;
                 this.gestionParametros = gestionParametros;
@@ -186,6 +211,7 @@ public class AplicacionCliente {
                 this.gestionCitas = gestionCitas;
                 this.sesiones = sesiones;
                 this.vincularCitas = vincularCitas;
+                this.vincularRolesPermisos = vincularRolesPermisos;
                 this.vincularListasEspera = vincularListasEspera;
                 this.vincularSeguimiento = vincularSeguimiento;
                 this.vincularRealizacion = vincularRealizacion;
@@ -454,6 +480,14 @@ public class AplicacionCliente {
                                 null, null, Objects.requireNonNull(proveedor));
         }
 
+        /** Compone CU18 con una sesión y un proveedor de contratos de la misma composición protegida. */
+        public static AplicacionCliente conRolesPermisos(GestionSesiones sesiones,
+                        Function<String, GestionRolesPermisos> proveedor) {
+                return new AplicacionCliente(null, null, null, null, null, null, null,
+                                Objects.requireNonNull(sesiones), null, null, null, null, null, null,
+                                null, null, null, Objects.requireNonNull(proveedor));
+        }
+
         private static AutenticacionSSO exigirAutenticacion(AutenticacionSSO autenticacion) {
                 return Objects.requireNonNull(autenticacion, "autenticacion no puede ser nula");
         }
@@ -487,7 +521,15 @@ public class AplicacionCliente {
                 return crearInterfaz().navegador();
         }
 
+        NavegadorAplicacion crearNavegadorConVistaRoles(Supplier<VistaRolesPermisos> crearVistaRoles) {
+                return crearInterfaz(crearVistaRoles).navegador();
+        }
+
         private InterfazCliente crearInterfaz() {
+                return crearInterfaz(VistaRolesPermisos::new);
+        }
+
+        private InterfazCliente crearInterfaz(Supplier<VistaRolesPermisos> crearVistaRoles) {
                 VistaInicioSesion vistaInicioSesion = new VistaInicioSesion();
                 NavegadorAplicacion navegador = new NavegadorAplicacion(vistaInicioSesion);
                 ControladorAutenticacion controlador = sesiones == null
@@ -495,7 +537,16 @@ public class AplicacionCliente {
                                 : new ControladorAutenticacion(sesiones, vincularCitas, vincularListasEspera,
                                                 vincularSeguimiento, vincularRealizacion, vincularInformes,
                                                 vincularConsulta, vincularNotificaciones, vincularConsultaSeguimiento,
-                                                vincularIncidenciasEncuestas, vistaInicioSesion, navegador);
+                                                vincularIncidenciasEncuestas, vincularRolesPermisos,
+                                                vistaInicioSesion, navegador);
+                if (vincularRolesPermisos != null) {
+                        VistaRolesPermisos vistaRoles = crearVistaRoles.get();
+                        ControladorRolesPermisos controladorRoles = new ControladorRolesPermisos(
+                                        vistaRoles, controlador::getSesionActual, controlador::rolesPermisosDe);
+                        navegador.registrarRolesPermisos(vistaRoles, controladorRoles::disponible,
+                                        controladorRoles::activar, controladorRoles::desactivar,
+                                        controlador::cerrarSesion);
+                }
                 if (gestionPacientes != null) {
                         VistaGestionPacientes vistaPacientes = new VistaGestionPacientes();
                         ControladorGestionPacientes controladorPacientes = new ControladorGestionPacientes(
