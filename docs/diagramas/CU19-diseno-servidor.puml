@@ -1,0 +1,516 @@
+@startuml CU19-P1-clases
+title P1 · Clases y contratos de auditoría
+hide empty members
+skinparam classAttributeIconSize 0
+package "es.uclm.esi.iso2.contratos" {
+  interface GestionAuditoria {
+    +consultarEventos(): List<EventoAuditoriaDto>
+  }
+  class EventoAuditoriaDto <<record>> {
+    +secuencia: long
+    +instante: Instant
+    +operacion: OperacionAuditoria
+    +origen: OrigenAuditoria
+    +idActor: String
+    +rolActor: Rol
+    +tipoObjeto: TipoObjetoAuditoria
+    +idObjeto: String
+    +idRelacionado: String
+    +resultado: ResultadoAuditoria
+    +certeza: CertezaEfectoAuditoria
+    +motivo: MotivoAuditoria
+  }
+  class ErrorAuditoria {
+    -codigo: CodigoErrorAuditoria
+    +ErrorAuditoria(codigo)
+    +codigo(): CodigoErrorAuditoria
+  }
+  enum CodigoErrorAuditoria {
+    ACCESO_DENEGADO
+    ADMISION_NO_DISPONIBLE
+    LECTURA_NO_DISPONIBLE
+    REGISTRO_NO_DISPONIBLE
+  }
+  enum ResultadoAuditoria {
+    EXITO
+    SIN_CAMBIO
+    RECHAZO
+    FALLO
+  }
+  enum CertezaEfectoAuditoria {
+    CONFIRMADO
+    SIN_EFECTO
+    INCIERTO
+    NO_APLICA
+  }
+  enum OrigenAuditoria {
+    USUARIO
+    SISTEMA
+    DESCONOCIDO
+  }
+  enum OperacionAuditoria
+  enum TipoObjetoAuditoria
+  enum MotivoAuditoria
+  enum PermisoFuncional {
+    CU19_AUDITAR_ACCESOS
+  }
+}
+package "es.uclm.esi.iso2.modelo" {
+  class HechoAuditoria <<record>> {
+    +instante: Instant
+    +operacion: OperacionAuditoria
+    +origen: OrigenAuditoria
+    +idActor: String
+    +rolActor: Rol
+    +tipoObjeto: TipoObjetoAuditoria
+    +idObjeto: String
+    +idRelacionado: String
+    +resultado: ResultadoAuditoria
+    +certeza: CertezaEfectoAuditoria
+    +motivo: MotivoAuditoria
+  }
+  class EventoAuditoria <<record>> {
+    +secuencia: long
+    +hecho: HechoAuditoria
+  }
+}
+package "es.uclm.esi.iso2.persistencia" {
+  interface RepositorioEventosAuditoria {
+    +anexar(hecho: HechoAuditoria): EventoAuditoria
+    +instantanea(): List<EventoAuditoria>
+  }
+  class RepositorioEventosAuditoriaEnMemoria {
+    -monitor: Object
+    -eventos: List<EventoAuditoria>
+    -ultimaSecuencia: long
+    +RepositorioEventosAuditoriaEnMemoria()
+    +anexar(hecho: HechoAuditoria): EventoAuditoria
+    +instantanea(): List<EventoAuditoria>
+  }
+}
+package "es.uclm.esi.iso2.servicio" {
+  interface RegistradorAuditoria <<sealed>> {
+    +registrar(preparar: Supplier<HechoAuditoria>): boolean
+  }
+  class ServicioAuditoria {
+    -repositorio: RepositorioEventosAuditoria
+    -fallosAnexado: AtomicLong
+    -fallosLectura: AtomicLong
+    +ServicioAuditoria(repositorio: RepositorioEventosAuditoria)
+    +registrar(preparar: Supplier<HechoAuditoria>): boolean
+    ~instantanea(): List<EventoAuditoriaDto>
+    ~estado(): EstadoAuditoria
+  }
+  class EstadoAuditoria <<record>> {
+    +fallosAnexado: long
+    +fallosLectura: long
+  }
+  class GestionAuditoriaAdaptador {
+    -referencia: String
+    -consultar: Enlace<Void,List<EventoAuditoriaDto>>
+    ~GestionAuditoriaAdaptador(referencia, consultar)
+    +consultarEventos(): List<EventoAuditoriaDto>
+    {static} ~vincular(despacho, sesiones, auditoria, relojAuditoria): Enlace<Void,List<EventoAuditoriaDto>>
+  }
+  class DespachoProtegido
+  enum RutaProtegida {
+    CONSULTAR_AUDITORIA
+  }
+  class PoliticaAutorizacion
+  class DecisionAdmision <<record>> {
+    +principal: PrincipalAutenticado
+    +dniPaciente: String
+    +motivo: Motivo
+    +actorAuditoria: PrincipalAutenticado
+    ~admitida(): boolean
+  }
+  class PrincipalAutenticado <<record>>
+  class ServicioSesiones {
+    ~admitirAuditada(referencia, rol, permisos, observar): DecisionAdmision
+    +admitirMedicoAuditado(referencia, observar): AdmisionMedicaAuditada
+  }
+  class AdmisionMedicaAuditada <<record>> {
+    +medico: MedicoAdmitido
+    +idActor: String
+    +rolActor: Rol
+  }
+  class MedicoAdmitido <<record>> {
+    +idUsuario: String
+    +loginCanonico: String
+  }
+  class ServicioRolesPermisos
+  class "CitasPacienteProtegida.Operaciones" as CitasOps
+  class ServicioSeguimientoPeriodico
+  class ServicioSolicitudesMedico {
+    ~registrarORecuperarConResultado(...): ResultadoEmision
+  }
+  class ResultadoEmision <<record>> {
+    +solicitud: SolicitudPrueba
+    +creada: boolean
+  }
+}
+package "es.uclm.esi.iso2.controlador" {
+  class PrescripcionSeguimientoAdaptador
+  class GestionInformesImagenesAdaptador
+}
+GestionAuditoria <|.. GestionAuditoriaAdaptador
+GestionAuditoria ..> EventoAuditoriaDto
+GestionAuditoria ..> ErrorAuditoria
+ErrorAuditoria --> CodigoErrorAuditoria
+EventoAuditoriaDto ..> OrigenAuditoria
+EventoAuditoriaDto ..> OperacionAuditoria
+EventoAuditoriaDto ..> TipoObjetoAuditoria
+EventoAuditoriaDto ..> ResultadoAuditoria
+EventoAuditoriaDto ..> CertezaEfectoAuditoria
+EventoAuditoriaDto ..> MotivoAuditoria
+EventoAuditoria *-- HechoAuditoria
+RepositorioEventosAuditoria <|.. RepositorioEventosAuditoriaEnMemoria
+RepositorioEventosAuditoriaEnMemoria *-- "0..*" EventoAuditoria
+RegistradorAuditoria <|.. ServicioAuditoria
+RegistradorAuditoria ..> HechoAuditoria
+ServicioAuditoria --> RepositorioEventosAuditoria
+ServicioAuditoria ..> EventoAuditoriaDto
+ServicioAuditoria ..> EstadoAuditoria
+GestionAuditoriaAdaptador ..> DespachoProtegido
+GestionAuditoriaAdaptador ..> ServicioSesiones
+GestionAuditoriaAdaptador ..> ServicioAuditoria
+DespachoProtegido ..> RutaProtegida
+RutaProtegida ..> PermisoFuncional
+ServicioSesiones ..> PoliticaAutorizacion
+PoliticaAutorizacion ..> DecisionAdmision
+DecisionAdmision --> PrincipalAutenticado
+ServicioSesiones ..> AdmisionMedicaAuditada
+AdmisionMedicaAuditada --> MedicoAdmitido
+ServicioSesiones ..> RegistradorAuditoria
+ServicioRolesPermisos ..> RegistradorAuditoria
+CitasOps ..> RegistradorAuditoria
+PrescripcionSeguimientoAdaptador ..> ServicioSesiones
+PrescripcionSeguimientoAdaptador ..> RegistradorAuditoria
+GestionInformesImagenesAdaptador ..> ServicioSesiones
+GestionInformesImagenesAdaptador ..> RegistradorAuditoria
+ServicioSeguimientoPeriodico ..> RegistradorAuditoria
+ServicioSeguimientoPeriodico --> ServicioSolicitudesMedico
+ServicioSolicitudesMedico ..> ResultadoEmision
+note right of DecisionAdmision
+  admitida() se basa en principal.
+  actorAuditoria no concede acceso
+  ni renueva una sesión denegada.
+end note
+@enduml
+
+@startuml CU19-P2-composicion
+title P2 · Montaje optativo con autoridad y flujo compartidos
+actor "Propietario del servidor" as Propietario
+participant ComposicionCitasAdministrativas as CCA
+participant ComposicionSeguridad as Seguridad
+participant DespachoProtegido as Despacho
+participant PreparacionClinica as Preparacion
+participant PrescripcionSeguimientoAdaptador as Prescripcion
+participant GestionRealizacionPruebasAdaptador as Realizacion
+Propietario -> CCA : enMemoriaConAuditoria(proveedor, semilla, directorio,\ntipos, catálogo, origen, relojes, frecuencia)
+CCA -> CCA : validar login canónico y clave profesional\nentre semilla y directorio
+create participant RepositorioEventosAuditoriaEnMemoria as Repo
+CCA -> Repo : crear (o recibir repositorio de prueba)
+create participant ServicioAuditoria as Auditoria
+CCA -> Auditoria : crear(Repo)
+CCA -> CCA : crearFlujo(Optional::empty, predicado de tipos)
+create participant "Flujo privado" as Flujo
+CCA -> Flujo : crear una sola vez
+CCA -> Seguridad : ensamblarConAuditoria(proveedor, semilla,\nflujo.paciente, Auditoria, relojAuditoria, completar)
+create participant "ServicioSesiones protegido" as Sesiones
+Seguridad -> Sesiones : construir con un EstadoSeguridadEnMemoria
+Seguridad -> Despacho : vincular CU01 y CU18
+Seguridad -> Despacho : vincular CONSULTAR_AUDITORIA
+Seguridad -> Despacho : cerrar()
+Seguridad -> CCA : completar(composición de seguridad, Sesiones)
+create participant ServicioSeguimientoPeriodico as Seguimiento
+CCA -> Seguimiento : crearSeguimiento(Flujo, relojClinico,\nAuditoria, relojAuditoria)
+create participant ServicioInformesImagenes as Informes
+CCA -> Informes : crearInformes(Flujo, directorio,\ncatálogo, origen, relojClinico)
+opt Preparación de integración
+  CCA -> Preparacion : preparar(administrativa, prescripciones,\nrealizaciones, sesiones)
+  Preparacion -> Flujo : alta paciente y habilitación de hueco
+  Preparacion -> Sesiones : abrir sesión médica protegida
+  Preparacion -> Prescripcion : prescripciones.apply(referencia)\n→ prescribirSeguimientoPeriodico(datos)
+  Prescripcion -> Sesiones : admitirMedicoAuditado(referencia, observar)
+  Prescripcion -> Seguimiento : registrarPrescripcion(...)
+  Seguimiento -> Flujo : guardar solicitud de primera ocurrencia
+  Preparacion -> Flujo : consultar solicitud pendiente y asignar cita
+  Preparacion -> Realizacion : realizaciones.apply(referencia)\n→ consultarCitas(fecha) y registrarRealizacion(datos)
+  Realizacion -> Sesiones : admitirMedico(referencia)
+  Realizacion -> Flujo : realizar prueba de la asignación observada
+  Preparacion --> CCA : fin de preparación
+end
+create participant ProgramadorSeguimientoPeriodico as Programador
+CCA -> Programador : crear(Seguimiento, frecuencia)
+create participant ConAuditoria as Fachada
+CCA -> Fachada : crear(Seguridad, fábricas CU07/CU09, Programador)
+CCA --> Seguridad : fachada construida
+Seguridad --> CCA : ConAuditoria
+CCA --> Propietario : ConAuditoria
+opt Caso de integración
+  Propietario -> Repo : fijar línea base tras preparar y abrir sesiones de prueba
+  Propietario -> Fachada : informesImagenes(referencia médica)
+  Fachada --> Propietario : contrato CU09 para consultar o incorporar
+end
+note right of Fachada
+  CU01, CU07 y CU09 usan el mismo Flujo.
+  CU07 y CU09 usan las mismas Sesiones.
+  Preparación y repositorios quedan en servidor.
+end note
+Propietario -> Fachada : iniciar()
+Fachada -> Programador : iniciar()
+Propietario -> Fachada : close()
+Fachada -> Programador : close()
+@enduml
+
+@startuml CU19-P3-consulta
+title P3 · Consulta autorizada, denegada y con fallo
+actor Administrador
+participant GestionAuditoriaAdaptador as Adaptador
+participant "Enlace CONSULTAR_AUDITORIA" as Enlace
+participant ServicioSesiones as Sesiones
+participant ServicioAuditoria as Auditoria
+participant RepositorioEventosAuditoria as Repo
+Administrador -> Adaptador : consultarEventos()
+Adaptador -> Enlace : ejecutar(referencia, vacío)
+Enlace -> Sesiones : admitirAuditada(referencia, ADMINISTRADOR,\n{CU19_AUDITAR_ACCESOS}, observar)
+Sesiones --> Enlace : decisión o fallo ordinario de admisión
+alt Denegación
+  Enlace -> Auditoria : registrar(proveedor RECHAZO,\nactor verificado o desconocido)
+  Auditoria -> Repo : intentar anexar si se prepara el hecho
+  Enlace --> Adaptador : ErrorAuditoria(ACCESO_DENEGADO)
+else Fallo técnico de admisión
+  Enlace -> Auditoria : registrar(proveedor FALLO,\nactor observado o desconocido)
+  Auditoria -> Repo : intentar anexar si se prepara el hecho
+  Enlace --> Adaptador : ErrorAuditoria(ADMISION_NO_DISPONIBLE)
+else Admitida
+  Enlace -> Auditoria : instantanea()
+  Auditoria -> Repo : instantanea()
+  alt Fallo de lectura o proyección
+    Auditoria -> Auditoria : incrementar fallosLectura
+    Auditoria --> Enlace : LECTURA_NO_DISPONIBLE
+    Enlace -> Auditoria : registrar(proveedor FALLO con cuenta)
+    Auditoria -> Repo : intentar anexar si se prepara el hecho
+    Enlace --> Adaptador : ErrorAuditoria(LECTURA_NO_DISPONIBLE)
+  else Instantánea disponible
+    Repo --> Auditoria : copia ordenada
+    Auditoria --> Enlace : DTO inmutables
+    Enlace -> Auditoria : registrar(proveedor EXITO con cuenta)
+    Auditoria -> Auditoria : obtener instante, proyectar y validar
+    opt Hecho preparado
+      Auditoria -> Repo : anexar(hecho)
+    end
+    alt Anexado confirmado
+      Auditoria --> Enlace : true
+      Enlace --> Adaptador : instantánea previa al anexado
+    else Preparación o registro sin confirmación
+      Auditoria -> Auditoria : incrementar fallosAnexado
+      Auditoria --> Enlace : false
+      Enlace --> Adaptador : ErrorAuditoria(REGISTRO_NO_DISPONIBLE)
+    end
+  end
+end
+Adaptador --> Administrador : instantánea solo en éxito o código seguro
+@enduml
+
+@startuml CU19-P4-acceso-clinico
+title P4 · Acceso clínico CU09 mediante obtenerImagen
+actor "Médico" as Medico
+participant GestionInformesImagenesAdaptador as Adaptador
+participant ServicioSesiones as Sesiones
+participant DirectorioMedicoCu09 as Directorio
+participant ServicioInformesImagenes as Informes
+participant ServicioAuditoria as Auditoria
+participant RepositorioEventosAuditoria as Repo
+Medico -> Adaptador : obtenerImagen(idPrueba, idImagen)
+Adaptador -> Sesiones : admitirMedicoAuditado(referencia, observar)
+Sesiones --> Adaptador : AdmisionMedicaAuditada o fallo
+alt Médico admitido
+  Adaptador -> Directorio : resolverIdMedicoAutorizado(login)
+  Directorio --> Adaptador : clave profesional o vacío
+  opt Clave profesional resuelta
+    Adaptador -> Informes : acreditaIdentidad(login, clave)
+    Informes --> Adaptador : acreditación del vínculo
+  end
+  opt Vínculo acreditado
+    Adaptador -> Informes : obtenerImagen(clave, idPrueba, idImagen)
+    Informes --> Adaptador : imagen autorizada o error
+  end
+else Denegación o fallo de admisión
+  Adaptador -> Adaptador : conservar resultado original de admisión
+end
+Adaptador -> Auditoria : registrar(proveedor con resultado original)
+Auditoria -> Auditoria : proyectar, validar y construir hecho
+opt Hecho preparado
+  Auditoria -> Repo : anexar(hecho)
+end
+Auditoria --> Adaptador : confirmación o fallo señalado
+Adaptador --> Medico : DTO clínico o error original
+note over Adaptador, Repo
+  La cuenta puede constar en un rechazo de rol.
+  El ID de imagen procede del resultado acreditado.
+  La readmisión de incorporarImagen pertenece al mismo evento.
+end note
+@enduml
+
+@startuml CU19-P5-privilegios
+title P5 · Mutación de privilegios de CU18
+actor Administrador
+participant GestionRolesPermisosAdaptador as Adaptador
+participant ServicioRolesPermisos as Roles
+participant EstadoSeguridadEnMemoria as Estado
+participant ServicioSesiones as Sesiones
+participant RepositorioPrivilegiosEnMemoria as Privilegios
+participant ServicioAuditoria as Auditoria
+participant RepositorioEventosAuditoria as Repo
+Administrador -> Adaptador : concederPermiso(rol, permiso, revisión)
+Adaptador -> Roles : ejecutar CONCEDER_PERMISO con referencia
+Roles -> Estado : cambiarPrivilegios(preparar)
+critical Monitor de seguridad
+  Estado -> Roles : preparar(instantánea vigente)
+  Roles -> Sesiones : evaluar(instantánea, huella, ruta)
+  Sesiones --> Roles : DecisionAdmision(principal, dniPaciente,\nmotivo, actorAuditoria)
+  Roles -> Roles : retener la decisión original
+  alt Acceso y cambio efectivo válidos
+    Roles -> Privilegios : prepararPerfil(...)
+    Roles -> Sesiones : preparar revocación del rol
+    Roles --> Estado : plan candidato con resultado
+    Estado -> Estado : publicar privilegios y sesiones juntos
+  else Estado ya satisfecho
+    Roles --> Estado : SIN_CAMBIO y renovación aplicable
+    Estado -> Estado : publicar renovación si procede
+  else Rechazo, conflicto o fallo previo
+    Roles --> Estado : error de CU18
+  end
+end
+Estado --> Roles : resultado confirmado o error
+Roles -> Auditoria : registrar(proveedor con decisión y desenlace)
+opt Hecho preparado
+  Auditoria -> Repo : anexar(hecho)
+end
+Auditoria --> Roles : confirmación o fallo señalado
+Roles --> Adaptador : DTO o error de CU18 original
+Adaptador --> Administrador : resultado de CU18
+@enduml
+
+@startuml CU19-P6-cu07
+title P6 · Alta y emisión automática de solicitudes
+actor "Médico" as Medico
+participant PrescripcionSeguimientoAdaptador as Adaptador
+participant ProgramadorSeguimientoPeriodico as Programador
+participant ServicioSeguimientoPeriodico as Seguimiento
+participant RepositorioPrescripcionesSeguimiento as Planes
+participant ServicioSolicitudesMedico as Solicitudes
+participant RepositorioSolicitudes as Repo
+participant ServicioAuditoria as Auditoria
+alt Alta médica admitida
+  Medico -> Adaptador : prescribirSeguimientoPeriodico(datos)
+  Adaptador -> Adaptador : admitir con la autoridad protegida
+  Adaptador -> Seguimiento : registrarPrescripcion(...)
+  Seguimiento -> Planes : guardar(plan)
+  Planes --> Seguimiento : plan confirmado
+else Revisión programada sin sesión médica
+  Programador -> Seguimiento : procesarOcurrenciasPendientes()
+  Seguimiento -> Planes : consultarTodas()
+  Planes --> Seguimiento : planes persistidos
+end
+opt Ocurrencia inicial inmediata o vencida
+  Seguimiento -> Solicitudes : registrarORecuperarConResultado(id determinista, ...)
+  critical Monitor del repositorio de solicitudes
+    Solicitudes -> Repo : buscarPorId(id)
+    alt Solicitud existente coherente
+      Repo --> Solicitudes : existente
+    else Solicitud nueva válida
+      Solicitudes -> Repo : guardar(solicitud)
+      Repo --> Solicitudes : resultado de escritura
+    else Fallo al preparar
+      Solicitudes -> Solicitudes : conservar causa para CU07
+    end
+  end
+  Solicitudes --> Seguimiento : ResultadoEmision o excepción
+  alt Creada efectivamente
+    Seguimiento -> Auditoria : registrar(proveedor EXITO, SISTEMA, idSolicitud, idPlan)
+    Auditoria --> Seguimiento : publicación confirmada o fallo señalado
+  else Recuperada
+    note right of Seguimiento
+      Se omite otro evento de creación.
+      La recuperación no repara un evento perdido.
+    end note
+  else Fallo de emisión
+    Seguimiento -> Auditoria : registrar(proveedor FALLO, SISTEMA, idPlan, certeza)
+    Seguimiento -> Seguimiento : continuar según manejo actual de CU07
+  end
+end
+opt Invocación de alta médica
+  Seguimiento --> Adaptador : plan previamente confirmado
+  Adaptador -> Auditoria : registrar(proveedor EXITO con cuenta médica e idPlan)
+  Adaptador --> Medico : PrescripcionSeguimientoDto
+end
+@enduml
+
+@startuml CU19-P7-repositorio
+title P7 · Anexado concurrente y lectura de instantánea
+participant "Frontera A" as A
+participant "Frontera B" as B
+participant ServicioAuditoria as Auditoria
+participant RepositorioEventosAuditoriaEnMemoria as Repo
+participant GestionAuditoriaAdaptador as Consulta
+par Observación A
+  A -> Auditoria : registrar(proveedor A)
+else Observación B
+  B -> Auditoria : registrar(proveedor B)
+end
+loop Cada hecho válido adquiere el monitor por separado
+  Auditoria -> Auditoria : evaluar proveedor y validar hecho
+  Auditoria -> Repo : anexar(hecho)
+  critical Monitor del repositorio
+    Repo -> Repo : construir evento con siguiente secuencia
+    Repo -> Repo : publicar evento y avance de secuencia
+  end
+  Repo --> Auditoria : evento publicado
+end
+Consulta -> Auditoria : instantanea() tras autorizar
+Auditoria -> Repo : instantanea()
+critical Monitor del repositorio
+  Repo -> Repo : copiar lista en orden de anexado
+end
+Repo --> Auditoria : lista inmutable
+Auditoria --> Consulta : proyección inmutable
+note right of Repo
+  La secuencia ordena anexados durante la ejecución.
+  El instante indica observación del resultado.
+end note
+@enduml
+
+@startuml CU19-P8-fallo-posterior
+title P8 · Fallo de instrumentación posterior a un cambio confirmado
+actor Usuario
+participant "Frontera auditada de negocio" as Frontera
+participant "Servicio y repositorio de negocio" as Negocio
+participant ServicioAuditoria as Auditoria
+participant RepositorioEventosAuditoria as Repo
+participant "Diagnóstico interno de servidor" as Diagnostico
+Usuario -> Frontera : operación admitida
+Frontera -> Negocio : ejecutar una vez
+Negocio -> Negocio : publicar el cambio
+Negocio --> Frontera : resultado confirmado y monitores liberados
+Frontera -> Auditoria : registrar(proveedor EXITO, CONFIRMADO)
+Auditoria -> Auditoria : reloj, proyección, validación y construcción diferidos
+alt Fallo ordinario de preparación
+  Auditoria -> Auditoria : incrementar fallosAnexado
+else Hecho preparado y fallo al publicar
+  Auditoria -> Repo : anexar(hecho)
+  Repo --> Auditoria : fallo de anexado o falta de confirmación
+  Auditoria -> Auditoria : incrementar fallosAnexado
+end
+Auditoria --> Frontera : false
+Frontera --> Usuario : resultado confirmado original
+Diagnostico -> Auditoria : estado()
+Auditoria --> Diagnostico : contadores sin datos sensibles
+note over Frontera, Negocio
+  El cambio se ejecuta una sola vez.
+  Negocio y auditoría publican de forma independiente.
+  CU19 consulta aplica la política estricta de P3.
+end note
+@enduml
