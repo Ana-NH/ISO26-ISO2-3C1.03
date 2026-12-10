@@ -57,6 +57,7 @@ package "es.uclm.esi.iso2.contratos" {
 }
 package "es.uclm.esi.iso2.modelo" {
   class HechoAuditoria <<record>> {
+    {static} +esIdentificadorInternoValido(identificador: String): boolean
     +instante: Instant
     +operacion: OperacionAuditoria
     +origen: OrigenAuditoria
@@ -86,6 +87,14 @@ package "es.uclm.esi.iso2.persistencia" {
     +RepositorioEventosAuditoriaEnMemoria()
     +anexar(hecho: HechoAuditoria): EventoAuditoria
     +instantanea(): List<EventoAuditoria>
+  }
+  class RepositorioInformesMedicos {
+    +insertar(candidato: InformeMedico): InformeMedico
+    +insertarConResultado(candidato: InformeMedico): ResultadoInsercion
+  }
+  class ResultadoInsercion <<record>> {
+    +informe: InformeMedico
+    +creado: boolean
   }
 }
 package "es.uclm.esi.iso2.servicio" {
@@ -141,6 +150,14 @@ package "es.uclm.esi.iso2.servicio" {
   class ServicioRolesPermisos
   class "CitasPacienteProtegida.Operaciones" as CitasOps
   class ServicioSeguimientoPeriodico
+  class ServicioInformesImagenes {
+    +crearInforme(medico, idPrueba, hallazgos, conclusiones): InformeMedico
+    +crearInformeConResultado(medico, idPrueba, hallazgos, conclusiones): ResultadoCreacionInforme
+  }
+  class ResultadoCreacionInforme <<record>> {
+    +informe: InformeMedico
+    +creado: boolean
+  }
   class ServicioSolicitudesMedico {
     ~registrarORecuperarConResultado(...): ResultadoEmision
   }
@@ -191,6 +208,22 @@ GestionInformesImagenesAdaptador ..> RegistradorAuditoria
 ServicioSeguimientoPeriodico ..> RegistradorAuditoria
 ServicioSeguimientoPeriodico --> ServicioSolicitudesMedico
 ServicioSolicitudesMedico ..> ResultadoEmision
+GestionInformesImagenesAdaptador ..> ServicioInformesImagenes
+ServicioInformesImagenes --> RepositorioInformesMedicos
+RepositorioInformesMedicos ..> ResultadoInsercion
+ServicioInformesImagenes ..> ResultadoCreacionInforme
+note right of ResultadoCreacionInforme
+  D-02 propuesto, pendiente de ratificación.
+  Los métodos con señal y sus records son internos.
+  El contrato CU09 conserva InformeMedicoDto.
+end note
+note right of HechoAuditoria
+  D-01: las fronteras validan IDs opcionales acreditados
+  dentro del Supplier y omiten solo los fuera de formato.
+  El constructor conserva su validación estricta del actor.
+  D-02 propone admitir ID de INFORME en SIN_CAMBIO
+  solo para CU09_CREAR_INFORME.
+end note
 note right of DecisionAdmision
   admitida() se basa en principal.
   actorAuditoria no concede acceso
@@ -315,12 +348,13 @@ Adaptador --> Administrador : instantánea solo en éxito o código seguro
 @enduml
 
 @startuml CU19-P4-acceso-clinico
-title P4 · Acceso clínico CU09 mediante obtenerImagen
+title P4 · Acceso clínico CU09 y propuesta D-02 de creación de informe
 actor "Médico" as Medico
 participant GestionInformesImagenesAdaptador as Adaptador
 participant ServicioSesiones as Sesiones
 participant DirectorioMedicoCu09 as Directorio
 participant ServicioInformesImagenes as Informes
+participant RepositorioInformesMedicos as AlmacenInformes
 participant ServicioAuditoria as Auditoria
 participant RepositorioEventosAuditoria as Repo
 Medico -> Adaptador : obtenerImagen(idPrueba, idImagen)
@@ -341,7 +375,7 @@ else Denegación o fallo de admisión
   Adaptador -> Adaptador : conservar resultado original de admisión
 end
 Adaptador -> Auditoria : registrar(proveedor con resultado original)
-Auditoria -> Auditoria : proyectar, validar y construir hecho
+Auditoria -> Auditoria : proyectar ID acreditado, omitirlo si está fuera de formato\n y construir el hecho con validación estricta
 opt Hecho preparado
   Auditoria -> Repo : anexar(hecho)
 end
@@ -352,6 +386,37 @@ note over Adaptador, Repo
   El ID de imagen procede del resultado acreditado.
   La readmisión de incorporarImagen pertenece al mismo evento.
 end note
+group D-02 propuesto, pendiente de ratificación · otra llamada CU09
+  Medico -> Adaptador : crearInforme(idPrueba, datos)
+  Adaptador -> Sesiones : admitirMedicoAuditado(referencia, observar)
+  Sesiones --> Adaptador : decisión original
+  opt Sesión admitida como médico
+    Adaptador -> Directorio : resolver clave profesional por login canónico
+    Directorio --> Adaptador : clave profesional candidata
+    Adaptador -> Informes : acreditaIdentidad(login, clave)
+    Informes --> Adaptador : vínculo acreditado
+    Adaptador -> Informes : crearInformeConResultado(clave, idPrueba,\nhallazgos, conclusiones)
+    Informes -> Informes : coordinar y exigir permiso sobre la prueba
+    Informes -> AlmacenInformes : insertarConResultado(candidato)
+    critical Monitor del repositorio de informes
+      alt Nueva inserción
+        AlmacenInformes -> AlmacenInformes : antesDePublicar() y publicar
+        AlmacenInformes --> Informes : ResultadoInsercion(informe, true)
+      else Existente equivalente
+        AlmacenInformes --> Informes : ResultadoInsercion(existente, false)
+      else Existente incompatible
+        AlmacenInformes --> Informes : ErrorInformesImagenes(CONFLICTO)
+      end
+    end
+    Informes --> Adaptador : ResultadoCreacionInforme o error original,\ncon los monitores liberados
+    Adaptador -> Auditoria : registrar(proveedor con resultado original)
+    Auditoria -> Auditoria : proyectar true como EXITO/CONFIRMADO,\nfalse como SIN_CAMBIO/SIN_EFECTO,\nincompatible como RECHAZO/SIN_EFECTO/CONFLICTO\nValidar ID opcional acreditado de INFORME
+    opt Hecho preparado
+      Auditoria -> Repo : anexar(hecho)
+    end
+    Adaptador --> Medico : InformeMedicoDto o error original
+  end
+end
 @enduml
 
 @startuml CU19-P5-privilegios
@@ -386,6 +451,7 @@ critical Monitor de seguridad
 end
 Estado --> Roles : resultado confirmado o error
 Roles -> Auditoria : registrar(proveedor con decisión y desenlace)
+Auditoria -> Auditoria : en Supplier, conservar ID de usuario acreditado\nsolo si cumple formato; rol y permiso son enums
 opt Hecho preparado
   Auditoria -> Repo : anexar(hecho)
 end
@@ -442,9 +508,16 @@ opt Ocurrencia inicial inmediata o vencida
     Seguimiento -> Seguimiento : continuar según manejo actual de CU07
   end
 end
+note over Seguimiento, Auditoria
+  D-01: en cada Supplier de emisión se validan
+  por separado el ID devuelto de la solicitud
+  y el ID del plan persistido, cuando estén presentes.
+  Un ID inválido se omite y el hecho se conserva.
+end note
 opt Invocación de alta médica
   Seguimiento --> Adaptador : plan previamente confirmado
   Adaptador -> Auditoria : registrar(proveedor EXITO con cuenta médica e idPlan)
+  Auditoria -> Auditoria : en Supplier, validar ID opcional del plan devuelto
   Adaptador --> Medico : PrescripcionSeguimientoDto
 end
 @enduml

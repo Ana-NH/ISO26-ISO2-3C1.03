@@ -50,6 +50,8 @@ Para las demás operaciones, la frontera captura el contexto de la admisión y e
 
 CU09 puede devolver una imagen tras publicarla o reutilizarla. `incorporarImagen` se clasifica como incorporación resuelta, `EXITO / NO_APLICA`. En CU07 una escritura incierta seguida de recuperación de la solicitud conserva el hecho incierto; la recuperación acredita existencia en esa revisión y omite un nuevo evento de creación. Un fallo de entrega posterior al retorno de una operación confirmada queda en la frontera de transporte de #106.
 
+La regla aprobada sobre identificadores opcionales se concreta en [D-01](#d-01--identificadores-opcionales-de-dominio). La clasificación separada de creación y recuperación de informes es el [refinamiento propuesto D-02](#d-02--informe-nuevo-o-equivalente-propuesta-pendiente-de-ratificación).
+
 ## 3. Modelo y firmas
 
 `K` = `es.uclm.esi.iso2.contratos`, `M` = `es.uclm.esi.iso2.modelo`, `P` = `es.uclm.esi.iso2.persistencia`, `S` = `es.uclm.esi.iso2.servicio`. Los tipos de servidor públicos por cruce de paquetes son internos al ensamblaje. Los consumidores reciben interfaces de `K`.
@@ -83,6 +85,41 @@ Los **siete** enums nuevos son públicos en `K`, con constructor implícito y si
 **Metadatos y protección común (H2/H5).** La llamada a `registrar` usa solo el registrador real ya instalado, con un proveedor que difiere reloj, extracción de metadatos, clasificación, validación y construcción del hecho. Todo callback de adaptación que pueda fallar se ejecuta dentro del límite del servicio. El negocio no se invoca dentro de ese proveedor. Su frontera conserva el retorno o excepción original y solo retiene referencias a contexto y resultado ya producidos; la extracción para auditoría es diferida. El registrador sellado tiene una única implementación, de modo que la invocación de sus extensiones se reduce a la evaluación controlada del proveedor y del repositorio. La composición histórica representa instrumentación ausente y omite incluso la creación del proveedor de auditoría.
 
 La procedencia se fija en la frontera, antes de pasar valores al modelo: ID de cuenta del principal protegido, ID de dominio de resultado emitido por el servicio, o nombre estable de un enum validado. El modelo comprueba correspondencia operación/tipo y presencia por fila, formato ASCII con longitud acotada (máximo 128 caracteres, caracteres `A–Z a–z 0–9 . _ -` para IDs internos y `:` solo para el par rol:permiso), y valores permitidos de rol y permiso. El formato por sí solo no acredita procedencia. En CU01, el booleano de éxito acredita el efecto pero no devuelve el identificador de dominio verificado; se registra el tipo `CITA` sin ID. `listarImagenes` omite ID porque su lista puede estar vacía y no se toma el argumento como ID de dominio. Un ID opcional de dominio fuera del formato se omite. Si no puede representarse el ID obligatorio de un actor ya acreditado, la construcción falla dentro del límite tolerante y el contador lo refleja, sin sustituir el actor por otro. Las fixtures usan IDs internos sintéticos con el formato aprobado. Se mantiene la exclusión de datos sensibles incluso si una cadena cumple el formato.
+
+### D-01 · Identificadores opcionales de dominio
+
+La corrección implementará la regla aprobada en el `Supplier` de cada frontera afectada. Primero se identifica el candidato a partir del resultado o plan acreditado y de los campos autorizados por la matriz. Después se comprueban por separado `idObjeto` e `idRelacionado`. Cada ID opcional válido se conserva exactamente y cada ID ausente o inválido se representa como `null`. Un fallo de formato aislado conserva el evento, su clasificación y el otro identificador si es válido. Quedan excluidos el recorte, truncado, sustitución y cualquier lectura adicional para fabricar un ID. Un fallo diferente durante la preparación sigue la política tolerante y diagnóstica existente.
+
+Se propone reutilizar un predicado estricto de servidor, `public static boolean HechoAuditoria.esIdentificadorInternoValido(String identificador)`, tanto en el constructor como en las fronteras. El constructor continúa rechazando los valores obligatorios inválidos, los metadatos prohibidos y los identificadores inválidos que se le entreguen. La frontera solo aplica la omisión a identificadores opcionales de dominio. El actor acreditado se conserva y se valida estrictamente. Los nombres de enums y el par canónico `rol:permiso` conservan la validación específica existente y no se someten al patrón de ID de dominio.
+
+| Frontera | Campos candidatos y procedencia |
+|---|---|
+| `ServicioRolesPermisos.registrar` | `idObjeto` del usuario devuelto en cambio de rol. La consulta de perfil y las mutaciones de permisos se revisan en esta misma frontera, con sus nombres de rol y permiso procedentes de enums, sin cambiar su representación. |
+| `PrescripcionSeguimientoAdaptador.registrarAuditoria` | `idObjeto` del DTO de prescripción devuelto por el alta. |
+| `ServicioSeguimientoPeriodico.registrarEmision` | `idObjeto` de la solicitud creada e `idRelacionado` del plan persistido, incluso en un fallo de emisión si el plan es conocido. Validación independiente. |
+| `GestionInformesImagenesAdaptador.registrar` | `idObjeto` acreditado en crear/consultar informe e incorporar/obtener imagen. Las dos listas siguen sin ID. |
+
+CU00, CU01, CU19 y las demás operaciones sin identificador de dominio en la matriz carecen de candidatos. Los IDs de cuenta de CU18 y los planes del montaje productivo proceden de tipos o generadores que ya restringen su forma. Las pruebas de formato inválido que no se alcancen por la fachada se aíslan en costuras de infraestructura.
+
+### D-02 · Informe nuevo o equivalente, propuesta pendiente de ratificación
+
+**Propuesta para ratificación humana y del equipo.** El almacén actual admite repetición equivalente devolviendo el informe existente, mientras la frontera auditada clasifica todo retorno normal como inserción confirmada. La propuesta distingue los siguientes resultados para `CU09_CREAR_INFORME`:
+
+| Decisión original | Retorno público de CU09 | Hecho propuesto |
+|---|---|---|
+| Inserción nueva | DTO del informe publicado | `EXITO / CONFIRMADO`, informe devuelto como objeto acreditado. |
+| Informe equivalente existente | DTO del informe existente | `SIN_CAMBIO / SIN_EFECTO`, mismo ID acreditado de INFORME. |
+| Informe incompatible existente | `ErrorInformesImagenes(CONFLICTO)` | `RECHAZO / SIN_EFECTO / CONFLICTO`, sin ID de objeto. |
+
+| Componente de servidor | Firma interna propuesta y propagación |
+|---|---|
+| `persistencia.RepositorioInformesMedicos` | `public final synchronized ResultadoInsercion insertarConResultado(InformeMedico candidato)`; record anidado de servidor `ResultadoInsercion(InformeMedico informe, boolean creado)`. En el mismo monitor, decidir equivalencia, conflicto o creación. `antesDePublicar()` se llama solo antes de insertar, y el resultado `creado=true` se entrega cuando la publicación ya ocurrió. Conservar `public final synchronized InformeMedico insertar(InformeMedico candidato)` como proyección del mismo resultado bajo el monitor reentrante del repositorio. |
+| `servicio.ServicioInformesImagenes` | `public ResultadoCreacionInforme crearInformeConResultado(String medico, String idPrueba, String hallazgos, String conclusiones)`; record anidado de servidor `ResultadoCreacionInforme(InformeMedico informe, boolean creado)`. Mantener `coordinar` y la comprobación de permiso existente; trasladar la señal del resultado del almacén dentro de la decisión original. Conservar `crearInforme(...): InformeMedico` como proyección del mismo recorrido. |
+| `controlador.GestionInformesImagenesAdaptador` | En el montaje auditado, mantener `ResultadoCreacionInforme` como retorno genérico del negocio en la invocación interna y pasarlo al registro junto con el contexto original. El `Supplier` lee `creado` y extrae el ID después de salir de los monitores. El método público proyecta el informe del resultado al mismo DTO. Se mantienen la traducción de errores y el recorrido histórico sin instrumentación. |
+
+El contrato compartido `GestionInformesImagenes.crearInforme(String, DatosInformeMedicoDto): InformeMedicoDto` queda intacto. La señal procede de la decisión sincronizada original. No requiere consultar el estado antes o después para inferir la inserción. Se mantienen los monitores, la equivalencia, el gancho de prepublicación y los errores existentes.
+
+Si se ratifica D-02, `HechoAuditoria.validarObjeto` admitirá también el ID acreditado de INFORME para `CU09_CREAR_INFORME` con `SIN_CAMBIO`. Mantiene la validación de formato, el resto de combinaciones y la prohibición de ID en rechazo o fallo de esta operación. `validarResultado` ya admite `SIN_CAMBIO / SIN_EFECTO`; el alcance exclusivo de `idRelacionado` en la emisión CU07 permanece igual.
 
 **Observación e inyección (H5).** Pruebas de paquete `servicio` construyen `ServicioAuditoria(RepositorioEventosAuditoria)`, consultan `estado()` e inyectan un repositorio controlado para fallos de lectura y anexado. La variante de montaje de paquete también acepta un repositorio controlado para observar llamadas y probar el flujo completo. Las pruebas pueden inyectar un `Clock` de auditoría que lance una excepción antes de construir el hecho; para validar metadatos se usa un proveedor diferido controlado. Las pruebas ejercitan admisión técnica con el constructor interno de sesiones de reloj/fuente monotónica controlables, sin cambiar el contrato público. La fachada no expone repositorios, diagnóstico ni escritura. La exportación operativa de estos contadores, si procede, se decide en #106.
 
@@ -158,7 +195,7 @@ Cada fila registra instante, operación, origen, resultado y certeza. «Cuenta»
 | CU07 `prescribirSeguimientoPeriodico` | `PrescripcionSeguimientoAdaptador`; cuenta médica | `PRESCRIPCION`, ID del plan devuelto | Plan guardado, rechazo acreditado o fallo. Fallo de emisión es un hecho independiente | Guardado del plan; se anexa al terminar el adaptador |
 | CU07 emisión | `ServicioSeguimientoPeriodico.intentarEmitirOcurrencia`; sistema | `SOLICITUD`, ID devuelto al crear; ID de plan persistido como relacionado | Creación confirmada, recuperación sin nuevo evento, fallo con certeza disponible | Creación dentro de la decisión sincronizada; anexado tras salir |
 | CU09 `consultarPruebas` | `GestionInformesImagenesAdaptador`; cuenta médica | `PRUEBA`, sin lista | Lista incluso vacía, denegación o fallo | Tras proyección |
-| CU09 `crearInforme` | Mismo adaptador; cuenta | `INFORME`, ID devuelto | Inserción confirmada, rechazo acreditado o fallo según certeza | Inserción, luego retorno/proyección |
+| CU09 `crearInforme` | Mismo adaptador; cuenta | `INFORME`, ID devuelto | Inserción confirmada, rechazo acreditado o fallo según certeza. D-02 propone distinguir recuperación equivalente como `SIN_CAMBIO / SIN_EFECTO`, pendiente de ratificación | Inserción o recuperación en la decisión original, luego retorno/proyección |
 | CU09 `consultarInforme` | Mismo adaptador; cuenta | `INFORME`, ID del resultado si existe | `Optional` presente o vacío, rechazo o fallo | Tras proyección |
 | CU09 `incorporarImagen` | Mismo adaptador; cuenta inicial y readmisión interna conservada | `IMAGEN`, ID devuelto | Incorporación resuelta, rechazo acreditado o fallo de dependencia/persistencia | Recuperación o publicación; un evento al terminar la llamada |
 | CU09 `listarImagenes` | Mismo adaptador; cuenta | `PRUEBA`, sin ID ni lista | Lista incluso vacía, rechazo o fallo | Tras proyección |
@@ -220,5 +257,7 @@ En esta tabla `RN-XX` abrevia `RN-CU19-XX`. P1–P8 corresponden a las ocho vist
 | `ContratosCu18Test.java`, `Cu18RolesPermisosSwingIntegracionTest.java` | Actualizar expectativas fijas del catálogo y la espera de filas, conservando las comprobaciones anteriores. | Catálogo exacto, estado pendiente histórico y cinco aplicados en prueba auditada nueva. |
 
 ### Acuerdos y dependencias
+
+Para los refinamientos posteriores, D-01 afecta a `HechoAuditoria` y a las cuatro fronteras de la tabla de [D-01](#d-01--identificadores-opcionales-de-dominio). D-02 sigue pendiente de ratificación. Su plan añade cambios localizados en `RepositorioInformesMedicos`, `ServicioInformesImagenes`, `GestionInformesImagenesAdaptador` y `HechoAuditoria`. La evidencia prevista para ambos refinamientos y la regresión S-06 constan en el [catálogo de pruebas](../pruebas/CU19-casos-prueba.md).
 
 La revisión acepta el alcance de la matriz, el permiso dedicado y el modelo optativo, sin trasladar la auditoría a todos los montajes. La codificación queda pendiente de revisión final de los dos documentos y commit del diseño. El equipo debe coordinar en #106 el ensamblaje ejecutable, transporte, aprovisionamiento real, exposición operativa de contadores y ciclo de vida definitivo de CU07. La integración pendiente incluye CU02–CU06, CU08, CU10, CU12–CU15, CU17 y CU20 y las entradas históricas de los CU parcialmente cubiertos. Una política de retención, límite de memoria, reconciliación de eventos perdidos o una garantía de conservación debe acordarse antes de extender el alcance de este registro en memoria.
