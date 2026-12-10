@@ -36,6 +36,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_CONFIGURACION_PARAMETROS = "configuracion-parametros";
     private static final String TARJETA_GESTION_INTEGRACIONES = "gestion-integraciones";
     private static final String TARJETA_ROLES_PERMISOS = "roles-permisos";
+    private static final String TARJETA_AUDITORIA = "auditoria";
     private static final String TARJETA_SOLICITUD_PRUEBA_DIAGNOSTICA = "solicitud-prueba-diagnostica";
     private static final String TARJETA_SEGUIMIENTO_PERIODICO = "seguimiento-periodico";
     private static final String TARJETA_REALIZACION_PRUEBAS = "realizacion-pruebas";
@@ -70,6 +71,7 @@ public class NavegadorAplicacion {
     private Runnable alSalirConfiguracionParametros;
     private Runnable alSalirGestionIntegraciones;
     private Runnable alSalirRolesPermisos;
+    private Runnable alSalirAuditoria;
     private Runnable alSalirSolicitudPruebaDiagnostica;
     private Runnable alSalirSeguimiento;
     private Runnable actualizarOpcionSeguimiento;
@@ -740,7 +742,58 @@ public class NavegadorAplicacion {
         panelPrincipal.add(tarjeta, TARJETA_ROLES_PERMISOS);
     }
 
+    public void registrarAuditoria(JPanel vista, BooleanSupplier disponible,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirAuditoria != null) {
+            throw new IllegalStateException("La auditoría ya está registrada");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(disponible);
+        Objects.requireNonNull(alEntrar);
+        Objects.requireNonNull(cerrarSesion);
+        alSalirAuditoria = Objects.requireNonNull(alSalir);
+
+        JButton abrir = new JButton("Auditar actividades y accesos");
+        abrir.addActionListener(evento -> {
+            if (tarjetasPorRol.get(Rol.ADMINISTRADOR).equals(tarjetaActual) && disponible.getAsBoolean()) {
+                mostrarTarjeta(TARJETA_AUDITORIA);
+                alEntrar.run();
+            }
+        });
+        accionesAdministrador.add(abrir);
+
+        JButton volver = new JButton("Volver al área de administrador");
+        volver.addActionListener(evento -> {
+            if (TARJETA_AUDITORIA.equals(tarjetaActual)) {
+                if (disponible.getAsBoolean()) {
+                    mostrarVistaSegunRol(Rol.ADMINISTRADOR);
+                } else {
+                    mostrarInicioSesion();
+                }
+            }
+        });
+        JButton cerrar = new JButton("Cerrar sesión");
+        cerrar.addActionListener(evento -> {
+            if (TARJETA_AUDITORIA.equals(tarjetaActual)) {
+                cerrarSesion.run();
+            }
+        });
+
+        JPanel cabecera = new JPanel();
+        cabecera.setOpaque(false);
+        cabecera.add(volver);
+        cabecera.add(cerrar);
+        JPanel tarjeta = new JPanel(new BorderLayout());
+        tarjeta.setBackground(Color.WHITE);
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(vista, BorderLayout.CENTER);
+        panelPrincipal.add(tarjeta, TARJETA_AUDITORIA);
+    }
+
     private void mostrarTarjeta(String nombreTarjeta) {
+        if (TARJETA_AUDITORIA.equals(tarjetaActual) && !TARJETA_AUDITORIA.equals(nombreTarjeta)) {
+            alSalirAuditoria.run();
+        }
         if (TARJETA_ROLES_PERMISOS.equals(tarjetaActual) && !TARJETA_ROLES_PERMISOS.equals(nombreTarjeta)) {
             alSalirRolesPermisos.run();
         }
