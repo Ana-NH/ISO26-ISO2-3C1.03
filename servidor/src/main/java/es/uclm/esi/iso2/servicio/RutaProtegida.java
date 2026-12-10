@@ -4,6 +4,7 @@ import static es.uclm.esi.iso2.contratos.PermisoFuncional.CU01_CONSULTAR_CITAS;
 import static es.uclm.esi.iso2.contratos.PermisoFuncional.CU01_GESTIONAR_CITAS;
 import static es.uclm.esi.iso2.contratos.PermisoFuncional.CU18_CONSULTAR;
 import static es.uclm.esi.iso2.contratos.PermisoFuncional.CU18_GESTIONAR;
+import static es.uclm.esi.iso2.contratos.PermisoFuncional.CU19_AUDITAR_ACCESOS;
 
 import java.util.Set;
 
@@ -22,7 +23,8 @@ enum RutaProtegida {
     CONSULTAR_PERMISOS_ROL(Rol.ADMINISTRADOR, CU18_CONSULTAR),
     CAMBIAR_ROL(Rol.ADMINISTRADOR, CU18_GESTIONAR),
     CONCEDER_PERMISO(Rol.ADMINISTRADOR, CU18_GESTIONAR),
-    RETIRAR_PERMISO(Rol.ADMINISTRADOR, CU18_GESTIONAR);
+    RETIRAR_PERMISO(Rol.ADMINISTRADOR, CU18_GESTIONAR),
+    CONSULTAR_AUDITORIA(Rol.ADMINISTRADOR, CU19_AUDITAR_ACCESOS);
 
     private final Rol rol;
     private final Set<PermisoFuncional> permisos;

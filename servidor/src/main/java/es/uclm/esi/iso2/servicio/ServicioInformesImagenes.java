@@ -35,6 +35,8 @@ public final class ServicioInformesImagenes {
         @Override public String toString() { return "PruebaAccesible"; }
     }
 
+    public record ResultadoCreacionInforme(InformeMedico informe, boolean creado) { }
+
     private final RepositorioSolicitudes solicitudes;
     private final RepositorioPruebasRealizadas pruebas;
     private final RepositorioInformesMedicos informes;
@@ -95,10 +97,17 @@ public final class ServicioInformesImagenes {
     }
 
     public InformeMedico crearInforme(String medico, String idPrueba, String hallazgos, String conclusiones) {
+        return crearInformeConResultado(medico, idPrueba, hallazgos, conclusiones).informe();
+    }
+
+    public ResultadoCreacionInforme crearInformeConResultado(String medico, String idPrueba, String hallazgos,
+            String conclusiones) {
         return coordinar(informes, () -> {
             exigirPermiso(medico, idPrueba, true);
-            return informes.insertar(new InformeMedico(identificadores.get(), idPrueba, medico, reloj.instant(),
+            var insercion = informes.insertarConResultado(new InformeMedico(identificadores.get(), idPrueba, medico,
+                    reloj.instant(),
                     hallazgos, conclusiones));
+            return new ResultadoCreacionInforme(insercion.informe(), insercion.creado());
         });
     }
 

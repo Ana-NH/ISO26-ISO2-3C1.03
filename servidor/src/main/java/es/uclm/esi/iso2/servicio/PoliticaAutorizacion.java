@@ -35,7 +35,7 @@ final class PoliticaAutorizacion {
                     CU14_CONSULTAR_AGENDAS, CU14_GESTIONAR_AGENDAS,
                     CU15_CONSULTAR_LISTA_ESPERA, CU15_GESTIONAR_LISTA_ESPERA -> Rol.ADMINISTRATIVO;
             case CU17_CONSULTAR_PARAMETROS, CU17_GESTIONAR_PARAMETROS, CU18_CONSULTAR,
-                    CU18_GESTIONAR, CU20_CONSULTAR_INTEGRACIONES, CU20_GESTIONAR_INTEGRACIONES ->
+                    CU18_GESTIONAR, CU19_AUDITAR_ACCESOS, CU20_CONSULTAR_INTEGRACIONES, CU20_GESTIONAR_INTEGRACIONES ->
                     Rol.ADMINISTRADOR;
         };
     }
@@ -50,6 +50,7 @@ final class PoliticaAutorizacion {
                     RutaProtegida.CONSULTAR_CATALOGO, RutaProtegida.CONSULTAR_PERMISOS_ROL);
             case CU18_GESTIONAR -> Set.of(RutaProtegida.CAMBIAR_ROL, RutaProtegida.CONCEDER_PERMISO,
                     RutaProtegida.RETIRAR_PERMISO);
+            case CU19_AUDITAR_ACCESOS -> Set.of(RutaProtegida.CONSULTAR_AUDITORIA);
             default -> Set.<RutaProtegida>of();
         };
         return !requeridas.isEmpty() && vinculadas.containsAll(requeridas)
@@ -69,19 +70,28 @@ final class PoliticaAutorizacion {
             return DecisionAdmision.denegada(Motivo.SESION_INVALIDA);
         }
 
+        UsuarioAutenticable usuario = revalidar(estado, sesion);
+        if (usuario == null) {
+            return DecisionAdmision.denegada(Motivo.SESION_INVALIDA);
+        }
+        PrincipalAutenticado principal = sesion.principal();
+        if (usuario.rol() != rol) {
+            return new DecisionAdmision(null, null, Motivo.ROL_NO_ADMITIDO, principal);
+        }
+        if (!estado.privilegios().perfil(rol).permisos().containsAll(permisos)) {
+            return new DecisionAdmision(null, null, Motivo.PERMISO_INSUFICIENTE, principal);
+        }
+        return new DecisionAdmision(principal, usuario.dniPaciente(), null, principal);
+    }
+
+    static UsuarioAutenticable revalidar(InstantaneaSeguridad estado, Sesion sesion) {
         PrincipalAutenticado principal = sesion.principal();
         UsuarioAutenticable usuario = estado.privilegios().usuario(principal.idUsuario()).orElse(null);
         if (usuario == null || !usuario.habilitado() || !usuario.loginCanonico().equals(principal.loginCanonico())
                 || usuario.rol() != principal.rol()) {
-            return DecisionAdmision.denegada(Motivo.SESION_INVALIDA);
+            return null;
         }
-        if (usuario.rol() != rol) {
-            return DecisionAdmision.denegada(Motivo.ROL_NO_ADMITIDO);
-        }
-        if (!estado.privilegios().perfil(rol).permisos().containsAll(permisos)) {
-            return DecisionAdmision.denegada(Motivo.PERMISO_INSUFICIENTE);
-        }
-        return new DecisionAdmision(principal, usuario.dniPaciente(), null);
+        return usuario;
     }
 
     static boolean expirada(Sesion sesion, long ahora, long inactividad, long vidaAbsoluta) {
@@ -93,9 +103,10 @@ final class PoliticaAutorizacion {
         SESION_INVALIDA, ROL_NO_ADMITIDO, PERMISO_INSUFICIENTE
     }
 
-    record DecisionAdmision(PrincipalAutenticado principal, String dniPaciente, Motivo motivo) {
+    record DecisionAdmision(PrincipalAutenticado principal, String dniPaciente, Motivo motivo,
+            PrincipalAutenticado actorAuditoria) {
         private static DecisionAdmision denegada(Motivo motivo) {
-            return new DecisionAdmision(null, null, motivo);
+            return new DecisionAdmision(null, null, motivo, null);
         }
 
         boolean admitida() {

@@ -9,21 +9,31 @@ import static es.uclm.esi.iso2.contratos.CodigoErrorRolesPermisos.USUARIO_NO_ENC
 import static es.uclm.esi.iso2.contratos.EstadoModificacion.CAMBIO_APLICADO;
 import static es.uclm.esi.iso2.contratos.EstadoModificacion.SIN_CAMBIO;
 
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
+import es.uclm.esi.iso2.contratos.CertezaEfectoAuditoria;
 import es.uclm.esi.iso2.contratos.ErrorRolesPermisos;
+import es.uclm.esi.iso2.contratos.MotivoAuditoria;
+import es.uclm.esi.iso2.contratos.OperacionAuditoria;
+import es.uclm.esi.iso2.contratos.OrigenAuditoria;
 import es.uclm.esi.iso2.contratos.PermisoDto;
 import es.uclm.esi.iso2.contratos.PermisoFuncional;
 import es.uclm.esi.iso2.contratos.PermisosRolDto;
+import es.uclm.esi.iso2.contratos.ResultadoAuditoria;
 import es.uclm.esi.iso2.contratos.ResultadoPermisosRolDto;
 import es.uclm.esi.iso2.contratos.ResultadoRolUsuarioDto;
 import es.uclm.esi.iso2.contratos.Rol;
+import es.uclm.esi.iso2.contratos.TipoObjetoAuditoria;
 import es.uclm.esi.iso2.contratos.UsuarioAutenticableDto;
+import es.uclm.esi.iso2.modelo.HechoAuditoria;
 import es.uclm.esi.iso2.servicio.DespachoProtegido.Enlace;
 import es.uclm.esi.iso2.servicio.EstadoSeguridadEnMemoria.PlanCambio;
 import es.uclm.esi.iso2.servicio.PoliticaAutorizacion.DecisionAdmision;
@@ -32,6 +42,8 @@ final class ServicioRolesPermisos {
     private final EstadoSeguridadEnMemoria estado;
     private final RepositorioPrivilegiosEnMemoria repositorio;
     private final ServicioSesiones sesiones;
+    private final RegistradorAuditoria auditoria;
+    private final Clock relojAuditoria;
 
     private final DespachoProtegido despacho;
     private final Enlace<Void, List<UsuarioAutenticableDto>> usuarios;
@@ -44,10 +56,18 @@ final class ServicioRolesPermisos {
 
     ServicioRolesPermisos(EstadoSeguridadEnMemoria estado,
             RepositorioPrivilegiosEnMemoria repositorio, ServicioSesiones sesiones, DespachoProtegido despacho) {
+        this(estado, repositorio, sesiones, despacho, null, null);
+    }
+
+    ServicioRolesPermisos(EstadoSeguridadEnMemoria estado, RepositorioPrivilegiosEnMemoria repositorio,
+            ServicioSesiones sesiones, DespachoProtegido despacho, RegistradorAuditoria auditoria,
+            Clock relojAuditoria) {
         this.estado = estado;
         this.repositorio = repositorio;
         this.sesiones = sesiones;
         this.despacho = despacho;
+        this.auditoria = auditoria;
+        this.relojAuditoria = relojAuditoria;
         usuarios = enlazarConsulta(RutaProtegida.CONSULTAR_USUARIOS,
                 (privilegios, nada) -> privilegios.usuarios().stream().map(UsuarioAutenticable::dto).toList());
         roles = enlazarConsulta(RutaProtegida.CONSULTAR_ROLES, (privilegios, nada) -> List.of(Rol.values()));
@@ -161,13 +181,95 @@ final class ServicioRolesPermisos {
     }
 
     private <A, T> Enlace<A, T> enlazarConsulta(RutaProtegida ruta, BiFunction<InstantaneaPrivilegios, A, T> consulta) {
-        return despacho.vincular(ruta, (referencia, vinculada, argumento) ->
-                consultar(referencia, vinculada, privilegios -> consulta.apply(privilegios, argumento)));
+        return enlazar(ruta, false, (referencia, vinculada, argumento, observar) ->
+                consultar(referencia, vinculada, privilegios -> consulta.apply(privilegios, argumento), observar));
     }
 
     private <A, T> Enlace<A, T> enlazarCambio(RutaProtegida ruta, PrepararCambio<A, T> preparacion) {
-        return despacho.vincular(ruta, (referencia, vinculada, argumento) ->
-                cambiar(referencia, vinculada, (actual, actor) -> preparacion.aplicar(actual, actor, argumento)));
+        return enlazar(ruta, true, (referencia, vinculada, argumento, observar) ->
+                cambiar(referencia, vinculada, (actual, actor) -> preparacion.aplicar(actual, actor, argumento),
+                        observar));
+    }
+
+    private <A, T> Enlace<A, T> enlazar(RutaProtegida ruta, boolean mutacion, Operacion<A, T> operacion) {
+        if (auditoria == null) {
+            return despacho.vincular(ruta, (referencia, vinculada, argumento) ->
+                    operacion.ejecutar(referencia, vinculada, argumento, null));
+        }
+        return despacho.vincular(ruta, (referencia, vinculada, argumento) -> {
+            var observada = new AtomicReference<DecisionAdmision>();
+            T respuesta;
+            try {
+                respuesta = operacion.ejecutar(referencia, vinculada, argumento, observada::set);
+            } catch (ErrorRolesPermisos fallo) {
+                registrar(vinculada, mutacion, observada.get(), argumento, null, fallo);
+                throw fallo;
+            }
+            registrar(vinculada, mutacion, observada.get(), argumento, respuesta, null);
+            return respuesta;
+        });
+    }
+
+    private void registrar(RutaProtegida ruta, boolean mutacion, DecisionAdmision decision, Object argumento,
+            Object respuesta, ErrorRolesPermisos fallo) {
+        auditoria.registrar(() -> {
+            var operacion = switch (ruta) {
+                case CONSULTAR_USUARIOS -> OperacionAuditoria.CU18_CONSULTAR_USUARIOS;
+                case CONSULTAR_ROLES -> OperacionAuditoria.CU18_CONSULTAR_ROLES;
+                case CONSULTAR_CATALOGO -> OperacionAuditoria.CU18_CONSULTAR_CATALOGO;
+                case CONSULTAR_PERMISOS_ROL -> OperacionAuditoria.CU18_CONSULTAR_PERMISOS_ROL;
+                case CAMBIAR_ROL -> OperacionAuditoria.CU18_CAMBIAR_ROL;
+                case CONCEDER_PERMISO -> OperacionAuditoria.CU18_CONCEDER_PERMISO;
+                case RETIRAR_PERMISO -> OperacionAuditoria.CU18_RETIRAR_PERMISO;
+                default -> throw new IllegalArgumentException("Ruta ajena a la auditoría de privilegios.");
+            };
+            var objeto = switch (operacion) {
+                case CU18_CONSULTAR_USUARIOS, CU18_CAMBIAR_ROL -> TipoObjetoAuditoria.USUARIO;
+                case CU18_CONSULTAR_ROLES -> TipoObjetoAuditoria.ROLES;
+                case CU18_CONSULTAR_CATALOGO -> TipoObjetoAuditoria.CATALOGO_PERMISOS;
+                case CU18_CONSULTAR_PERMISOS_ROL -> TipoObjetoAuditoria.PERFIL_ROL;
+                case CU18_CONCEDER_PERMISO, CU18_RETIRAR_PERMISO -> TipoObjetoAuditoria.PERMISO_ROL;
+                default -> throw new IllegalArgumentException("Operación ajena a la auditoría de privilegios.");
+            };
+            var actor = decision == null ? null : decision.actorAuditoria();
+            ResultadoAuditoria resultado;
+            MotivoAuditoria motivo = null;
+            String idObjeto = null;
+            CertezaEfectoAuditoria certeza = mutacion ? CertezaEfectoAuditoria.SIN_EFECTO
+                    : CertezaEfectoAuditoria.NO_APLICA;
+            if (fallo != null) {
+                resultado = fallo.codigo() == FALLO_PERSISTENCIA ? ResultadoAuditoria.FALLO : ResultadoAuditoria.RECHAZO;
+                motivo = switch (fallo.codigo()) {
+                    case ACCESO_DENEGADO -> MotivoAuditoria.ACCESO_DENEGADO;
+                    case CAMBIO_NO_PERMITIDO -> MotivoAuditoria.REGLA_DE_NEGOCIO;
+                    case CONFLICTO -> MotivoAuditoria.CONFLICTO;
+                    case ENTRADA_INVALIDA -> MotivoAuditoria.ENTRADA_INVALIDA;
+                    case FALLO_PERSISTENCIA -> MotivoAuditoria.FALLO_TECNICO;
+                    case USUARIO_NO_ENCONTRADO -> MotivoAuditoria.OBJETIVO_NO_DISPONIBLE;
+                };
+            } else {
+                resultado = ResultadoAuditoria.EXITO;
+                if (respuesta instanceof ResultadoRolUsuarioDto cambio) {
+                    String idUsuario = cambio.usuario().idUsuario();
+                    idObjeto = HechoAuditoria.esIdentificadorInternoValido(idUsuario) ? idUsuario : null;
+                    resultado = cambio.estado() == CAMBIO_APLICADO ? ResultadoAuditoria.EXITO
+                            : ResultadoAuditoria.SIN_CAMBIO;
+                } else if (respuesta instanceof ResultadoPermisosRolDto cambio) {
+                    idObjeto = cambio.perfil().rol().name() + ":" + ((CambioPermiso) argumento).permiso().name();
+                    resultado = cambio.estado() == CAMBIO_APLICADO ? ResultadoAuditoria.EXITO
+                            : ResultadoAuditoria.SIN_CAMBIO;
+                } else if (respuesta instanceof PermisosRolDto perfil) {
+                    idObjeto = perfil.rol().name();
+                }
+                if (mutacion && resultado == ResultadoAuditoria.EXITO) {
+                    certeza = CertezaEfectoAuditoria.CONFIRMADO;
+                }
+            }
+            return new HechoAuditoria(relojAuditoria.instant(), operacion,
+                    actor == null ? OrigenAuditoria.DESCONOCIDO : OrigenAuditoria.USUARIO,
+                    actor == null ? null : actor.idUsuario(), actor == null ? null : actor.rol(),
+                    objeto, idObjeto, null, resultado, certeza, motivo);
+        });
     }
 
     private record CambioRol(String idUsuario, Rol rol, long revision) {
@@ -181,9 +283,18 @@ final class ServicioRolesPermisos {
         PlanCambio<T> aplicar(InstantaneaSeguridad actual, PrincipalAutenticado actor, A argumento);
     }
 
-    private <T> T consultar(String referencia, RutaProtegida ruta, Function<InstantaneaPrivilegios, T> operacion) {
+    @FunctionalInterface
+    private interface Operacion<A, T> {
+        T ejecutar(String referencia, RutaProtegida ruta, A argumento, Consumer<DecisionAdmision> observar);
+    }
+
+    private <T> T consultar(String referencia, RutaProtegida ruta, Function<InstantaneaPrivilegios, T> operacion,
+            Consumer<DecisionAdmision> observar) {
         try {
             return sesiones.conAdmision(referencia, ruta.rol(), ruta.permisos(), acceso -> {
+                if (observar != null) {
+                    observar.accept(acceso.decision());
+                }
                 exigirAdministrador(acceso.decision());
                 return operacion.apply(acceso.privilegios());
             });
@@ -195,11 +306,16 @@ final class ServicioRolesPermisos {
     }
 
     private <T> T cambiar(String referencia, RutaProtegida ruta,
-            BiFunction<InstantaneaSeguridad, PrincipalAutenticado, PlanCambio<T>> preparar) {
+            BiFunction<InstantaneaSeguridad, PrincipalAutenticado, PlanCambio<T>> preparar,
+            Consumer<DecisionAdmision> observar) {
         try {
             String clave = ServicioSesiones.claveDe(referencia);
             return estado.cambiarPrivilegios(actual -> {
-                var actor = exigirAdministrador(sesiones.evaluar(actual, clave, ruta));
+                var decision = sesiones.evaluar(actual, clave, ruta);
+                if (observar != null) {
+                    observar.accept(decision);
+                }
+                var actor = exigirAdministrador(decision);
                 var plan = preparar.apply(actual, actor);
                 var candidata = plan.candidata() == null ? actual : plan.candidata();
                 return new PlanCambio<>(sesiones.renovarEnCambio(candidata, clave), plan.resultado());

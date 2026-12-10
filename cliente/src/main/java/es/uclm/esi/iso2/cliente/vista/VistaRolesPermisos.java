@@ -359,6 +359,7 @@ public final class VistaRolesPermisos extends JPanel {
             case CU18_GESTIONAR -> "Gestionar roles y permisos";
             case CU20_CONSULTAR_INTEGRACIONES -> "Consultar integraciones";
             case CU20_GESTIONAR_INTEGRACIONES -> "Gestionar integraciones";
+            case CU19_AUDITAR_ACCESOS -> "Auditar actividades y accesos";
         };
     }
 }

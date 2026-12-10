@@ -37,7 +37,7 @@ class Cu18RolesPermisosSwingIntegracionTest {
     void catalogoYPerfilesReales() throws Exception {
         try (var m = new Montaje()) {
             List<PermisoDto> catalogo = m.observador.consultarCatalogoPermisos();
-            assertEquals(26, catalogo.size());
+            assertEquals(27, catalogo.size());
             assertEquals(Set.of(C, G, CU18_CONSULTAR, CU18_GESTIONAR), catalogo.stream()
                     .filter(PermisoDto::aplicado).map(PermisoDto::permiso)
                     .collect(java.util.stream.Collectors.toSet()));
@@ -46,7 +46,7 @@ class Cu18RolesPermisosSwingIntegracionTest {
                 m.permisos(rol);
                 edt(() -> {
                     assertEquals(4, m.combo().getItemCount());
-                    assertEquals(26, m.tabla().getRowCount());
+                    assertEquals(27, m.tabla().getRowCount());
                     for (int i = 0; i < catalogo.size(); i++) {
                         PermisoDto permiso = catalogo.get(i);
                         assertEquals(VistaRolesPermisos.nombrePermiso(permiso.permiso()), m.tabla().getValueAt(i, 0));
@@ -140,7 +140,7 @@ class Cu18RolesPermisosSwingIntegracionTest {
     void losPendientesYElPerfilFijoNoSeEditan() throws Exception {
         try (var m = new Montaje()) {
             var catalogo = m.observador.consultarCatalogoPermisos();
-            assertEquals(22, catalogo.stream().filter(p -> !p.aplicado()).count());
+            assertEquals(23, catalogo.stream().filter(p -> !p.aplicado()).count());
             for (Rol rol : Rol.values()) {
                 m.permisos(rol);
                 for (int i = 0; i < catalogo.size(); i++) {
@@ -482,7 +482,7 @@ class Cu18RolesPermisosSwingIntegracionTest {
         void permisos(Rol rol) throws Exception {
             edt(() -> visibles(raiz, JTabbedPane.class).getFirst().setSelectedIndex(1));
             edt(() -> combo().setSelectedItem(rol));
-            esperar(() -> tabla().getRowCount() == 26 && boton(raiz, ACTUALIZAR).isEnabled()
+            esperar(() -> tabla().getRowCount() == 27 && boton(raiz, ACTUALIZAR).isEnabled()
                     && !"—".equals(tabla().getValueAt(0, 1)));
         }
 
