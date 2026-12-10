@@ -278,3 +278,241 @@ Plan de controles, para una fase posterior:
 **Costuras y límites.** La fachada pública no expone diagnóstico, contador de rutas, secuencia máxima manipulable ni una operación para dejar sin permiso al Administrador. El diseño usa costuras internas y reflexión confinada para las dos comprobaciones de caja blanca que lo necesitan. En una consulta denegada con fallo de preparación, el repositorio no puede observar un intento que no lo alcanzó; usar reloj/contador interno. El arnés de fallos CU09 accede a relojes e infraestructura de paquete porque la fachada de H1 no admite todas esas inyecciones. Los oráculos funcionales de H1 siguen usando la fachada y la preparación aprobada. El orden de negocio entre operaciones simultáneas y la atomicidad entre negocio y auditoría quedan fuera de las garantías. La ventana se evidencia con PW-01 y SE-06, no con terminación forzada de la JVM. La integración con el ejecutable #106 y las garantías de persistencia duradera quedan fuera del diseño.
 
 La implementación de JUnit y las ejecuciones especificadas quedan pendientes de revisión y aprobación humana.
+
+## 12. Implementación, trazabilidad y resultados de calidad
+
+### 12.1. Entorno y evidencia de ejecución
+
+Verificación y revisión consolidada del **10/12/2026** en Windows 11, para RF19, issue [#157](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/issues/157), rama `feature/CU19-servidor`. El HEAD de referencia es `25810a9de1a2a2049ad349398facd0f8418d82a1`, con las 12 fuentes de prueba adicionales en el árbol de trabajo. La base para comparar la feature es `8fe585a`. Los apartados 1–11 conservan el diseño y los hallazgos previos a la implementación. Este apartado registra la evidencia posterior. La aprobación corresponde al equipo conforme a D-005. [DECISIONS.md](../../DECISIONS.md).
+
+| Componente | Versión o configuración | Evidencia |
+|---|---|---|
+| Java | Eclipse Adoptium Temurin 21.0.4, compilación `release=21` | `java.version` de Surefire, POM raíz y entorno local |
+| Maven | 3.9.16 | `mvn -version` en la ejecución de referencia |
+| JUnit Jupiter y Surefire | 6.1.3 y 3.5.6 | POM raíz, POM de servidor y XML de Surefire |
+| JaCoCo | 0.8.16 | POM raíz e informes JaCoCo |
+| Maven PMD Plugin y motor PMD | 3.26.0 y 7.7.0 | Comando de CPD y atributo `pmdVersion` de sus XML |
+
+La ejecución dirigida de `*Cu19*Test` y la posterior ejecución global de `mvn -B "-Djava.awt.headless=true" clean verify` terminaron correctamente. Para la revisión se reutilizaron los XML y CSV de la ejecución global. La revisión no ejecutó Maven ni sobrescribió los informes. La última modificación de las 12 fuentes de prueba es anterior a los informes y Git conserva el HEAD de referencia. Huella SHA-256 de las 12 fuentes tomada durante la revisión, calculada sobre las líneas `ruta SHA256` ordenadas por ruta y unidas por LF: `e082afcaf0f7db06edbcba8f0c91fc005ad3679ce082efb9001d0bfa26aff99d`.
+
+### 12.2. Clases bajo prueba y auditoría consolidada
+
+| Ámbito | Clases JUnit y componentes ejercitados |
+|---|---|
+| Contratos y núcleo | `ContratosCu19Test`, `ModeloAuditoriaCu19Test` y `ServicioAuditoriaCu19Test` cubren `GestionAuditoria`, `EventoAuditoriaDto`, `ErrorAuditoria`, los enums, `HechoAuditoria`, `EventoAuditoria`, `RepositorioEventosAuditoriaEnMemoria` y `ServicioAuditoria`. |
+| Admisión, consulta, sesiones, citas y privilegios | `ConsultaAuditoriaCu19Test`, `AuditoriaOperacionesProtegidasCu19Test` y `ConcurrenciaAuditoriaCu19Test` ejercitan `GestionAuditoriaAdaptador`, `ServicioSesiones`, `PoliticaAutorizacion`, `CitasPacienteProtegida` y `ServicioRolesPermisos`, con su despacho y estado reales. |
+| CU07 y CU09 | `AuditoriaSeguimientoCu19IntegracionTest`, `AuditoriaSeguimientoCu19Test`, `AuditoriaInformesCu19IntegracionTest` y `AuditoriaInformesCu19Test` ejercitan las fronteras de prescripción e informes y los servicios y repositorios reales de solicitudes, planes, realizaciones, informes e imágenes. |
+| Montaje | `MontajeAuditadoCu19IntegracionTest` ejercita las composiciones de seguridad y clínica, sus fachadas y el ciclo de vida del programador. |
+
+Se revisaron las ocho clases JUnit añadidas y los cuatro auxiliares `FixtureClinicaCu19`, `MontajeAuditoriaCu19`, `ApoyoAuditoriaCu19` y `DicomSinteticoCu19`. Los oráculos de actor, objeto, decisión, certeza y motivo se fijan en el test y los identificadores de negocio se cotejan con retornos o estado persistido. El ayudante de hechos esperados instancia `HechoAuditoria` para el tipo y la igualdad, con valores definidos en la prueba. Su uso comparte la validación del modelo y no reemplaza los oráculos independientes de CT y MO. El SSO sintético, el reloj, el DICOM Part 10 local y las costuras de repositorio permiten preparar identidades, estados y fallos reproducibles. El registro testigo delega en el almacén real después de contar o bloquear el intento. Los arneses internos aíslan autorización y fallos, y H1 usa las operaciones reales de la composición.
+
+Se verificó la ausencia de clases o métodos desactivados entre las 12 fuentes añadidas y de omisiones en Surefire. Las pruebas nuevas dependen de aserciones de negocio, persistencia, retorno o anexado, con las limitaciones señaladas abajo. Las concurrencias usan barreras, latches o futuros, tiempos máximos de espera y liberación de ejecutores en `finally`. La revisión de las pruebas preexistentes modificadas identifica ajustes al catálogo de permisos de CU18, con los escenarios de regresión conservados.
+
+| Casos inspeccionados | Evidencia y límite observado |
+|---|---|
+| AU-01 y AU-02 | Las 14 decisiones y los seis bordes contrastan código o vista, lecturas, anexado y renovación. La tabla distingue cuenta acreditada, cuenta observada antes de un fallo de renovación y origen desconocido. El Administrador sin permiso se prepara mediante el estado interno. |
+| Q-01 a Q-03 | Q-01 bloquea el anexado y observa admisión, lectura y entrega, comprueba vista inmutable y excluye el evento propio. Q-02 comprueba siete precedencias y los contadores de lectura, reloj, anexado y diagnóstico. Q-03 deja que ambas lecturas capturen el prefijo antes de desbloquear los dos anexos y verifica las secuencias y los actores. El prefijo original de Q-01 usa hechos de igual contenido y comprueba tamaño y estabilidad frente a la segunda lectura. Q-03 compara ambas respuestas y su tamaño. Falta comparar ambas vistas contra un prefijo esperado, completo y distinguible campo a campo. |
+| H1, O y H-02 | El callback de la composición usa una autoridad y un flujo comunes. CU07 crea la solicitud, la agenda y la asignación permiten realizar por CU10 y CU09 observa esa realización. La segunda cita queda disponible para CU01. H-02 verifica que CU07 y CU09 rechazan la misma referencia anterior tras cambiar el rol, con actor desconocido en ambos eventos. Se compara la lista de solicitudes pendientes. La ausencia de una escritura de informe carece de una lectura independiente del almacén en H-02. |
+| SE-08 e IM-06 | Los identificadores válidos e inválidos se comprueban en el hecho y en los datos almacenados. SE-08 separa ambos campos opcionales, conserva el otro ID válido y cubre el fallo anterior a escribir. IM-06 cubre cuatro operaciones CU09 con dos variantes y contrasta respuesta y persistencia, incluido el contenido DICOM en obtención. Se comprueba el diagnóstico. El repositorio dirigido de SE-08 solo acredita el escenario de proyección con el relacionado inválido, sin extrapolarlo al flujo estándar. |
+| IM-07 y PW-01 | IM-07 compara DTO e ID de informe, estado publicado y contador del gancho `antesDePublicar`. Una barrera precede a las dos llamadas equivalentes y se comprueba el conjunto de dos hechos, con una sola publicación. PW-01 fuerza el fallo del reloj o del anexado después de la operación seleccionada y coteja efecto, retorno cuando aplica, contadores y ausencia de un evento publicado. |
+| CF-01 y CF-02 | CF-01 observa desde otro hilo un cambio de rol o una solicitud ya guardada con el anexado detenido, sobre los dos caminos ejercitados. CF-02 mantiene una consulta ya admitida mientras se revoca su sesión y contrasta el rechazo de la llamada posterior y el origen de ambos hechos. |
+| H-06 y CT-02 | H-06 comprueba la secuencia de operaciones, los dos IDs acreditados y el ID nulo del rechazo. Busca los centinelas en `dto.toString()`; CT-02 verifica por separado el esquema exacto del record. La búsqueda depende de la representación textual y no inspecciona el valor de cada accesor ni prueba serialización o transporte. |
+| H-03, S-06 y S-07 | En H-03 la evidencia de ausencia de instrumentación proviene de la reflexión y el recorrido histórico; el registro centinela se instancia aparte y su vacío por sí solo carece de fuerza probatoria. S-06 compara la vista de citas y los estados de solicitud y hueco, con un único guardado ordinario de agenda. S-07 verifica retorno, revisión del objeto testigo y vigencia de la sesión P01; la renovación del administrador no se observa directamente en esa prueba. |
+
+Estas observaciones acotan la fuerza de los oráculos. Ninguna constituye por sí misma un fallo de producción reproducido. Quedan para revisión humana la comparación explícita del prefijo de consulta, la comprobación de valores por accesor en H-06 y la ampliación de las observaciones de estado señaladas.
+
+### 12.3. Correspondencia con las ejecuciones JUnit
+
+Cada fila de esta tabla tiene sus variantes numeradas desde 1 hasta el total mostrado. Se cotejaron las 389 filas del CSV con sus identificadores únicos `(XML, NombreSurefire)`, clase, variante y resultado en el nodo `testcase`. Todas las filas correspondían a un XML real y superado. Los nombres parametrizados y los `@DisplayName` contienen los IDs del diseño. El CSV conserva el nombre emitido por Surefire, que presenta método e índice de variante.
+
+| ID de diseño | Clase JUnit | Método | Variantes superadas |
+|---|---|---|---:|
+| CT-01 | `ContratosCu19Test` | `contratoSoloLectura` | 1 |
+| CT-02 | `ContratosCu19Test` | `proyeccionInmutable` | 1 |
+| CT-03 | `ContratosCu19Test` | `codigosSeguros` | 5 |
+| CT-04 | `ContratosCu19Test` | `enumsExactos` | 7 |
+| MO-01 | `ModeloAuditoriaCu19Test` | `secuenciaPositiva` | 8 |
+| MO-02 | `ModeloAuditoriaCu19Test` | `componentesObligatorios` | 13 |
+| MO-03 | `ModeloAuditoriaCu19Test` | `origenYActor` | 20 |
+| MO-04 | `ModeloAuditoriaCu19Test` | `limitesDelIdentificador` | 30 |
+| MO-05 | `ModeloAuditoriaCu19Test` | `resultadoYCerteza` | 16 |
+| MO-06 | `ModeloAuditoriaCu19Test` | `tipoPorOperacion` | 44 |
+| MO-07 | `ModeloAuditoriaCu19Test` | `metadatosPorResultado` | 62 |
+| MO-08 | `ModeloAuditoriaCu19Test` | `relacionYPrivilegios` | 12 |
+| RS-01 | `ServicioAuditoriaCu19Test` | `instantaneasIndependientes` | 1 |
+| RS-02 | `ServicioAuditoriaCu19Test` | `secuenciaDeFalloYDesbordamiento` | 2 |
+| RS-03 | `ServicioAuditoriaCu19Test` | `anexadosConcurrentes` | 1 |
+| RS-04 | `ServicioAuditoriaCu19Test` | `preparacionUnaVez` | 5 |
+| RS-05 | `ServicioAuditoriaCu19Test` | `confirmacionDelRepositorio` | 3 |
+| RS-06 | `ServicioAuditoriaCu19Test` | `lecturaYProyeccionFallidas` | 3 |
+| RS-07 | `ServicioAuditoriaCu19Test` | `diagnosticoYLimiteDeCaptura` | 2 |
+| AU-01 | `ConsultaAuditoriaCu19Test` | `decisionConsulta` | 14 |
+| AU-02 | `ConsultaAuditoriaCu19Test` | `bordesDeVigencia` | 6 |
+| Q-01 | `ConsultaAuditoriaCu19Test` | `ordenEntregaYVista` | 2 |
+| Q-02 | `ConsultaAuditoriaCu19Test` | `erroresYPrecedencia` | 7 |
+| Q-03 | `ConsultaAuditoriaCu19Test` | `consultasEnParalelo` | 1 |
+| O-01 | `AuditoriaOperacionesProtegidasCu19Test` | `operacion01` | 1 |
+| O-02 | `AuditoriaOperacionesProtegidasCu19Test` | `operacion02` | 1 |
+| O-03 | `AuditoriaOperacionesProtegidasCu19Test` | `operacion03` | 2 |
+| O-04 | `AuditoriaOperacionesProtegidasCu19Test` | `operacion04` | 1 |
+| O-05 | `AuditoriaOperacionesProtegidasCu19Test` | `operacion05` | 1 |
+| O-06 | `AuditoriaOperacionesProtegidasCu19Test` | `operacion06` | 1 |
+| O-07 | `AuditoriaOperacionesProtegidasCu19Test` | `operacion07` | 1 |
+| O-08 | `AuditoriaOperacionesProtegidasCu19Test` | `operacion08` | 1 |
+| O-09 | `AuditoriaOperacionesProtegidasCu19Test` | `operacion09` | 1 |
+| O-10 | `AuditoriaOperacionesProtegidasCu19Test` | `operacion10` | 1 |
+| O-11 | `AuditoriaOperacionesProtegidasCu19Test` | `operacion11` | 1 |
+| O-12 | `AuditoriaOperacionesProtegidasCu19Test` | `operacion12` | 1 |
+| O-13 | `AuditoriaOperacionesProtegidasCu19Test` | `operacion13` | 1 |
+| O-14 | `AuditoriaSeguimientoCu19IntegracionTest` | `operacion14` | 1 |
+| O-15 | `AuditoriaSeguimientoCu19IntegracionTest` | `operacion15` | 1 |
+| O-16 | `AuditoriaInformesCu19IntegracionTest` | `operacion16` | 2 |
+| O-17 | `AuditoriaInformesCu19IntegracionTest` | `operacion17` | 1 |
+| O-18 | `AuditoriaInformesCu19IntegracionTest` | `operacion18` | 2 |
+| O-19 | `AuditoriaInformesCu19IntegracionTest` | `operacion19` | 1 |
+| O-20 | `AuditoriaInformesCu19IntegracionTest` | `operacion20` | 2 |
+| O-21 | `AuditoriaInformesCu19IntegracionTest` | `operacion21` | 1 |
+| O-22 | `MontajeAuditadoCu19IntegracionTest` | `operacion22` | 1 |
+| S-01 | `AuditoriaOperacionesProtegidasCu19Test` | `rechazoOAveriaSso` | 3 |
+| S-02 | `AuditoriaOperacionesProtegidasCu19Test` | `cierresSinSesionVigente` | 2 |
+| S-03 | `AuditoriaOperacionesProtegidasCu19Test` | `citasFalseYSinTitularidad` | 6 |
+| S-04 | `AuditoriaOperacionesProtegidasCu19Test` | `denegarCitasPorRolOPermiso` | 3 |
+| S-05 | `AuditoriaOperacionesProtegidasCu19Test` | `entradasInvalidas` | 3 |
+| S-06 | `AuditoriaOperacionesProtegidasCu19Test` | `citaFalloEscritura` | 1 |
+| S-07 | `AuditoriaOperacionesProtegidasCu19Test` | `sinCambioEnPrivilegios` | 3 |
+| S-08 | `AuditoriaOperacionesProtegidasCu19Test` | `precedenciaCu18` | 5 |
+| S-09 | `ConcurrenciaAuditoriaCu19Test` | `falloAntesDePublicarCu18` | 2 |
+| SE-01 | `AuditoriaSeguimientoCu19Test` | `invalidaOSinMedico` | 6 |
+| SE-02 | `AuditoriaSeguimientoCu19Test` | `fronteraGuardadoPlan` | 3 |
+| SE-03 | `AuditoriaSeguimientoCu19Test` | `emisionProgramadaYRecuperada` | 1 |
+| SE-04 | `AuditoriaSeguimientoCu19Test` | `emisionConcurrente` | 1 |
+| SE-05 | `AuditoriaSeguimientoCu19Test` | `falloYReintentoDeEmision` | 3 |
+| SE-06 | `AuditoriaSeguimientoCu19Test` | `perdidaDeAnexadoDeCreacion` | 1 |
+| SE-07 | `AuditoriaSeguimientoCu19Test` | `decisionSolicitud` | 1 |
+| SE-08 | `AuditoriaSeguimientoCu19Test` | `identificadoresOpcionalesEmision` | 5 |
+| IM-01 | `AuditoriaInformesCu19Test` | `incorporacionResueltaDosVeces` | 1 |
+| IM-02 | `AuditoriaInformesCu19Test` | `rechazosClinicos` | 6 |
+| IM-03 | `AuditoriaInformesCu19Test` | `limiteORoturaDelOrigen` | 3 |
+| IM-04 | `AuditoriaInformesCu19Test` | `falloTecnicoObservable` | 3 |
+| IM-05 | `AuditoriaInformesCu19Test` | `readmisionEntreHilos` | 2 |
+| IM-06 | `AuditoriaInformesCu19Test` | `identificadoresOpcionalesCu09` | 8 |
+| IM-07 | `AuditoriaInformesCu19Test` | `decisionCreacionInforme` | 3 |
+| PW-01 | `ConcurrenciaAuditoriaCu19Test` | `falloPosconfirmacion` | 8 |
+| CF-01 | `ConcurrenciaAuditoriaCu19Test` | `anexoFueraDeMonitores` | 2 |
+| CF-02 | `ConcurrenciaAuditoriaCu19Test` | `revocacionDuranteAcceso` | 1 |
+| H-01 | `MontajeAuditadoCu19IntegracionTest` | `catalogoYRutas` | 2 |
+| H-02 | `MontajeAuditadoCu19IntegracionTest` | `autoridadYFlujoUnicos` | 1 |
+| H-03 | `MontajeAuditadoCu19IntegracionTest` | `historiaSinInstrumentacion` | 3 |
+| H-04 | `MontajeAuditadoCu19IntegracionTest` | `semillaYDirectorio` | 3 |
+| H-05 | `MontajeAuditadoCu19IntegracionTest` | `arranqueYCierre` | 1 |
+| H-06 | `MontajeAuditadoCu19IntegracionTest` | `sinCamposSensibles` | 1 |
+
+### 12.4. Surefire, Each-Use y Pairwise
+
+| Módulo Maven | Regresión histórica | Incremento CU19 | Total ejecutado | Fallos / errores / omitidas |
+|---|---:|---:|---:|---:|
+| Contratos | 0 | 0 | 0 | 0 / 0 / 0 |
+| Cliente | 1.633 | 0 | 1.633 | 0 / 0 / 0 |
+| Servidor | 2.534 | 389 | 2.923 | 0 / 0 / 0 |
+| **Reactor** | **4.167** | **389** | **4.556** | **0 / 0 / 0** |
+
+En servidor, **79 casos, 79 métodos y 389 invocaciones**. Las 381 invocaciones dirigidas y ocho filas Pairwise se cuentan una vez. Los resultados dirigidos y globales de CU19 se obtuvieron en ejecuciones distintas y no se suman. El módulo contratos carece de ejecución Surefire propia; CT se ejecuta en servidor.
+
+| Alcance | Niveles o parejas acreditados | Comprobación |
+|---|---:|---|
+| O-01 a O-22 | 22/22 operaciones | 26 invocaciones y hechos contrastados en sesiones, citas, privilegios, seguimiento, informes y consulta. |
+| AU-01 y AU-02 | 14/14 decisiones y 6/6 bordes | Sesión, actor, rol, permiso y límites de vida e inactividad según las tablas de §6. |
+| PW-01 Each-Use | 6/6 niveles | Abrir CU00, cerrar CU00, cambiar rol CU18 y crear informe CU09, junto con fallo de reloj y fallo de anexado. |
+| PW-01 Pairwise | 8/8 parejas factibles | Se verificó el producto de los cuatro niveles de operación por los dos fallos en las ocho filas superadas del CSV y de Surefire. |
+
+Cada-uso y Pairwise se limitan a las dimensiones y niveles del catálogo de CU19. Las matrices de dominio clínico de CU07 y CU09 conservan su propio alcance.
+
+### 12.5. JaCoCo
+
+Se contrastaron los contadores `LINE` y `BRANCH` de JaCoCo con el XML por módulo y clase. Los agregados de la feature suman contadores de clases Java y clases internas una vez. Cuando un nombre de la tabla identifica un archivo Java, la fila consolida sus clases internas. Los porcentajes de clases compartidas reflejan la ejecución global.
+
+| Ámbito | Líneas cubiertas / totales | Ramas cubiertas / totales |
+|---|---:|---:|
+| Cliente global | 6.920 / 7.353 (94,11 %) | 2.426 / 2.940 (82,52 %) |
+| Servidor global | 3.383 / 3.475 (97,35 %) | 1.625 / 1.791 (90,73 %) |
+| Servidor, clases nuevas | 148 / 149 (99,33 %) | 95 / 96 (98,96 %) |
+| Servidor, clases de producción existentes modificadas | 1.103 / 1.137 (97,01 %) | 469 / 521 (90,02 %) |
+| Cliente, archivo de producción existente modificado | 200 / 234 (85,47 %) | 67 / 95 (70,53 %) |
+
+| Clase o archivo Java | Ámbito | Líneas | Ramas |
+|---|---|---:|---:|
+| `EstadoAuditoria` | servidor, nueva | 1/1 | — |
+| `EventoAuditoria` | servidor, nueva | 5/5 | 2/2 |
+| `GestionAuditoriaAdaptador` | servidor, nueva | 29/29 | 12/12 |
+| `HechoAuditoria` | servidor, nueva | 77/78 | 77/78 |
+| `RegistradorAuditoria` | servidor, nueva | — | — |
+| `RepositorioEventosAuditoria` | servidor, nueva | — | — |
+| `RepositorioEventosAuditoriaEnMemoria` | servidor, nueva | 12/12 | — |
+| `ServicioAuditoria` | servidor, nueva | 24/24 | 4/4 |
+| `VistaRolesPermisos` | cliente, modificada | 200/234 | 67/95 |
+| `CitasPacienteProtegida` | servidor, modificada | 81/81 | 49/59 |
+| `ComposicionCitasAdministrativas` | servidor, modificada | 129/131 | 9/12 |
+| `ComposicionSeguridad` | servidor, modificada | 37/37 | 4/4 |
+| `GestionInformesImagenesAdaptador` | servidor, modificada | 108/111 | 62/68 |
+| `PoliticaAutorizacion` | servidor, modificada | 46/46 | 42/48 |
+| `PrescripcionSeguimientoAdaptador` | servidor, modificada | 80/82 | 35/36 |
+| `RepositorioInformesMedicos` | servidor, modificada | 13/14 | 4/4 |
+| `RutaProtegida` | servidor, modificada | 19/19 | — |
+| `ServicioInformesImagenes` | servidor, modificada | 81/85 | 19/20 |
+| `ServicioRolesPermisos` | servidor, modificada | 166/171 | 90/100 |
+| `ServicioSeguimientoPeriodico` | servidor, modificada | 87/87 | 43/44 |
+| `ServicioSesiones` | servidor, modificada | 194/207 | 86/94 |
+| `ServicioSolicitudesMedico` | servidor, modificada | 62/66 | 26/32 |
+
+Las filas sin contadores ejecutables se indican con guion. `RegistradorAuditoria` y `RepositorioEventosAuditoria` son interfaces. No hay un XML JaCoCo propio para contratos; sus comprobaciones funcionales se registran en servidor. En ambos módulos con datos se superan los mínimos del POM de 75 % de líneas y 65 % de ramas, y los objetivos de equipo de más del 80 % de líneas y al menos el 65 % de ramas.
+
+El cruce de las líneas añadidas o modificadas respecto a `8fe585a` con los contadores fuente detecta caminos pendientes. Entre ellos están la longitud excesiva de identificadores de privilegios en `HechoAuditoria` (131–132), las entradas DTO nulas y el fallo no contractual de CU09 en `GestionInformesImagenesAdaptador` (83, 98 y 159–162), y la clave profesional vacía o fallo de resolución de CU07 en `PrescripcionSeguimientoAdaptador` (123–125). El CSV de caminos registra archivo, línea e instrucciones y ramas cubiertas o pendientes.
+
+### 12.6. Duplicación CPD
+
+Se verificó `mvn -B org.apache.maven.plugins:maven-pmd-plugin:3.26.0:cpd` con motor PMD 7.7.0 y mínimo predeterminado de 100 tokens. Se contabilizan líneas físicas del Java de producción bajo `src/main/java`, incluidos blancos y comentarios, sin pruebas ni código generado. Cada ocurrencia aporta el intervalo inclusivo `line…endline`. Si falta `endline`, se utiliza `line + duplication.lines - 1`. Se toma la unión de pares archivo y línea para deduplicar solapamientos. Se contrastaron los tres XML con los XML de una copia de la base `8fe585a` y se verificó la igualdad de fragmentos, rutas relativas e intervalos de los grupos de cliente. El porcentaje global divide la suma de las líneas únicas duplicadas por la suma de los denominadores. Es la métrica local CPD descrita en README.
+
+| Módulo | Grupos actuales / base | Archivos afectados | Líneas duplicadas únicas / físicas | % físico | % con líneas no vacías |
+|---|---:|---:|---:|---:|---:|
+| Contratos | 0 / 0 | 0 | 0 / 1.392 | 0,00 % | 0,00 % |
+| Cliente | 3 / 3 | 5 | 136 / 14.446 | 0,94 % | 1,10 % |
+| Servidor | 0 / 0 | 0 | 0 / 9.154 | 0,00 % | 0,00 % |
+| **Reactor** | **3 / 3** | **5** | **136 / 24.992** | **0,54 %** | **0,64 %** |
+
+Los denominadores alternativos, siguiendo el criterio de líneas no vacías de CU07, son 1.172, 12.319 y 7.822, con un total de 21.313. Se cumple el objetivo inferior al 3 %. Los tres grupos actuales son preexistentes. El CSV de ocurrencias identifica cinco archivos y seis intervalos. La comparación no detectó grupos nuevos ni alterados atribuibles a CU19.
+
+### 12.7. Diff completo y cambios de cliente
+
+| Ámbito comparado con `8fe585a` | Nuevos | Modificados | Eliminados |
+|---|---:|---:|---:|
+| Producción de contratos | 10 | 1 | 0 |
+| Producción de servidor | 8 | 13 | 0 |
+| Producción de cliente | 0 | 1 | 0 |
+| Pruebas y auxiliares bajo servidor | 15 | 3 | 0 |
+| Documentación de CU19 | 3 | 0 | 0 |
+| **Total, incluido el árbol de trabajo** | **36** | **18** | **0** |
+
+El diff comprometido de `8fe585a..25810a9` tiene 42 archivos. Las 12 altas sin seguimiento de esta fase completan los 54 archivos del inventario. La actualización de este catálogo afecta a un archivo que ya figura como adición respecto a la base.
+
+- **Altas de producción:** los contratos `GestionAuditoria`, `EventoAuditoriaDto`, `ErrorAuditoria`, `CertezaEfectoAuditoria`, `CodigoErrorAuditoria`, `MotivoAuditoria`, `OperacionAuditoria`, `OrigenAuditoria`, `ResultadoAuditoria` y `TipoObjetoAuditoria`. En servidor, las altas son las ocho filas de producción nueva de §12.5.
+- **Modificaciones de producción:** `PermisoFuncional` en contratos, `VistaRolesPermisos` en cliente y las trece filas de clases modificadas de servidor en §12.5. No hay cambios en POM ni versiones.
+- **Pruebas preexistentes modificadas en commits anteriores:** `ContratosCu18Test`, `FixtureCu18` y `Cu18RolesPermisosSwingIntegracionTest`, todos bajo servidor. Ajustan expectativas o datos de catálogo a 27 permisos y conservan la regresión del montaje histórico. Las altas de prueba son las tres clases del bloque 1 y las doce fuentes inventariadas en §12.2.
+- **Documentación:** los dos archivos de diseño de servidor y este catálogo.
+- **Aclaración de cliente:** `VistaRolesPermisos.java` es un archivo de producción efectivamente modificado. Añade una rama al `switch` para el rótulo «Auditar actividades y accesos» de CU18. La cobertura **200/234 líneas y 67/95 ramas** suma la clase y sus internas medidas en la regresión de cliente. La clase principal aislada tiene **191/220 líneas y 62/87 ramas**. La rama incorpora una etiqueta en la vista existente de CU18 y la aplicación cliente de CU19 sigue pendiente.
+
+### 12.8. Incidencias, límites y evidencias
+
+- **D-01:** implementado en `a5fbcc7`. Las fronteras omiten IDs de dominio opcionales fuera de formato dentro del `Supplier`; el modelo conserva la validación estricta. SE-08 e IM-06 acreditan omisión selectiva, persistencia intacta y diagnóstico inalterado en CU07 y CU09.
+- **D-02:** implementado en `a5fbcc7`, pendiente de ratificación formal. El resultado interno de la decisión sincronizada diferencia inserción de recuperación equivalente. MO-07 (61–62) e IM-07 (1–3) acreditan la semántica ejecutada, incluidos conflicto y concurrencia.
+- **IM-02:** en la primera ejecución dirigida, la variante «ajena» esperaba `ACCESO_DENEGADO` y la consulta retornó porque la cuenta usada era solicitante de la prueba. La fixture final usa M03, acreditado y ajeno a la solicitud y a la realización, y mantiene el oráculo de denegación. La variante pasó en los informes conservados. La corrección fue de prueba.
+- **Límites de composición:** los repositorios y el registro en memoria se pierden al reiniciar. La publicación clínica y el anexado de auditoría tienen fronteras distintas. PW-01 y CF acreditan los escenarios inyectados. Quedan fuera persistencia duradera, pruebas de caída abrupta, transporte, integración ejecutable y controles operativos de [#106](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/issues/106), y el cliente de CU19.
+
+| Evidencia local | Ubicación desde la raíz |
+|---|---|
+| Surefire XML y texto | `cliente/target/surefire-reports/` y `servidor/target/surefire-reports/`. No se generó HTML de Surefire en esta ejecución. |
+| JaCoCo XML y HTML | `cliente/target/site/jacoco/{jacoco.xml,index.html}` y `servidor/target/site/jacoco/{jacoco.xml,index.html}`. |
+| CPD actual | `contratos/target/cpd.xml`, `cliente/target/cpd.xml` y `servidor/target/cpd.xml`. |
+| CPD de referencia | `servidor/target/cu19-evidencias/cpd-base-{contratos,cliente,servidor}.xml`. |
+| Trazabilidad y análisis derivados | `servidor/target/cu19-evidencias/`: `trazabilidad.csv`, `jacoco-clases.csv`, `jacoco-caminos-cu19-sin-cubrir.csv`, `cpd-resumen.csv` y `cpd-ocurrencias.csv`. |
+
+Los informes siguen disponibles en `target`. Antes de ejecutar una futura tarea que los sobrescriba, conservar una copia de los directorios Surefire, los informes JaCoCo, los XML de CPD y `cu19-evidencias` fuera de `target`. La revisión queda abierta a conformidad humana, versionado y PR del servidor.
