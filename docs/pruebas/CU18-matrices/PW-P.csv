@@ -1,0 +1,25 @@
+ID,operacion,rol,permiso,presencia,revision,actor,Oráculo,Estado
+PW-P-01,conceder,PAC,01C,si,vigente,ADMIN,SIN_CAMBIO; misma revisión y sesiones,Pendiente
+PW-P-02,retirar,MED,01G,no,otra,PAC,ACCESO_DENEGADO; estado intacto,Pendiente
+PW-P-03,conceder,ADM,06,no,vigente,PAC,ACCESO_DENEGADO; estado intacto,Pendiente
+PW-P-04,retirar,ADMIN,18C,si,otra,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-05,conceder,PAC,12C,no,otra,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-06,conceder,ADMIN,17C,si,vigente,PAC,ACCESO_DENEGADO; estado intacto,Pendiente
+PW-P-07,retirar,MED,06,si,vigente,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-08,retirar,ADM,17C,no,otra,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-09,conceder,PAC,18C,no,vigente,PAC,ACCESO_DENEGADO; estado intacto,Pendiente
+PW-P-10,retirar,ADM,12C,si,vigente,PAC,ACCESO_DENEGADO; estado intacto,Pendiente
+PW-P-11,retirar,ADMIN,01C,no,otra,PAC,ACCESO_DENEGADO; estado intacto,Pendiente
+PW-P-12,conceder,PAC,01G,si,vigente,ADMIN,SIN_CAMBIO; misma revisión y sesiones,Pendiente
+PW-P-13,retirar,PAC,06,no,otra,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-14,conceder,MED,01C,no,vigente,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-15,conceder,PAC,17C,no,vigente,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-16,conceder,MED,12C,no,vigente,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-17,conceder,MED,18C,no,vigente,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-18,conceder,MED,17C,no,vigente,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-19,conceder,ADM,01C,no,vigente,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-20,conceder,ADM,01G,no,vigente,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-21,conceder,ADM,18C,no,vigente,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-22,conceder,ADMIN,01G,no,vigente,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-23,conceder,ADMIN,06,no,vigente,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente
+PW-P-24,conceder,ADMIN,12C,no,vigente,ADMIN,CAMBIO_NO_PERMITIDO; estado intacto,Pendiente

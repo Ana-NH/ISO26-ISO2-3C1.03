@@ -40,6 +40,19 @@ public class ServicioSolicitudesMedico implements GestionSolicitudesMedico {
 
     SolicitudPrueba registrarORecuperarSolicitud(String idSolicitud, String dniPaciente, String idMedico,
             String codigoTipoPrueba, String indicacionClinica, String justificacion, Prioridad prioridad) {
+        return registrarORecuperarConResultado(idSolicitud, dniPaciente, idMedico, codigoTipoPrueba,
+                indicacionClinica, justificacion, prioridad).solicitud();
+    }
+
+    ResultadoEmision registrarORecuperarConResultado(String idSolicitud, String dniPaciente, String idMedico,
+            String codigoTipoPrueba, String indicacionClinica, String justificacion, Prioridad prioridad) {
+        return registrarORecuperarConResultado(idSolicitud, dniPaciente, idMedico, codigoTipoPrueba,
+                indicacionClinica, justificacion, prioridad, null);
+    }
+
+    ResultadoEmision registrarORecuperarConResultado(String idSolicitud, String dniPaciente, String idMedico,
+            String codigoTipoPrueba, String indicacionClinica, String justificacion, Prioridad prioridad,
+            Runnable antesDeGuardar) {
         validarObligatorio(idSolicitud, "idSolicitud");
         synchronized (repositorio) {
             SolicitudPrueba existente = repositorio.buscarPorId(idSolicitud);
@@ -51,13 +64,16 @@ public class ServicioSolicitudesMedico implements GestionSolicitudesMedico {
                         || !existente.getJustificacion().equals(justificacion)) {
                     throw new IllegalArgumentException("El identificador corresponde a otra solicitud de prueba.");
                 }
-                return existente;
+                return new ResultadoEmision(existente, false);
             }
             validarDatosSolicitud(dniPaciente, idMedico, codigoTipoPrueba, indicacionClinica, justificacion, prioridad);
             validarReferenciasSolicitud(dniPaciente, codigoTipoPrueba);
-            return guardarNuevaSolicitud(idSolicitud, dniPaciente, idMedico, codigoTipoPrueba,
-                    indicacionClinica, justificacion, prioridad);
+            return new ResultadoEmision(guardarNuevaSolicitud(idSolicitud, dniPaciente, idMedico, codigoTipoPrueba,
+                    indicacionClinica, justificacion, prioridad, antesDeGuardar), true);
         }
+    }
+
+    record ResultadoEmision(SolicitudPrueba solicitud, boolean creada) {
     }
 
     @Override
@@ -101,8 +117,18 @@ public class ServicioSolicitudesMedico implements GestionSolicitudesMedico {
 
     private SolicitudPrueba guardarNuevaSolicitud(String idSolicitud, String dniPaciente, String idMedico,
             String codigoTipoPrueba, String indicacionClinica, String justificacion, Prioridad prioridad) {
+        return guardarNuevaSolicitud(idSolicitud, dniPaciente, idMedico, codigoTipoPrueba,
+                indicacionClinica, justificacion, prioridad, null);
+    }
+
+    private SolicitudPrueba guardarNuevaSolicitud(String idSolicitud, String dniPaciente, String idMedico,
+            String codigoTipoPrueba, String indicacionClinica, String justificacion, Prioridad prioridad,
+            Runnable antesDeGuardar) {
         SolicitudPrueba solicitud = new SolicitudPrueba(idSolicitud, dniPaciente, idMedico,
                 codigoTipoPrueba, indicacionClinica, justificacion, prioridad);
+        if (antesDeGuardar != null) {
+            antesDeGuardar.run();
+        }
         SolicitudPrueba guardada = repositorio.guardar(solicitud);
         if (guardada == null) {
             throw new IllegalStateException("El repositorio no devolvió la solicitud registrada.");

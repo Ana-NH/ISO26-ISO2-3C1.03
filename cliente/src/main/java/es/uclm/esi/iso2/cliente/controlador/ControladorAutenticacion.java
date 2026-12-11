@@ -20,6 +20,8 @@ import es.uclm.esi.iso2.contratos.GestionListasEspera;
 import es.uclm.esi.iso2.contratos.GestionRealizacionPruebas;
 import es.uclm.esi.iso2.contratos.GestionInformesImagenes;
 import es.uclm.esi.iso2.contratos.GestionSeguimientoPeriodico;
+import es.uclm.esi.iso2.contratos.GestionRolesPermisos;
+import es.uclm.esi.iso2.contratos.GestionAuditoria;
 import es.uclm.esi.iso2.contratos.GestionSesiones;
 import es.uclm.esi.iso2.contratos.IncidenciasEncuestasPaciente;
 import es.uclm.esi.iso2.contratos.NotificacionesPaciente;
@@ -39,6 +41,8 @@ public class ControladorAutenticacion {
     private final AutenticacionSSO autenticacion;
     private final GestionSesiones sesiones;
     private final Function<String, CitasPaciente> vincularCitas;
+    private final Function<String, GestionRolesPermisos> vincularRolesPermisos;
+    private final Function<String, GestionAuditoria> vincularAuditoria;
     private final Function<String, GestionListasEspera> vincularListasEspera;
     private final Function<String, GestionSeguimientoPeriodico> vincularSeguimiento;
     private final Function<String, GestionRealizacionPruebas> vincularRealizacion;
@@ -156,7 +160,42 @@ public class ControladorAutenticacion {
         this(null, Objects.requireNonNull(sesiones), vincularCitas, vincularListasEspera,
                 vincularSeguimiento, vincularRealizacion, vincularInformes, vincularConsulta,
                 vincularNotificaciones, vincularConsultaSeguimiento,
-                vincularIncidenciasEncuestas, vista, navegador);
+                vincularIncidenciasEncuestas, null, vista, navegador);
+    }
+
+    public ControladorAutenticacion(GestionSesiones sesiones, Function<String, CitasPaciente> vincularCitas,
+            Function<String, GestionListasEspera> vincularListasEspera,
+            Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+            Function<String, GestionRealizacionPruebas> vincularRealizacion,
+            Function<String, GestionInformesImagenes> vincularInformes,
+            Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+            Function<String, NotificacionesPaciente> vincularNotificaciones,
+            Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
+            Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas,
+            Function<String, GestionRolesPermisos> vincularRolesPermisos,
+            VistaInicioSesion vista, NavegadorAplicacion navegador) {
+        this(null, Objects.requireNonNull(sesiones), vincularCitas, vincularListasEspera,
+                vincularSeguimiento, vincularRealizacion, vincularInformes, vincularConsulta,
+                vincularNotificaciones, vincularConsultaSeguimiento, vincularIncidenciasEncuestas,
+                vincularRolesPermisos, vista, navegador);
+    }
+
+    public ControladorAutenticacion(GestionSesiones sesiones, Function<String, CitasPaciente> vincularCitas,
+            Function<String, GestionListasEspera> vincularListasEspera,
+            Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+            Function<String, GestionRealizacionPruebas> vincularRealizacion,
+            Function<String, GestionInformesImagenes> vincularInformes,
+            Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+            Function<String, NotificacionesPaciente> vincularNotificaciones,
+            Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
+            Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas,
+            Function<String, GestionRolesPermisos> vincularRolesPermisos,
+            Function<String, GestionAuditoria> vincularAuditoria,
+            VistaInicioSesion vista, NavegadorAplicacion navegador) {
+        this(null, Objects.requireNonNull(sesiones), vincularCitas, vincularListasEspera,
+                vincularSeguimiento, vincularRealizacion, vincularInformes, vincularConsulta,
+                vincularNotificaciones, vincularConsultaSeguimiento, vincularIncidenciasEncuestas,
+                vincularRolesPermisos, vincularAuditoria, vista, navegador);
     }
 
     private ControladorAutenticacion(AutenticacionSSO autenticacion, GestionSesiones sesiones,
@@ -171,7 +210,7 @@ public class ControladorAutenticacion {
             VistaInicioSesion vista, NavegadorAplicacion navegador) {
         this(autenticacion, sesiones, vincularCitas, vincularListasEspera,
                 vincularSeguimiento, vincularRealizacion, vincularInformes, vincularConsulta,
-                vincularNotificaciones, vincularConsultaSeguimiento, null, vista, navegador);
+                vincularNotificaciones, vincularConsultaSeguimiento, null, null, vista, navegador);
     }
 
     private ControladorAutenticacion(AutenticacionSSO autenticacion, GestionSesiones sesiones,
@@ -184,10 +223,31 @@ public class ControladorAutenticacion {
             Function<String, NotificacionesPaciente> vincularNotificaciones,
             Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
             Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas,
+            Function<String, GestionRolesPermisos> vincularRolesPermisos,
+            VistaInicioSesion vista, NavegadorAplicacion navegador) {
+        this(autenticacion, sesiones, vincularCitas, vincularListasEspera, vincularSeguimiento,
+                vincularRealizacion, vincularInformes, vincularConsulta, vincularNotificaciones,
+                vincularConsultaSeguimiento, vincularIncidenciasEncuestas, vincularRolesPermisos, null, vista, navegador);
+    }
+
+    private ControladorAutenticacion(AutenticacionSSO autenticacion, GestionSesiones sesiones,
+            Function<String, CitasPaciente> vincularCitas,
+            Function<String, GestionListasEspera> vincularListasEspera,
+            Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+            Function<String, GestionRealizacionPruebas> vincularRealizacion,
+            Function<String, GestionInformesImagenes> vincularInformes,
+            Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+            Function<String, NotificacionesPaciente> vincularNotificaciones,
+            Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
+            Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas,
+            Function<String, GestionRolesPermisos> vincularRolesPermisos,
+            Function<String, GestionAuditoria> vincularAuditoria,
             VistaInicioSesion vista, NavegadorAplicacion navegador) {
         this.autenticacion = autenticacion;
         this.sesiones = sesiones;
         this.vincularCitas = vincularCitas;
+        this.vincularRolesPermisos = vincularRolesPermisos;
+        this.vincularAuditoria = vincularAuditoria;
         this.vincularListasEspera = vincularListasEspera;
         this.vincularSeguimiento = vincularSeguimiento;
         this.vincularRealizacion = vincularRealizacion;
@@ -214,6 +274,16 @@ public class ControladorAutenticacion {
 
     public Optional<SesionUsuario> getSesionActual() {
         return Optional.ofNullable(acceso).map(Acceso::usuario);
+    }
+
+    public Optional<GestionRolesPermisos> rolesPermisosDe(SesionUsuario usuario) {
+        return acceso != null && acceso.usuario() == usuario
+                ? Optional.ofNullable(acceso.rolesPermisos()) : Optional.empty();
+    }
+
+    public Optional<GestionAuditoria> auditoriaDe(SesionUsuario usuario) {
+        return acceso != null && acceso.usuario() == usuario
+                ? Optional.ofNullable(acceso.auditoria()) : Optional.empty();
     }
 
     public Optional<CitasPaciente> citasDe(SesionUsuario usuario) {
@@ -438,7 +508,7 @@ public class ControladorAutenticacion {
         if (sesiones == null) {
             Rol rol = autenticacion.autenticar(dni, contrasena);
             return rol == null ? null : new Acceso(
-                    new SesionUsuario(rol), null, null, null, null, null, null, null, null, null, null);
+                    new SesionUsuario(rol), null, null, null, null, null, null, null, null, null, null, null, null);
         }
         var emitida = sesiones.abrirSesion(dni, contrasena).orElse(null);
         if (emitida == null) {
@@ -468,10 +538,14 @@ public class ControladorAutenticacion {
             ConsultaSolicitudesAgendas consulta = emitida.rol() == Rol.MEDICO && vincularConsulta != null
                     ? enlazarConsulta(emitida.referencia()) : null;
 
+            GestionRolesPermisos rolesPermisos = emitida.rol() == Rol.ADMINISTRADOR && vincularRolesPermisos != null
+                    ? Objects.requireNonNull(vincularRolesPermisos.apply(emitida.referencia())) : null;
+            GestionAuditoria auditoria = emitida.rol() == Rol.ADMINISTRADOR && vincularAuditoria != null
+                    ? Objects.requireNonNull(vincularAuditoria.apply(emitida.referencia())) : null;
             return new Acceso(new SesionUsuario(emitida.rol()),
                     emitida.referencia(), citas, listasEspera,
                     seguimiento, realizacion, informes, consulta, notificaciones, consultaSeguimiento,
-                    incidenciasEncuestas);
+                    incidenciasEncuestas, rolesPermisos, auditoria);
         } catch (RuntimeException fallo) {
             try {
                 sesiones.cerrarSesion(emitida.referencia());
@@ -575,7 +649,8 @@ public class ControladorAutenticacion {
             GestionRealizacionPruebas realizacion, GestionInformesImagenes informes,
             ConsultaSolicitudesAgendas consulta, NotificacionesPaciente notificaciones,
             ConsultaSeguimientoPaciente consultaSeguimiento,
-            IncidenciasEncuestasPaciente incidenciasEncuestas) { }
+            IncidenciasEncuestasPaciente incidenciasEncuestas, GestionRolesPermisos rolesPermisos,
+            GestionAuditoria auditoria) { }
 
     private static final class RevocacionFallida extends RuntimeException { }
 }

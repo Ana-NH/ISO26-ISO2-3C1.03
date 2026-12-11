@@ -1,0 +1,16 @@
+ID,operacion,estado,revision,Oráculo,Estado
+PW-V-01,rol,efectivo,-1,ENTRADA_INVALIDA; estado intacto,Pendiente
+PW-V-02,conceder,repetido,0,"SIN_CAMBIO; r=1, sin revocación, renueva actor",Pendiente
+PW-V-03,retirar,efectivo,1,CAMBIO_APLICADO; r=2 y revocación correspondiente,Pendiente
+PW-V-04,rol,repetido,2,"SIN_CAMBIO; r=1, sin revocación, renueva actor",Pendiente
+PW-V-05,conceder,efectivo,MAX,CONFLICTO; r=1 y referencias conservadas,Pendiente
+PW-V-06,retirar,repetido,-1,ENTRADA_INVALIDA; estado intacto,Pendiente
+PW-V-07,rol,efectivo,0,CONFLICTO; r=1 y referencias conservadas,Pendiente
+PW-V-08,rol,repetido,1,"SIN_CAMBIO; r=1, sin revocación, renueva actor",Pendiente
+PW-V-09,rol,repetido,MAX,"SIN_CAMBIO; r=1, sin revocación, renueva actor",Pendiente
+PW-V-10,conceder,efectivo,2,CONFLICTO; r=1 y referencias conservadas,Pendiente
+PW-V-11,conceder,efectivo,-1,ENTRADA_INVALIDA; estado intacto,Pendiente
+PW-V-12,conceder,efectivo,1,CAMBIO_APLICADO; r=2 y revocación correspondiente,Pendiente
+PW-V-13,retirar,efectivo,0,CONFLICTO; r=1 y referencias conservadas,Pendiente
+PW-V-14,retirar,efectivo,2,CONFLICTO; r=1 y referencias conservadas,Pendiente
+PW-V-15,retirar,efectivo,MAX,CONFLICTO; r=1 y referencias conservadas,Pendiente

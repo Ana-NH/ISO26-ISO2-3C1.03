@@ -4,19 +4,23 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import es.uclm.esi.iso2.contratos.CitasPaciente;
 import es.uclm.esi.iso2.contratos.ConsultaSeguimientoPaciente;
 import es.uclm.esi.iso2.contratos.ConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.contratos.GestionAgendas;
+import es.uclm.esi.iso2.contratos.GestionAuditoria;
 import es.uclm.esi.iso2.contratos.GestionCitasAdministrativas;
 import es.uclm.esi.iso2.contratos.GestionInformesImagenes;
 import es.uclm.esi.iso2.contratos.GestionListasEspera;
 import es.uclm.esi.iso2.contratos.GestionPacientes;
 import es.uclm.esi.iso2.contratos.GestionRealizacionPruebas;
+import es.uclm.esi.iso2.contratos.GestionRolesPermisos;
 import es.uclm.esi.iso2.contratos.GestionSeguimientoPeriodico;
 import es.uclm.esi.iso2.contratos.GestionSesiones;
+import es.uclm.esi.iso2.contratos.Rol;
 import es.uclm.esi.iso2.contratos.SolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.controlador.CitasPacienteAdaptador;
 import es.uclm.esi.iso2.controlador.ConsultaSeguimientoPacienteAdaptador;
@@ -33,6 +37,7 @@ import es.uclm.esi.iso2.integracion.CatalogoTiposPrueba;
 import es.uclm.esi.iso2.integracion.CatalogoImagenesSinteticas;
 import es.uclm.esi.iso2.integracion.DirectorioMedicoCu09;
 import es.uclm.esi.iso2.integracion.OrigenImagenesDicom;
+import es.uclm.esi.iso2.integracion.ProveedorSSO;
 import es.uclm.esi.iso2.integracion.ValidadorDicomDcm4che;
 import es.uclm.esi.iso2.integracion.IdentidadMedico;
 import es.uclm.esi.iso2.integracion.ResolutorIdentidadConsulta;
@@ -40,10 +45,13 @@ import es.uclm.esi.iso2.integracion.ResolutorIdentidadProfesional;
 import es.uclm.esi.iso2.integracion.ResolutorIdentidadRealizacion;
 import es.uclm.esi.iso2.persistencia.RepositorioAgendasMedicos;
 import es.uclm.esi.iso2.persistencia.RepositorioCitas;
+import es.uclm.esi.iso2.persistencia.RepositorioEventosAuditoria;
+import es.uclm.esi.iso2.persistencia.RepositorioEventosAuditoriaEnMemoria;
 import es.uclm.esi.iso2.persistencia.RepositorioPacientes;
 import es.uclm.esi.iso2.persistencia.RepositorioPrescripcionesSeguimiento;
 import es.uclm.esi.iso2.persistencia.RepositorioPruebasRealizadas;
 import es.uclm.esi.iso2.persistencia.RepositorioSolicitudesEnMemoria;
+import es.uclm.esi.iso2.servicio.ComposicionSeguridad;
 import es.uclm.esi.iso2.servicio.GestionAgendasMedicosImpl;
 import es.uclm.esi.iso2.servicio.GestionCitasAdministrativoImpl;
 import es.uclm.esi.iso2.servicio.GestionCitasPacienteService;
@@ -51,6 +59,9 @@ import es.uclm.esi.iso2.servicio.GestionPacientesAdministrativoImpl;
 import es.uclm.esi.iso2.servicio.ServicioInformesImagenes;
 import es.uclm.esi.iso2.servicio.OperacionesCitas;
 import es.uclm.esi.iso2.servicio.ProgramadorSeguimientoPeriodico;
+import es.uclm.esi.iso2.servicio.RegistradorAuditoria;
+import es.uclm.esi.iso2.servicio.SemillaSeguridad;
+import es.uclm.esi.iso2.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.servicio.ServicioConsultaSeguimientoPaciente;
 import es.uclm.esi.iso2.servicio.ServicioConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.servicio.ServicioListasEspera;
@@ -115,9 +126,124 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
             CatalogoImagenesSinteticas catalogo, OrigenImagenesDicom origen) {
         var flujo = crearFlujo(Optional::empty, codigo -> tipos.buscarPorCodigo(codigo).isPresent());
         var realizacion = new ConRealizacionPruebas(flujo, sesiones, directorio, tipos, reloj);
-        var informes = new ServicioInformesImagenes(flujo.repositorioSolicitudes(), flujo.realizaciones(),
-                directorio, catalogo, origen, new ValidadorDicomDcm4che(), reloj);
+        var informes = crearInformes(flujo, directorio, catalogo, origen, reloj);
         return new ConInformesImagenes(flujo, sesiones, directorio, realizacion, informes);
+    }
+
+    public static ConAuditoria enMemoriaConAuditoria(ProveedorSSO proveedor, SemillaSeguridad semilla,
+            DirectorioMedicoCu09 directorio, CatalogoTiposPrueba tipos, CatalogoImagenesSinteticas catalogoImagenes,
+            OrigenImagenesDicom origen, Clock relojClinico, Clock relojAuditoria, Duration frecuencia) {
+        return enMemoriaConAuditoria(proveedor, semilla, directorio, tipos, catalogoImagenes, origen,
+                relojClinico, relojAuditoria, frecuencia, new RepositorioEventosAuditoriaEnMemoria(), null);
+    }
+
+    static ConAuditoria enMemoriaConAuditoria(ProveedorSSO proveedor, SemillaSeguridad semilla,
+            DirectorioMedicoCu09 directorio, CatalogoTiposPrueba tipos, CatalogoImagenesSinteticas catalogoImagenes,
+            OrigenImagenesDicom origen, Clock relojClinico, Clock relojAuditoria, Duration frecuencia,
+            RepositorioEventosAuditoria repositorio, PreparacionClinica preparacion) {
+        Objects.requireNonNull(tipos);
+        var auditoria = new ServicioAuditoria(repositorio);
+        var flujo = crearFlujo(Optional::empty, codigo -> tipos.buscarPorCodigo(codigo).isPresent());
+        return ComposicionSeguridad.ensamblarConAuditoria(proveedor, semilla, flujo.paciente(), auditoria,
+                relojAuditoria, (seguridad, sesiones) -> {
+                    validarDirectorioProfesional(semilla, directorio);
+                    var seguimiento = crearSeguimiento(flujo, relojClinico, auditoria, relojAuditoria);
+                    var informes = crearInformes(flujo, directorio, catalogoImagenes, origen, relojClinico);
+                    Function<String, GestionSeguimientoPeriodico> prescripciones =
+                            referencia -> new PrescripcionSeguimientoAdaptador(seguimiento, sesiones,
+                                    directorio::resolverIdMedicoAutorizado, referencia, auditoria, relojAuditoria);
+                    if (preparacion != null) {
+                        var realizacion = new ConRealizacionPruebas(flujo, sesiones, directorio, tipos, relojClinico);
+                        preparacion.preparar(flujo.administrativa(), prescripciones,
+                                realizacion::realizacionPruebas, seguridad.sesiones());
+                    }
+                    var programador = new ProgramadorSeguimientoPeriodico(seguimiento, frecuencia);
+                    return new ConAuditoria(seguridad, prescripciones,
+                            referencia -> new GestionInformesImagenesAdaptador(informes, sesiones, directorio,
+                                    referencia, auditoria, relojAuditoria),
+                            programador);
+                });
+    }
+
+    private static void validarDirectorioProfesional(SemillaSeguridad semilla, DirectorioMedicoCu09 directorio) {
+        Objects.requireNonNull(directorio);
+        for (var identidad : semilla.identidades()) {
+            String clave = identidad.claveProfesional();
+            if (clave == null) {
+                if (identidad.habilitado() && identidad.rol() == Rol.MEDICO) {
+                    throw new IllegalArgumentException("La identidad médica habilitada requiere un vínculo profesional.");
+                }
+            } else if (directorio.resolverIdMedicoAutorizado(identidad.loginCanonico()).filter(clave::equals).isEmpty()) {
+                throw new IllegalArgumentException("La semilla y el directorio profesional son incoherentes.");
+            }
+        }
+    }
+
+    private static ServicioSeguimientoPeriodico crearSeguimiento(Flujo flujo, Clock relojClinico,
+            RegistradorAuditoria auditoria, Clock relojAuditoria) {
+        return new ServicioSeguimientoPeriodico(new RepositorioPrescripcionesSeguimiento(),
+                flujo.repositorioSolicitudes(), relojClinico, flujo.servicioSolicitudes(), auditoria, relojAuditoria);
+    }
+
+    private static ServicioInformesImagenes crearInformes(Flujo flujo, DirectorioMedicoCu09 directorio,
+            CatalogoImagenesSinteticas catalogo, OrigenImagenesDicom origen, Clock relojClinico) {
+        return new ServicioInformesImagenes(flujo.repositorioSolicitudes(), flujo.realizaciones(),
+                directorio, catalogo, origen, new ValidadorDicomDcm4che(), relojClinico);
+    }
+
+    @FunctionalInterface
+    interface PreparacionClinica {
+        void preparar(ComposicionCitasAdministrativas administrativa,
+                Function<String, GestionSeguimientoPeriodico> prescripciones,
+                Function<String, GestionRealizacionPruebas> realizaciones, GestionSesiones sesiones);
+    }
+
+    public static final class ConAuditoria implements AutoCloseable {
+        private final ComposicionSeguridad seguridad;
+        private final Function<String, GestionSeguimientoPeriodico> prescripciones;
+        private final Function<String, GestionInformesImagenes> informes;
+        private final ProgramadorSeguimientoPeriodico programador;
+
+        private ConAuditoria(ComposicionSeguridad seguridad, Function<String, GestionSeguimientoPeriodico> prescripciones,
+                Function<String, GestionInformesImagenes> informes, ProgramadorSeguimientoPeriodico programador) {
+            this.seguridad = seguridad;
+            this.prescripciones = prescripciones;
+            this.informes = informes;
+            this.programador = programador;
+        }
+
+        public GestionSesiones sesiones() {
+            return seguridad.sesiones();
+        }
+
+        public CitasPaciente citasPaciente(String referencia) {
+            return seguridad.citasPaciente(referencia);
+        }
+
+        public GestionRolesPermisos rolesPermisos(String referencia) {
+            return seguridad.rolesPermisos(referencia);
+        }
+
+        public GestionSeguimientoPeriodico seguimientoPeriodico(String referencia) {
+            return prescripciones.apply(referencia);
+        }
+
+        public GestionInformesImagenes informesImagenes(String referencia) {
+            return informes.apply(referencia);
+        }
+
+        public GestionAuditoria auditoria(String referencia) {
+            return seguridad.auditoria(referencia);
+        }
+
+        public void iniciar() {
+            programador.iniciar();
+        }
+
+        @Override
+        public void close() {
+            programador.close();
+        }
     }
 
     private static Flujo crearFlujo(IdentidadMedico identidadMedico, Predicate<String> catalogoTiposPrueba) {

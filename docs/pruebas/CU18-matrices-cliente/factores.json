@@ -1,0 +1,382 @@
+{
+  "N": {
+    "title": "Acceso y composición",
+    "rf": "F1–F3",
+    "rn": "01,02,11",
+    "cls": "AplicacionClienteRolesPermisosTest",
+    "f": {
+      "montaje": [
+        "protegidoCU18",
+        "protegidoLegado",
+        "ssoLegado"
+      ],
+      "rol": [
+        "administrador",
+        "paciente",
+        "medico",
+        "administrativo"
+      ],
+      "accion": [
+        "inspeccionarMenu",
+        "intentarEntrada"
+      ]
+    },
+    "x": [
+      {
+        "montaje": [
+          "protegidoLegado",
+          "ssoLegado"
+        ],
+        "accion": "intentarEntrada"
+      },
+      {
+        "montaje": "protegidoCU18",
+        "rol": [
+          "paciente",
+          "medico",
+          "administrativo"
+        ],
+        "accion": "intentarEntrada"
+      }
+    ],
+    "seed": "Autenticar el rol indicado en la fábrica de la fila. El proveedor protegido registra invocaciones y entrega un contrato de prueba por sesión.",
+    "steps": "Localizar la tarjeta desde el área real del rol. En intentarEntrada, pulsar solo si el botón existe; si no existe, comprobar que el área continúa visible."
+  },
+  "C": {
+    "title": "Presentación de lecturas",
+    "rf": "F1/F3",
+    "rn": "01,02,03,04,06",
+    "cls": "ControladorRolesPermisosConsultasTest",
+    "f": {
+      "recurso": [
+        "usuarios",
+        "roles",
+        "catalogo",
+        "perfil"
+      ],
+      "momento": [
+        "primera",
+        "recarga"
+      ],
+      "respuesta": [
+        "normal",
+        "vacia",
+        "tecnica",
+        "denegada"
+      ]
+    },
+    "x": [
+      {
+        "recurso": [
+          "roles",
+          "catalogo",
+          "perfil"
+        ],
+        "respuesta": "vacia"
+      }
+    ],
+    "seed": "Contrato de presentación con datos iniciales sintéticos; cuando momento=recarga, completar la primera lectura. Perfil exige seleccionar un rol; las otras lecturas concurrentes devuelven datos válidos.",
+    "steps": "Entrar o pulsar Actualizar en la pestaña correspondiente. Controlar la respuesta del recurso señalado y observar tabla, mensaje, botones y llamadas."
+  },
+  "R": {
+    "title": "Interacción de cambio de rol",
+    "rf": "F2",
+    "rn": "03,04,05,08,09,10",
+    "cls": "ControladorRolesPermisosCambiosTest",
+    "f": {
+      "objetivo": [
+        "sinSeleccion",
+        "unico",
+        "homonimo",
+        "ambiguo"
+      ],
+      "cuenta": [
+        "NA",
+        "habilitada",
+        "deshabilitada"
+      ],
+      "destino": [
+        "NA",
+        "vigente",
+        "distinto"
+      ],
+      "decision": [
+        "bloqueada",
+        "cancelar",
+        "confirmar"
+      ]
+    },
+    "x": [
+      {
+        "objetivo": "sinSeleccion",
+        "cuenta": [
+          "habilitada",
+          "deshabilitada"
+        ]
+      },
+      {
+        "objetivo": [
+          "unico",
+          "homonimo",
+          "ambiguo"
+        ],
+        "cuenta": "NA"
+      },
+      {
+        "objetivo": "sinSeleccion",
+        "destino": [
+          "vigente",
+          "distinto"
+        ]
+      },
+      {
+        "objetivo": [
+          "unico",
+          "homonimo",
+          "ambiguo"
+        ],
+        "destino": "NA",
+        "decision": [
+          "cancelar",
+          "confirmar"
+        ]
+      },
+      {
+        "destino": "vigente",
+        "decision": [
+          "cancelar",
+          "confirmar"
+        ]
+      },
+      {
+        "cuenta": [
+          "NA",
+          "deshabilitada"
+        ],
+        "decision": [
+          "cancelar",
+          "confirmar"
+        ]
+      },
+      {
+        "objetivo": "ambiguo",
+        "decision": [
+          "cancelar",
+          "confirmar"
+        ]
+      },
+      {
+        "objetivo": [
+          "unico",
+          "homonimo"
+        ],
+        "cuenta": "habilitada",
+        "destino": "distinto",
+        "decision": "bloqueada"
+      }
+    ],
+    "seed": "Contrato de presentación. Sin selección no elige fila ni destino. Homónimo usa dos IDs diferentes y la tabla ordenada. Ambiguo simula dos filas con el mismo ID opaco, un fallo de contrato que debe bloquear el cambio.",
+    "steps": "Elegir fila por índice de vista y destino. Observar habilitación. Si la fila prescribe cancelar o confirmar, devolver la decisión del diálogo y registrar argumentos de la llamada y resultado CAMBIO_APLICADO cuando proceda."
+  },
+  "P": {
+    "title": "Restricciones de permisos y edición",
+    "rf": "F3",
+    "rn": "02,04,06,08,09,10",
+    "cls": "ControladorRolesPermisosCambiosTest",
+    "f": {
+      "clase": [
+        "editable",
+        "fijoEsencial",
+        "fijoOrdinario",
+        "pendiente",
+        "incompatible",
+        "sinSeleccion"
+      ],
+      "asignacion": [
+        "concedido",
+        "ausente",
+        "NA"
+      ],
+      "accion": [
+        "conceder",
+        "retirar"
+      ],
+      "decision": [
+        "bloqueada",
+        "cancelar",
+        "confirmar"
+      ]
+    },
+    "x": [
+      {
+        "clase": "sinSeleccion",
+        "asignacion": [
+          "concedido",
+          "ausente"
+        ]
+      },
+      {
+        "clase": [
+          "editable",
+          "fijoEsencial",
+          "fijoOrdinario",
+          "pendiente",
+          "incompatible"
+        ],
+        "asignacion": "NA"
+      },
+      {
+        "clase": [
+          "fijoEsencial",
+          "fijoOrdinario",
+          "pendiente"
+        ],
+        "asignacion": "ausente"
+      },
+      {
+        "clase": "incompatible",
+        "asignacion": "concedido"
+      },
+      {
+        "clase": [
+          "fijoEsencial",
+          "fijoOrdinario",
+          "pendiente",
+          "incompatible",
+          "sinSeleccion"
+        ],
+        "decision": [
+          "cancelar",
+          "confirmar"
+        ]
+      },
+      {
+        "accion": "conceder",
+        "asignacion": "concedido",
+        "decision": [
+          "cancelar",
+          "confirmar"
+        ]
+      },
+      {
+        "accion": "retirar",
+        "asignacion": "ausente",
+        "decision": [
+          "cancelar",
+          "confirmar"
+        ]
+      },
+      {
+        "clase": "editable",
+        "accion": "conceder",
+        "asignacion": "ausente",
+        "decision": "bloqueada"
+      },
+      {
+        "clase": "editable",
+        "accion": "retirar",
+        "asignacion": "concedido",
+        "decision": "bloqueada"
+      }
+    ],
+    "seed": "Sembrar perfil y catálogo según la fila. Editable = permiso CU01 en PAC; fijoEsencial = CU18 en ADMIN; fijoOrdinario = CU17 en ADMIN; pendiente = CU02 en PAC; incompatible = CU01 en MED. Obtener ausencia de un editable mediante retirada previa o mediante el contrato de presentación.",
+    "steps": "Elegir rol y fila o dejar la selección vacía. Observar los dos botones. Intentar la acción; si está habilitada, cancelar o confirmar con DI de diálogo y devolver CAMBIO_APLICADO."
+  },
+  "E": {
+    "title": "Resultados y errores de escritura",
+    "rf": "F2/F3",
+    "rn": "01,02,05,08,09,10,13",
+    "cls": "ControladorRolesPermisosErroresTest",
+    "f": {
+      "objetivo": [
+        "usuario",
+        "perfil"
+      ],
+      "respuesta": [
+        "aplicado",
+        "sinCambio",
+        "acceso",
+        "entrada",
+        "ausente",
+        "prohibido",
+        "conflicto",
+        "persistencia",
+        "incierto"
+      ],
+      "seguimiento": [
+        "NA",
+        "lecturaOk",
+        "lecturaFalla"
+      ],
+      "revision": [
+        "cero",
+        "positiva"
+      ]
+    },
+    "x": [
+      {
+        "objetivo": "perfil",
+        "respuesta": "ausente"
+      },
+      {
+        "respuesta": [
+          "sinCambio",
+          "acceso",
+          "entrada",
+          "prohibido",
+          "persistencia"
+        ],
+        "seguimiento": [
+          "lecturaOk",
+          "lecturaFalla"
+        ]
+      },
+      {
+        "respuesta": [
+          "conflicto",
+          "ausente",
+          "incierto"
+        ],
+        "seguimiento": "NA"
+      }
+    ],
+    "seed": "Activar un administrador y preparar una acción editable. Revisión cero = 0; positiva = 2. Estado inicial válido y lectura de seguimiento controlada. Para resultado aplicado, el seguimiento se provoca con Actualizar.",
+    "steps": "Confirmar una mutación y entregar el resultado indicado. Si la fila pide seguimiento tras aplicado, pulsar Actualizar; si conflicto/ausente/incierto, observar la reconsulta automática. Contar escrituras y comprobar DTO, mensaje y acciones."
+  },
+  "S": {
+    "title": "Concurrencia y vigencia",
+    "rf": "F1–F3",
+    "rn": "01,02,09,10,13",
+    "cls": "ControladorRolesPermisosConcurrenciaTest",
+    "f": {
+      "trabajo": [
+        "lecturaUsuarios",
+        "lecturaPerfil",
+        "escritura"
+      ],
+      "contexto": [
+        "vigente",
+        "reentrada",
+        "nuevaSesion",
+        "nuevaSeleccion",
+        "inactiva"
+      ],
+      "respuesta": [
+        "ok",
+        "acceso",
+        "tecnica"
+      ]
+    },
+    "x": [
+      {
+        "trabajo": [
+          "lecturaUsuarios",
+          "escritura"
+        ],
+        "contexto": "nuevaSeleccion"
+      }
+    ],
+    "seed": "Administrador A con primer trabajo retenido por barrera y respuesta programada. Para nuevaSesion autenticar otro objeto SesionUsuario (mismo rol). En nuevaSeleccion elegir otro rol y dejar completar su lectura.",
+    "steps": "Lanzar el trabajo, esperar la señal de entrada y aplicar el cambio indicado. Completar la solicitud nueva antes de liberar la antigua cuando sea compatible; para escritura y reentrada, observar espera y luego la lectura fresca. Verificar EDT, contadores y mensajes."
+  }
+}
