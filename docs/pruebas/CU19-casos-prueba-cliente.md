@@ -2,7 +2,7 @@
 
 RF19 · Issue #159 · Construcción, iteración 6 · Release objetivo v0.6.0 · `feature/CU19-cliente`.
 
-Diseño para aprobación humana. HEAD de referencia `0bc6a85` sobre el diseño `e2eb306`. Árbol inicialmente limpio. La referencia comunicada de regresión es 4.556 pruebas, 1.633 cliente, 2.923 servidor y 0 contratos, con cero incidencias. Las cifras de este catálogo son previsiones de diseño.
+El catálogo aprobado quedó registrado en `d8ff8ff`. Su referencia de diseño fue `0bc6a85`, sobre el diseño del cliente `e2eb306`. La regresión de referencia registró 4.556 pruebas superadas, distribuidas en 1.633 de cliente, 2.923 de servidor y 0 de contratos. Los apartados 9 y 10 registran las ejecuciones de cierre.
 
 ## 1. Referencias y alcance
 
@@ -210,7 +210,7 @@ Parejas factibles por cruce: disparador × desenlace 14, disparador × vigencia 
 | PRE | 6 | 24/24 | 9/9 | 30/30 |
 | ASI | 35 | 70/70 | 14/14 | 59/59 |
 
-**Verificación de diseño.** Para cada matriz se enumeró el producto cartesiano, se aplicó la restricción y se tomó la unión de proyecciones de un factor y de dos factores en posiciones distintas. Se comparó esa unión con las proyecciones de las filas seleccionadas, comprobando también que cada fila es factible. En las tres matrices resultó igualdad de conjuntos, es decir, **100 % de cobertura de diseño** de niveles y pares factibles. Las filas corresponden a CP-01, VI-05 y CT-06, respectivamente. Deltas de índices, retorno exacto, identidad y secuencias de error tienen casos dirigidos complementarios. No hay acreditación ejecutada de cobertura Each-Use ni Pairwise.
+**Verificación de diseño.** Para cada matriz se enumeró el producto cartesiano, se aplicó la restricción y se tomó la unión de proyecciones de un factor y de dos factores en posiciones distintas. Se comparó esa unión con las proyecciones de las filas seleccionadas, comprobando también que cada fila es factible. En las tres matrices resultó igualdad de conjuntos, es decir, **100 % de cobertura de diseño** de niveles y pares factibles. Las filas corresponden a CP-01, VI-05 y CT-06, respectivamente. Deltas de índices, retorno exacto, identidad y secuencias de error tienen casos dirigidos complementarios. La acreditación ejecutada se recoge en el apartado 9.
 
 | Finalización vigente | Oráculo de presentación |
 |---|---|
@@ -262,7 +262,7 @@ Son cinco recorridos manuales previstos. La demostración normal puede omitir el
 | **Total automatizado** | **33** | **173** |
 | Manual | **5** | **5 recorridos separados** |
 
-Las matrices aportan 51 invocaciones, incluidas en las 173. Las 168 previstas de cliente y las 5 de servidor se añadirían a la referencia después de la implementación, salvo ajuste revisado del diseño.
+El catálogo aprobado asigna 168 invocaciones a cliente y 5 a integración en servidor. Las matrices aportan 51 invocaciones incluidas en ese total de 173.
 
 | Requisito | Criterios y evidencia prevista |
 |---|---|
@@ -277,3 +277,126 @@ Las matrices aportan 51 invocaciones, incluidas en las 173. Las 168 previstas de
 La lectura del controlador muestra que un cambio de contrato sin salida, reactivación ni sustitución de sesión hace que `done()` descarte correctamente el resultado, pero deje `enCurso` y «Cargando» intactos. Se reproduce en el arnés de **CT-06** conservando la misma instancia de sesión y devolviendo otro contrato antes de completar. En la composición actual, `Acceso` conserva su contrato ligado a la sesión y ese cambio aislado es una condición del arnés. Tras la revisión humana se acepta la recuperación mediante salida y reentrada en la tarjeta. Se mantiene CT-06 como prueba defensiva de descarte de respuestas obsoletas. No se modifica la implementación, dado que la composición actual no contempla la sustitución dinámica del contrato dentro de una misma sesión. Esta situación queda documentada como limitación. El oráculo de descarte se conserva. La posible retención después de cancelar se cubre en CT-07 sin dar por supuesta la interrupción del servidor.
 
 Después de aprobar el catálogo, ejecutar por clases durante la implementación y finalmente `mvn -B "-Djava.awt.headless=true" clean verify`. Contrastar XML de Surefire por módulo e ID, incluidas las invocaciones parametrizadas, y cotejar la referencia global conservando la suite de otros CU. Consultar JaCoCo global y específico de las seis clases, con líneas y ramas cubiertas y totales, y distinguir las clases compartidas del código nuevo. Mantener umbrales del POM y los criterios del equipo. Ejecutar `mvn -B org.apache.maven.plugins:maven-pmd-plugin:3.26.0:cpd` según README, contar intervalos únicos de líneas físicas de producción y comparar con la base. Conservar los informes antes de sobrescribir `target`. Para la Wiki, preparar trazabilidad ejecutada, comandos, versiones y capturas sintéticas de la demostración cuando exista evidencia real.
+
+## 9. Resultados de Testing antes del versionado
+
+La regresión con cliente `1.17.0-SNAPSHOT` se ejecutó el **11/12/2026** en horario de Madrid. Las fuentes de Testing verificadas, incluida la corrección de IN-03, quedaron recogidas en `0e7d157`. Se cotejaron los XML de Surefire y los CSV por clase, método, identificador y variante. Las ejecuciones parciales se conservaron como evidencia diagnóstica y el total corresponde a la regresión completa.
+
+| Módulo | Regresión de referencia | CU19 cliente añadidas | Pruebas superadas |
+|---|---:|---:|---:|
+| Cliente | 1.633 | 168 | 1.801 |
+| Servidor | 2.923 | 5 | 2.928 |
+| Contratos | 0 | 0 | 0 |
+| **Total** | **4.556** | **173** | **4.729** |
+
+Se superaron los **33 casos automatizados**, con cero fallos, errores u omisiones. Los cinco recorridos manuales se contabilizan por separado.
+
+### 9.1. Matrices ejecutadas
+
+Cada fila tiene una invocación superada en los XML de Surefire. Al proyectar esas filas sobre los factores y aplicar las restricciones del apartado 4 se obtuvo **100 % Each-Use y 100 % Pairwise**.
+
+| Matriz | Filas superadas | Niveles ejecutados | Pares factibles ejecutados |
+|---|---:|---:|---:|
+| NAV | 10/10 | 9/9 | 19/19 |
+| PRE | 6/6 | 9/9 | 30/30 |
+| ASI | 35/35 | 14/14 | 59/59 |
+| **Total** | **51/51** | **32/32** | **108/108** |
+
+### 9.2. Trazabilidad ejecutada
+
+El apartado 7 recoge los enlaces de diseño. El CSV `requisitos-y-criterios.csv` identifica los casos de cada requisito y criterio, y `surefire-casos.csv` los vincula con las invocaciones superadas. Una invocación puede acreditar varias filas de la tabla.
+
+| Requisito | Invocaciones superadas | Criterio | Invocaciones superadas |
+|---|---:|---|---:|
+| CL-01 | 30 | CA-C01 | 28 |
+| CL-02 | 55 | CA-C02 | 55 |
+| CL-03 | 117 | CA-C03 | 117 |
+| CL-04 | 59 | CA-C04 | 58 |
+| CL-05 | 53 | CA-C05 | 53 |
+| | | CA-C06 | 16 |
+
+### 9.3. Integración real
+
+Los cinco casos usan componentes reales del cliente y el servidor dentro de una misma JVM conforme a D-0013. La composición delega en el servidor auditado y utiliza datos y dependencias externas sintéticos. El alcance se limita a llamadas en proceso.
+
+| Caso | Resultado verificado |
+|---|---|
+| IN-01 | Superado. Los doce campos, su orden y los cortes de la instantánea coinciden con el oráculo. Cada corte excluye el evento de su propia consulta. |
+| IN-02 | Superado. La revocación real provoca denegación, limpieza y bloqueo de Actualizar. Volver y reentrar vuelve a consultar y recibe la denegación correspondiente. |
+| IN-03 | Superado. La interfaz de CU18 carga los cuatro roles. CU19 muestra un único evento exitoso `CU18_CONSULTAR_ROLES`. Se conserva una autenticación con la misma referencia, y el cierre limpia la tabla y revoca el acceso. |
+| IN-04 | Superado. El flujo común de cierre revoca la sesión y descarta la respuesta real retenida. La comprobación del evento de ventana corresponde a MAN-05. |
+| IN-05 | Superado. Un fallo de anexado devuelve `REGISTRO_NO_DISPONIBLE`, vacía la tabla y permite recuperar mediante Actualizar. La consulta fallida carece de evento confirmado. |
+
+En IN-03 se retiró la llamada directa de preparación a `consultarRoles()`. El arnés espera con un latch la publicación del modelo del selector de CU18 y comprueba sus cuatro roles en el EDT antes de volver al administrador. La consulta de CU18 se origina al abrir su interfaz y su evento se comprueba después en CU19. Se corrigió el oráculo de la prueba. El código de producción quedó intacto.
+
+### 9.4. Comprobaciones manuales
+
+La responsable confirmó el **11/12/2026** que los cinco recorridos están superados y que obtuvo capturas de la demostración, Surefire y JaCoCo. La evidencia de esta tabla es su confirmación. Los resultados automáticos proceden de informes y CSV.
+
+| Caso | Observación confirmada por la responsable |
+|---|---|
+| MAN-01 | Acceso de administrador a la aplicación común y consulta automática con cuatro eventos iniciales. |
+| MAN-02 | Actualizar muestra como quinto evento `CU19_CONSULTAR_EVENTOS`, correspondiente a la consulta anterior. |
+| MAN-03 | Doce columnas accesibles mediante desplazamiento horizontal, UTC con nueve decimales, campos ausentes y ayudas contextuales. Los identificadores de la demo tienen 36 caracteres. La longitud de 128 está cubierta por VI-04. |
+| MAN-04 | Vuelta al administrador, reentrada en auditoría y cierre de sesión. |
+| MAN-05 | Cierre de la ventana con una respuesta retenida y liberación posterior sin reapertura de la interfaz. |
+
+### 9.5. Cobertura JaCoCo
+
+| Ámbito | Líneas cubiertas | Ramas cubiertas |
+|---|---:|---:|
+| Cliente | 7.149/7.591 · 94,18 % | 2.518/3.038 · 82,88 % |
+| Servidor | 3.384/3.475 · 97,38 % | 1.626/1.791 · 90,79 % |
+| Reactor ponderado | 10.533/11.066 · 95,18 % | 4.144/4.829 · 85,81 % |
+| `ModeloTablaAuditoria` | 29/29 · 100 % | 13/13 · 100 % |
+| `VistaAuditoria` | 73/73 · 100 % | 13/13 · 100 % |
+| `ControladorAuditoria` | 65/76 · 85,53 % | 37/46 · 80,43 % |
+| **MVC nuevo** | **167/178 · 93,82 %** | **63/72 · 87,50 %** |
+| `AplicacionCliente` | 245/303 · 80,86 % | 43/56 · 76,79 % |
+| `ControladorAutenticacion` | 228/263 · 86,69 % | 150/176 · 85,23 % |
+| `NavegadorAplicacion` | 543/567 · 95,77 % | 195/250 · 78,00 % |
+| **Clases compartidas, cobertura acumulada** | **1.016/1.133 · 89,67 %** | **388/482 · 80,50 %** |
+| **Código ejecutable cambiado en las clases compartidas** | **62/62 · 100 %** | **25/26 · 96,15 %** |
+
+El reactor ponderado agrega cliente y servidor, los módulos con informe JaCoCo. Los contadores de las clases compartidas incluyen sus usos por otros CU. La fila de código cambiado se limita a las líneas ejecutables del diff respecto de `242b676`. La rama cambiada pendiente corresponde a solicitar la tarjeta de auditoría cuando ya es la actual.
+
+Entre los caminos pendientes de la cobertura acumulada están el arranque de la ventana y algunas fábricas históricas de `AplicacionCliente`, sobrecargas históricas y accesos de informes de `ControladorAutenticacion`, y rechazos de registros duplicados de otras tarjetas en `NavegadorAplicacion`. El arranque y cierre de la ventana de la demostración se comprobaron manualmente.
+
+En `ControladorAuditoria` quedan sin recorrer la entrada a activar o desactivar desde fuera del EDT, algunas guardas defensivas de actualización y vigencia, y los caminos de excepción por cancelación o interrupción de `get()` sobre un worker aún vigente. Las pruebas Swing operan en el EDT y ejercitan la cancelación mediante invalidación de la activación. Los umbrales JaCoCo del reactor se cumplieron.
+
+### 9.6. Duplicación PMD CPD
+
+Se ejecutó `mvn -B org.apache.maven.plugins:maven-pmd-plugin:3.26.0:cpd` y se compararon los bloques con la base `242b676`. Se contabilizó la unión de intervalos de líneas físicas de producción por archivo. El total global agrega los módulos.
+
+| Módulo | Líneas duplicadas / físicas | Porcentaje |
+|---|---:|---:|
+| Contratos | 0/1.392 | 0 % |
+| Cliente | 176/14.946 | 1,178 % |
+| Servidor | 0/9.154 | 0 % |
+| **Global** | **176/25.492** | **0,690 %** |
+| **Global en la base** | **136/24.992** | **0,544 %** |
+
+La rama contiene dos bloques preexistentes, un bloque preexistente ampliado en `AplicacionCliente` y un bloque nuevo en las declaraciones de `AplicacionCliente` y `ControladorAutenticacion`. El CSV `cpd-bloques.csv` recoge sus intervalos. La duplicación de cliente y la global quedan por debajo del objetivo del 3 %. La refactorización de esos bloques quedó fuera del alcance de CU19.
+
+### 9.7. Limitaciones y trabajo posterior
+
+- En CT-06, la sustitución artificial del contrato durante una activación descarta el resultado anterior. La recuperación comprobada es salir y reentrar. Algunas guardas de identidad comparten salida anticipada y los escenarios de cancelación ejercitan su efecto combinado.
+- Cancelar localmente un `SwingWorker` no garantiza interrumpir una operación ya iniciada en el servidor. CT-07 e IN-04 observan por separado la invalidación local y la finalización de la llamada.
+- El registro es en memoria y la integración se ejecuta en una misma JVM. La cobertura de auditoría alcanza las operaciones instrumentadas en el montaje actual. La integración transversal de los demás casos de uso queda pendiente en #106.
+- D-0014 sigue pendiente de ratificación. Las actualizaciones de Visual Paradigm y Wiki quedan para una intervención posterior.
+
+## 10. Verificación posterior al versionado
+
+El **11/12/2026**, se contrastó `develop` remoto en `242b676` con los POM de la rama. El proyecto conserva `0.6.0-SNAPSHOT`, el servidor `1.10.0-SNAPSHOT` y los contratos `0.10.0-SNAPSHOT`. El cliente pasó de `1.17.0-SNAPSHOT` a `1.18.0-SNAPSHOT`. La dependencia de pruebas del servidor apunta a la misma versión nueva del cliente.
+
+Se respaldaron los informes anteriores antes de ejecutar `mvn -B "-Djava.awt.headless=true" clean verify` sobre el commit de Testing `0e7d157` con el cambio de versión aplicado en el árbol de trabajo. Los XML nuevos de Surefire registraron **1.801 pruebas en cliente, 2.928 en servidor y 0 en contratos**, con **4.729 superadas y cero fallos, errores u omisiones**. El inventario por módulo, clase e invocación coincidió con el respaldo. Se verificaron nuevamente 33 casos de CU19 cliente, sus 173 invocaciones y las 51 filas de matrices. JaCoCo superó los umbrales y los contadores de los XML nuevos coinciden con los del apartado 9.5. Se comprobaron los tres JAR de módulo, incluido `cliente-1.18.0-SNAPSHOT.jar`.
+
+Se regeneraron los informes HTML con `mvn -B org.apache.maven.plugins:maven-surefire-report-plugin:3.5.6:report-only`. Los CSV de CPD corresponden a la medición del apartado 9.6 y se conservaron junto a los CSV actualizados de Testing. El versionado afecta exclusivamente a dos valores de POM.
+
+| Evidencia | Ubicación local |
+|---|---|
+| Surefire XML | `cliente/target/surefire-reports/` y `servidor/target/surefire-reports/` |
+| Surefire HTML | `target/reports/surefire.html` y `target/reports/surefire.html` bajo cada módulo |
+| JaCoCo XML y HTML | `cliente/target/site/jacoco/` y `servidor/target/site/jacoco/` |
+| CSV de trazabilidad y calidad | `target/cu19-cliente-evidencias/` |
+| Evidencias anteriores al versionado y capturas manuales | Respaldos fuera del repositorio |
