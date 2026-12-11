@@ -1,0 +1,136 @@
+@startuml CU19-cliente-clases
+title CU19 cliente · Clases y composición
+skinparam classAttributeIconSize 0
+class AplicacionCliente
+class ControladorAutenticacion {
+  +auditoriaDe(usuario : SesionUsuario) : Optional<GestionAuditoria>
+}
+class NavegadorAplicacion {
+  +registrarAuditoria(vista : JPanel, disponible : BooleanSupplier, alEntrar : Runnable, alSalir : Runnable, cerrarSesion : Runnable)
+}
+class ControladorAuditoria {
+  -sesionActiva : SesionUsuario
+  -contratoActivo : GestionAuditoria
+  -generacion : long
+  -bloqueadaPorDenegacion : boolean
+  -enCurso : SwingWorker
+  +disponible() : boolean
+  +activar()
+  +desactivar()
+  -actualizar()
+  -sigueVigente(sesion : SesionUsuario, contrato : GestionAuditoria, generacion : long, worker : SwingWorker) : boolean
+}
+class VistaAuditoria <<JPanel>> {
+  +alActualizar(accion : Runnable)
+  +mostrarCarga()
+  +mostrarEventos(eventos : List<EventoAuditoriaDto>)
+  +mostrarError(mensaje : String, permitirActualizar : boolean)
+  +limpiar()
+}
+class ModeloTablaAuditoria <<AbstractTableModel>> {
+  -eventos : List<EventoAuditoriaDto>
+  +reemplazar(eventos : List<EventoAuditoriaDto>)
+  +limpiar()
+  +isCellEditable(fila : int, columna : int) : boolean
+}
+interface GestionAuditoria {
+  +consultarEventos() : List<EventoAuditoriaDto>
+}
+class EventoAuditoriaDto <<record>>
+class SesionUsuario
+class Acceso <<privado>>
+AplicacionCliente ..> ControladorAutenticacion
+AplicacionCliente ..> ControladorAuditoria : crea si se configura
+AplicacionCliente ..> VistaAuditoria : crea
+AplicacionCliente ..> NavegadorAplicacion : registra tarjeta
+ControladorAutenticacion *-- Acceso
+Acceso --> SesionUsuario
+Acceso --> "0..1" GestionAuditoria
+NavegadorAplicacion ..> ControladorAuditoria : callbacks
+ControladorAuditoria --> VistaAuditoria
+ControladorAuditoria ..> SesionUsuario : identidad
+ControladorAuditoria ..> GestionAuditoria : consulta fuera del EDT
+VistaAuditoria *-- ModeloTablaAuditoria
+ModeloTablaAuditoria --> "0..*" EventoAuditoriaDto : copia de la lista
+GestionAuditoria ..> EventoAuditoriaDto
+@enduml
+
+@startuml CU19-cliente-navegacion
+title CU19 cliente · Navegación y estado de tarjeta
+state "Inicio de sesión" as Inicio
+state "Área del administrador" as Admin
+state "CU19" as Auditoria {
+  state "Consulta en curso" as Carga
+  state "Filas o lista vacía" as Vista
+  state "Aviso técnico" as Error
+  state "Acceso denegado" as Denegada
+  [*] --> Carga : consultar automáticamente
+  Carga --> Vista : éxito vigente
+  Carga --> Error : fallo técnico vigente
+  Carga --> Denegada : denegación vigente / limpiar y bloquear
+  Vista --> Carga : Actualizar
+  Error --> Carga : Actualizar
+}
+[*] --> Inicio
+Inicio --> Admin : CU00 / sesión de administrador
+Admin --> Auditoria : Abrir / contrato local disponible
+Auditoria --> Admin : Volver / invalidar y limpiar
+Auditoria --> Inicio : Cerrar sesión / invalidar y limpiar
+Admin --> Inicio : Cerrar sesión por CU00
+note right of Denegada
+  Conserva sesión común.
+  Volver y reentrar inicia otra consulta.
+end note
+@enduml
+
+@startuml CU19-cliente-consulta
+title CU19 cliente · Vinculación, consulta y descarte
+actor Administrador
+participant "CU00 / ControladorAutenticacion" as Auth
+participant NavegadorAplicacion as Nav
+participant ControladorAuditoria as Ctrl
+participant VistaAuditoria as UI
+participant "SwingWorker (hilo de trabajo)" as Worker
+participant "Servidor / GestionAuditoria" as Serv
+Administrador -> Auth : iniciar sesión
+Auth -> Serv : abrir sesión mediante GestionSesiones común
+Serv --> Auth : referencia emitida y rol
+alt Administrador y proveedores disponibles
+  Auth -> Auth : vincular CU18 y/o CU19 con la misma referencia
+  alt Vinculación correcta
+    Auth -> Auth : publicar Acceso
+  else Excepción o contrato nulo
+    Auth -> Serv : cerrar referencia recién emitida
+    Auth -> Auth : finalizar sin acceso parcial
+  end
+end
+Administrador -> Nav : abrir CU19 con acceso local disponible
+Nav -> Ctrl : activar() en EDT
+Ctrl -> Auth : sesión actual y auditoriaDe(sesión)
+Ctrl -> UI : limpiar y mostrar carga
+Ctrl -> Worker : guardar worker y ejecutar
+Worker -> Serv : consultarEventos() fuera del EDT
+Serv -> Serv : autorizar, leer instantánea, anexar y entregar
+opt Volver, cierre o cambio de sesión durante la consulta
+  Nav -> Ctrl : desactivar() en EDT
+  Ctrl -> UI : invalidar generación y limpiar
+end
+Serv --> Worker : instantánea o error
+Worker --> Ctrl : done() en EDT
+alt Sesión, contrato, generación y worker vigentes
+  alt Éxito
+    Ctrl -> UI : filas en orden o lista vacía
+  else ACCESO_DENEGADO
+    Ctrl -> UI : vaciar, aviso fijo y bloquear Actualizar
+  else Otro error
+    Ctrl -> UI : vaciar, aviso fijo y habilitar Actualizar
+  end
+else Finalización obsoleta
+  Ctrl -> Ctrl : descartar resultado y error
+end
+note over Ctrl, Worker
+  Actualizar usa la misma consulta si la activación
+  sigue vigente y no hay worker o bloqueo.
+  Cancelar localmente no detiene necesariamente el servidor.
+end note
+@enduml
