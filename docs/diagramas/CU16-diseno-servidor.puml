@@ -1,0 +1,66 @@
+
+@startuml CU16_Diseno_Servidor
+
+title CU16 - Diseño del servidor
+
+package "contratos" {
+    interface GestionInformesOperativos
+
+    class FiltroInformeOperativoDto
+    class InformeOperativoDto
+    class ResumenOcupacionAgendaDto
+    class DetalleOcupacionMedicoDto
+    class ResumenTiemposEsperaDto
+    class DetalleEsperaPrioridadDto
+    class ResumenCancelacionesDto
+    class DetalleCancelacionTipoPruebaDto
+}
+
+package "servidor" {
+
+    package "controlador" {
+        class GestionInformesOperativosAdaptador
+    }
+
+    package "servicio" {
+        class ServicioInformesOperativos
+    }
+
+    package "persistencia" {
+        class RepositorioAgendasMedicos
+        class RepositorioCitas
+        class RepositorioSolicitudesEnMemoria
+        class RepositorioPruebasRealizadas
+    }
+
+    package "servicio" {
+        class ComposicionSeguridad
+        class PoliticaAutorizacion
+        class RutaProtegida
+    }
+}
+
+GestionInformesOperativosAdaptador ..|> GestionInformesOperativos
+GestionInformesOperativosAdaptador --> ServicioInformesOperativos
+
+ServicioInformesOperativos --> RepositorioAgendasMedicos
+ServicioInformesOperativos --> RepositorioCitas
+ServicioInformesOperativos --> RepositorioSolicitudesEnMemoria
+ServicioInformesOperativos --> RepositorioPruebasRealizadas
+
+ServicioInformesOperativos ..> FiltroInformeOperativoDto
+ServicioInformesOperativos ..> InformeOperativoDto
+
+InformeOperativoDto *-- ResumenOcupacionAgendaDto
+ResumenOcupacionAgendaDto *-- DetalleOcupacionMedicoDto
+
+InformeOperativoDto *-- ResumenTiemposEsperaDto
+ResumenTiemposEsperaDto *-- DetalleEsperaPrioridadDto
+
+InformeOperativoDto *-- ResumenCancelacionesDto
+ResumenCancelacionesDto *-- DetalleCancelacionTipoPruebaDto
+
+ComposicionSeguridad --> PoliticaAutorizacion
+PoliticaAutorizacion --> RutaProtegida
+
+@enduml
