@@ -14,6 +14,7 @@ import es.uclm.esi.iso2.contratos.GestionAgendas;
 import es.uclm.esi.iso2.contratos.GestionAuditoria;
 import es.uclm.esi.iso2.contratos.GestionCitasAdministrativas;
 import es.uclm.esi.iso2.contratos.GestionInformesImagenes;
+import es.uclm.esi.iso2.contratos.GestionInformesOperativos;
 import es.uclm.esi.iso2.contratos.GestionListasEspera;
 import es.uclm.esi.iso2.contratos.GestionPacientes;
 import es.uclm.esi.iso2.contratos.GestionRealizacionPruebas;
@@ -57,6 +58,7 @@ import es.uclm.esi.iso2.servicio.GestionCitasAdministrativoImpl;
 import es.uclm.esi.iso2.servicio.GestionCitasPacienteService;
 import es.uclm.esi.iso2.servicio.GestionPacientesAdministrativoImpl;
 import es.uclm.esi.iso2.servicio.ServicioInformesImagenes;
+import es.uclm.esi.iso2.servicio.ServicioInformesOperativos;
 import es.uclm.esi.iso2.servicio.OperacionesCitas;
 import es.uclm.esi.iso2.servicio.ProgramadorSeguimientoPeriodico;
 import es.uclm.esi.iso2.servicio.RegistradorAuditoria;
@@ -79,6 +81,14 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
     public static ComposicionCitasAdministrativas enMemoria(
             IdentidadMedico identidadMedico, Predicate<String> catalogoTiposPrueba) {
         return crearFlujo(identidadMedico, catalogoTiposPrueba).administrativa();
+    }
+
+    public static ConInformesOperativos enMemoriaConInformesOperativos(IdentidadMedico identidadMedico,
+            Predicate<String> catalogoTiposPrueba, ProveedorSSO proveedor, SemillaSeguridad semilla) {
+        var flujo = crearFlujo(identidadMedico, catalogoTiposPrueba);
+        var informes = new ServicioInformesOperativos(flujo.operaciones(), flujo.realizaciones());
+        return ComposicionSeguridad.ensamblarConInformesOperativos(proveedor, semilla, flujo.paciente(), informes,
+                (seguridad, sesiones) -> new ConInformesOperativos(flujo, seguridad, sesiones));
     }
 
     /** Ensamblaje de servidor de los contratos de citación y de sesión en una JVM. */
@@ -274,6 +284,43 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
             ServicioListasEspera listasEspera, RepositorioSolicitudesEnMemoria repositorioSolicitudes,
             ServicioSolicitudesMedico servicioSolicitudes, GestionAgendasMedicosImpl servicioAgendas,
             OperacionesCitas operaciones, RepositorioPruebasRealizadas realizaciones) {
+    }
+
+    public static final class ConInformesOperativos {
+        private final Flujo flujo;
+        private final ComposicionSeguridad seguridad;
+        private final ServicioSesiones sesiones;
+
+        private ConInformesOperativos(Flujo flujo, ComposicionSeguridad seguridad, ServicioSesiones sesiones) {
+            this.flujo = flujo;
+            this.seguridad = seguridad;
+            this.sesiones = sesiones;
+        }
+
+        public ComposicionCitasAdministrativas administrativa() {
+            return flujo.administrativa();
+        }
+
+        public GestionSesiones sesiones() {
+            return seguridad.sesiones();
+        }
+
+        public CitasPaciente citasPaciente(String referencia) {
+            return seguridad.citasPaciente(referencia);
+        }
+
+        public GestionRolesPermisos rolesPermisos(String referencia) {
+            return seguridad.rolesPermisos(referencia);
+        }
+
+        public ConRealizacionPruebas conRealizacionPruebas(ResolutorIdentidadRealizacion resolutor,
+                CatalogoTiposPrueba catalogo, Clock relojClinico) {
+            return new ConRealizacionPruebas(flujo, sesiones, resolutor, catalogo, relojClinico);
+        }
+
+        public GestionInformesOperativos informesOperativos(String referencia) {
+            return seguridad.informesOperativos(referencia);
+        }
     }
 
     public static final class ConCitasPaciente {
