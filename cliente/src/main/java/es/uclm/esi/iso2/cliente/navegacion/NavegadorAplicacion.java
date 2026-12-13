@@ -15,6 +15,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
 import es.uclm.esi.iso2.cliente.vista.VistaGestionListasEspera;
+import es.uclm.esi.iso2.cliente.vista.VistaInformesOperativos;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
 import es.uclm.esi.iso2.cliente.vista.VistaSeguimientoPeriodico;
 import es.uclm.esi.iso2.contratos.Rol;
@@ -28,6 +29,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_GESTION_AGENDAS = "gestion-agendas";
     private static final String TARJETA_GESTION_CITAS = "gestion-citas";
     private static final String TARJETA_GESTION_LISTAS_ESPERA = "gestion-listas-espera";
+    private static final String TARJETA_INFORMES_OPERATIVOS = "informes-operativos";
     private static final String TARJETA_CITAS_PACIENTE = "citas-paciente";
     private static final String TARJETA_NOTIFICACIONES_PACIENTE = "notificaciones-paciente";
     private static final String TARJETA_SEGUIMIENTOS_PACIENTE = "seguimientos-paciente";
@@ -60,6 +62,8 @@ public class NavegadorAplicacion {
     private Runnable alSalirGestionCitas;
     private Runnable alSalirGestionListasEspera;
     private Runnable actualizarOpcionListasEspera;
+    private Runnable alSalirInformesOperativos;
+    private Runnable actualizarOpcionInformesOperativos;
     private Runnable alSalirCitasPaciente;
     private Runnable alSalirNotificacionesPaciente;
     private Runnable actualizarOpcionNotificaciones;
@@ -477,6 +481,46 @@ public class NavegadorAplicacion {
         panelPrincipal.add(vista, TARJETA_GESTION_LISTAS_ESPERA);
     }
 
+    /** Registra en el EDT la pantalla CU16 y sus acciones de entrada y salida. */
+    public void registrarInformesOperativos(VistaInformesOperativos vista, BooleanSupplier disponible,
+            Runnable alEntrar, Runnable alSalir) {
+        if (alSalirInformesOperativos != null) {
+            throw new IllegalStateException("Los informes operativos ya están registrados");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(disponible);
+        Objects.requireNonNull(alEntrar);
+        alSalirInformesOperativos = Objects.requireNonNull(alSalir);
+
+        String tarjetaAdministrativa = tarjetasPorRol.get(Rol.ADMINISTRATIVO);
+        BooleanSupplier entradaDisponible = () -> tarjetaAdministrativa.equals(tarjetaActual)
+                && disponible.getAsBoolean();
+        JButton informes = new JButton("Generar informes operativos");
+        informes.addActionListener(evento -> {
+            if (entradaDisponible.getAsBoolean()) {
+                mostrarTarjeta(TARJETA_INFORMES_OPERATIVOS);
+                alEntrar.run();
+            }
+        });
+        JPanel filaInformes = new JPanel();
+        filaInformes.setOpaque(false);
+        filaInformes.add(informes);
+        JPanel accionesConInformes = new JPanel(new BorderLayout());
+        accionesConInformes.setOpaque(false);
+        accionesConInformes.add(accionesAdministrativo, BorderLayout.NORTH);
+        accionesConInformes.add(filaInformes, BorderLayout.SOUTH);
+        areaAdministrativa.add(accionesConInformes, BorderLayout.SOUTH);
+        panelPrincipal.add(vista, TARJETA_INFORMES_OPERATIVOS);
+        actualizarOpcionInformesOperativos = () -> filaInformes.setVisible(entradaDisponible.getAsBoolean());
+        actualizarOpcionInformesOperativos.run();
+    }
+
+    public void volverDeInformesOperativos() {
+        if (TARJETA_INFORMES_OPERATIVOS.equals(tarjetaActual)) {
+            mostrarVistaSegunRol(Rol.ADMINISTRATIVO);
+        }
+    }
+
     /** Registra en el EDT la pantalla CU17 y sus acciones de entrada y salida. */
     public void registrarConfiguracionParametros(JPanel vista, BooleanSupplier accesoAdministrador,
             Runnable alEntrar, Runnable alSalir) {
@@ -848,6 +892,10 @@ public class NavegadorAplicacion {
                 && !TARJETA_GESTION_LISTAS_ESPERA.equals(nombreTarjeta)) {
             alSalirGestionListasEspera.run();
         }
+        if (TARJETA_INFORMES_OPERATIVOS.equals(tarjetaActual)
+                && !TARJETA_INFORMES_OPERATIVOS.equals(nombreTarjeta)) {
+            alSalirInformesOperativos.run();
+        }
         if (TARJETA_CONFIGURACION_PARAMETROS.equals(tarjetaActual)
                 && !TARJETA_CONFIGURACION_PARAMETROS.equals(nombreTarjeta)) {
             alSalirConfiguracionParametros.run();
@@ -872,6 +920,9 @@ public class NavegadorAplicacion {
         }
         if (actualizarOpcionListasEspera != null) {
             actualizarOpcionListasEspera.run();
+        }
+        if (actualizarOpcionInformesOperativos != null) {
+            actualizarOpcionInformesOperativos.run();
         }
         if (actualizarOpcionSeguimiento != null) {
             actualizarOpcionSeguimiento.run();

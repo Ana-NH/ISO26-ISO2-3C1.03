@@ -19,6 +19,7 @@ import es.uclm.esi.iso2.contratos.ConsultaSolicitudesAgendas;
 import es.uclm.esi.iso2.contratos.GestionListasEspera;
 import es.uclm.esi.iso2.contratos.GestionRealizacionPruebas;
 import es.uclm.esi.iso2.contratos.GestionInformesImagenes;
+import es.uclm.esi.iso2.contratos.GestionInformesOperativos;
 import es.uclm.esi.iso2.contratos.GestionSeguimientoPeriodico;
 import es.uclm.esi.iso2.contratos.GestionRolesPermisos;
 import es.uclm.esi.iso2.contratos.GestionAuditoria;
@@ -43,6 +44,7 @@ public class ControladorAutenticacion {
     private final Function<String, CitasPaciente> vincularCitas;
     private final Function<String, GestionRolesPermisos> vincularRolesPermisos;
     private final Function<String, GestionAuditoria> vincularAuditoria;
+    private final Function<String, GestionInformesOperativos> vincularInformesOperativos;
     private final Function<String, GestionListasEspera> vincularListasEspera;
     private final Function<String, GestionSeguimientoPeriodico> vincularSeguimiento;
     private final Function<String, GestionRealizacionPruebas> vincularRealizacion;
@@ -192,10 +194,28 @@ public class ControladorAutenticacion {
             Function<String, GestionRolesPermisos> vincularRolesPermisos,
             Function<String, GestionAuditoria> vincularAuditoria,
             VistaInicioSesion vista, NavegadorAplicacion navegador) {
+        this(sesiones, vincularCitas, vincularListasEspera, vincularSeguimiento, vincularRealizacion,
+                vincularInformes, vincularConsulta, vincularNotificaciones, vincularConsultaSeguimiento,
+                vincularIncidenciasEncuestas, vincularRolesPermisos, vincularAuditoria, null, vista, navegador);
+    }
+
+    public ControladorAutenticacion(GestionSesiones sesiones, Function<String, CitasPaciente> vincularCitas,
+            Function<String, GestionListasEspera> vincularListasEspera,
+            Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+            Function<String, GestionRealizacionPruebas> vincularRealizacion,
+            Function<String, GestionInformesImagenes> vincularInformes,
+            Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+            Function<String, NotificacionesPaciente> vincularNotificaciones,
+            Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
+            Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas,
+            Function<String, GestionRolesPermisos> vincularRolesPermisos,
+            Function<String, GestionAuditoria> vincularAuditoria,
+            Function<String, GestionInformesOperativos> vincularInformesOperativos,
+            VistaInicioSesion vista, NavegadorAplicacion navegador) {
         this(null, Objects.requireNonNull(sesiones), vincularCitas, vincularListasEspera,
                 vincularSeguimiento, vincularRealizacion, vincularInformes, vincularConsulta,
                 vincularNotificaciones, vincularConsultaSeguimiento, vincularIncidenciasEncuestas,
-                vincularRolesPermisos, vincularAuditoria, vista, navegador);
+                vincularRolesPermisos, vincularAuditoria, vincularInformesOperativos, vista, navegador);
     }
 
     private ControladorAutenticacion(AutenticacionSSO autenticacion, GestionSesiones sesiones,
@@ -210,7 +230,7 @@ public class ControladorAutenticacion {
             VistaInicioSesion vista, NavegadorAplicacion navegador) {
         this(autenticacion, sesiones, vincularCitas, vincularListasEspera,
                 vincularSeguimiento, vincularRealizacion, vincularInformes, vincularConsulta,
-                vincularNotificaciones, vincularConsultaSeguimiento, null, null, vista, navegador);
+                vincularNotificaciones, vincularConsultaSeguimiento, null, null, null, null, vista, navegador);
     }
 
     private ControladorAutenticacion(AutenticacionSSO autenticacion, GestionSesiones sesiones,
@@ -227,7 +247,8 @@ public class ControladorAutenticacion {
             VistaInicioSesion vista, NavegadorAplicacion navegador) {
         this(autenticacion, sesiones, vincularCitas, vincularListasEspera, vincularSeguimiento,
                 vincularRealizacion, vincularInformes, vincularConsulta, vincularNotificaciones,
-                vincularConsultaSeguimiento, vincularIncidenciasEncuestas, vincularRolesPermisos, null, vista, navegador);
+                vincularConsultaSeguimiento, vincularIncidenciasEncuestas, vincularRolesPermisos, null, null,
+                vista, navegador);
     }
 
     private ControladorAutenticacion(AutenticacionSSO autenticacion, GestionSesiones sesiones,
@@ -242,12 +263,14 @@ public class ControladorAutenticacion {
             Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas,
             Function<String, GestionRolesPermisos> vincularRolesPermisos,
             Function<String, GestionAuditoria> vincularAuditoria,
+            Function<String, GestionInformesOperativos> vincularInformesOperativos,
             VistaInicioSesion vista, NavegadorAplicacion navegador) {
         this.autenticacion = autenticacion;
         this.sesiones = sesiones;
         this.vincularCitas = vincularCitas;
         this.vincularRolesPermisos = vincularRolesPermisos;
         this.vincularAuditoria = vincularAuditoria;
+        this.vincularInformesOperativos = vincularInformesOperativos;
         this.vincularListasEspera = vincularListasEspera;
         this.vincularSeguimiento = vincularSeguimiento;
         this.vincularRealizacion = vincularRealizacion;
@@ -284,6 +307,11 @@ public class ControladorAutenticacion {
     public Optional<GestionAuditoria> auditoriaDe(SesionUsuario usuario) {
         return acceso != null && acceso.usuario() == usuario
                 ? Optional.ofNullable(acceso.auditoria()) : Optional.empty();
+    }
+
+    public Optional<GestionInformesOperativos> informesOperativosDe(SesionUsuario usuario) {
+        return acceso != null && acceso.usuario() == usuario
+                ? Optional.ofNullable(acceso.informesOperativos()) : Optional.empty();
     }
 
     public Optional<CitasPaciente> citasDe(SesionUsuario usuario) {
@@ -508,7 +536,8 @@ public class ControladorAutenticacion {
         if (sesiones == null) {
             Rol rol = autenticacion.autenticar(dni, contrasena);
             return rol == null ? null : new Acceso(
-                    new SesionUsuario(rol), null, null, null, null, null, null, null, null, null, null, null, null);
+                    new SesionUsuario(rol), null, null, null, null, null, null, null, null, null, null, null, null,
+                    null);
         }
         var emitida = sesiones.abrirSesion(dni, contrasena).orElse(null);
         if (emitida == null) {
@@ -542,10 +571,13 @@ public class ControladorAutenticacion {
                     ? Objects.requireNonNull(vincularRolesPermisos.apply(emitida.referencia())) : null;
             GestionAuditoria auditoria = emitida.rol() == Rol.ADMINISTRADOR && vincularAuditoria != null
                     ? Objects.requireNonNull(vincularAuditoria.apply(emitida.referencia())) : null;
+            GestionInformesOperativos informesOperativos =
+                    emitida.rol() == Rol.ADMINISTRATIVO && vincularInformesOperativos != null
+                            ? Objects.requireNonNull(vincularInformesOperativos.apply(emitida.referencia())) : null;
             return new Acceso(new SesionUsuario(emitida.rol()),
                     emitida.referencia(), citas, listasEspera,
                     seguimiento, realizacion, informes, consulta, notificaciones, consultaSeguimiento,
-                    incidenciasEncuestas, rolesPermisos, auditoria);
+                    incidenciasEncuestas, rolesPermisos, auditoria, informesOperativos);
         } catch (RuntimeException fallo) {
             try {
                 sesiones.cerrarSesion(emitida.referencia());
@@ -650,7 +682,7 @@ public class ControladorAutenticacion {
             ConsultaSolicitudesAgendas consulta, NotificacionesPaciente notificaciones,
             ConsultaSeguimientoPaciente consultaSeguimiento,
             IncidenciasEncuestasPaciente incidenciasEncuestas, GestionRolesPermisos rolesPermisos,
-            GestionAuditoria auditoria) { }
+            GestionAuditoria auditoria, GestionInformesOperativos informesOperativos) { }
 
     private static final class RevocacionFallida extends RuntimeException { }
 }
