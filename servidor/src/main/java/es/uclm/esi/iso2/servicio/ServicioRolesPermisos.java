@@ -74,7 +74,10 @@ final class ServicioRolesPermisos {
         catalogo = enlazarConsulta(RutaProtegida.CONSULTAR_CATALOGO,
                 (privilegios, nada) -> Arrays.stream(PermisoFuncional.values())
                         .sorted(Comparator.comparing(PermisoFuncional::name))
-                        .map(permiso -> PoliticaAutorizacion.describir(permiso, despacho.cobertura())).toList());
+                        .map(permiso -> PoliticaAutorizacion.describir(permiso, despacho.cobertura()))
+                        .filter(permiso -> permiso.permiso() != PermisoFuncional.CU16_GENERAR_INFORMES
+                                || permiso.aplicado())
+                        .toList());
         permisosRol = enlazarConsulta(RutaProtegida.CONSULTAR_PERMISOS_ROL, (privilegios, rol) -> {
             if (rol == null) {
                 throw new ErrorRolesPermisos(ENTRADA_INVALIDA);

@@ -8,7 +8,7 @@ import java.util.Set;
 import es.uclm.esi.iso2.Cita;
 import es.uclm.esi.iso2.EstadoCita;
 
-/** Almacén en memoria de citas e histórico de cancelaciones. */
+/** Almacén en memoria que conserva las citas canceladas. */
 public class RepositorioCitas {
 
     private final Map<String, Cita> citas = new LinkedHashMap<>();
@@ -39,6 +39,10 @@ public class RepositorioCitas {
                         && cita.getEstado() != EstadoCita.CANCELADA)
                 .map(Cita::new)
                 .toList();
+    }
+
+    public synchronized List<Cita> listarCitas() {
+        return citas.values().stream().map(Cita::new).toList();
     }
 
     public synchronized void guardar(Cita cita) {

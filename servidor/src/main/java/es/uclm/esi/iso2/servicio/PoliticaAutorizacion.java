@@ -14,7 +14,8 @@ final class PoliticaAutorizacion {
             PermisoFuncional.CU18_CONSULTAR, PermisoFuncional.CU18_GESTIONAR);
 
     static Set<PermisoFuncional> permisosIniciales(Rol rol) {
-        return Arrays.stream(PermisoFuncional.values()).filter(permiso -> esElegible(rol, permiso))
+        return Arrays.stream(PermisoFuncional.values())
+                .filter(permiso -> permiso != PermisoFuncional.CU16_GENERAR_INFORMES && esElegible(rol, permiso))
                 .collect(Collectors.toUnmodifiableSet());
     }
 
@@ -33,7 +34,8 @@ final class PoliticaAutorizacion {
             case CU12_CONSULTAR_PACIENTES, CU12_GESTIONAR_PACIENTES,
                     CU13_CONSULTAR_CITACION, CU13_GESTIONAR_CITACION,
                     CU14_CONSULTAR_AGENDAS, CU14_GESTIONAR_AGENDAS,
-                    CU15_CONSULTAR_LISTA_ESPERA, CU15_GESTIONAR_LISTA_ESPERA -> Rol.ADMINISTRATIVO;
+                    CU15_CONSULTAR_LISTA_ESPERA, CU15_GESTIONAR_LISTA_ESPERA,
+                    CU16_GENERAR_INFORMES -> Rol.ADMINISTRATIVO;
             case CU17_CONSULTAR_PARAMETROS, CU17_GESTIONAR_PARAMETROS, CU18_CONSULTAR,
                     CU18_GESTIONAR, CU19_AUDITAR_ACCESOS, CU20_CONSULTAR_INTEGRACIONES, CU20_GESTIONAR_INTEGRACIONES ->
                     Rol.ADMINISTRADOR;
@@ -51,6 +53,7 @@ final class PoliticaAutorizacion {
             case CU18_GESTIONAR -> Set.of(RutaProtegida.CAMBIAR_ROL, RutaProtegida.CONCEDER_PERMISO,
                     RutaProtegida.RETIRAR_PERMISO);
             case CU19_AUDITAR_ACCESOS -> Set.of(RutaProtegida.CONSULTAR_AUDITORIA);
+            case CU16_GENERAR_INFORMES -> Set.of(RutaProtegida.GENERAR_INFORMES_OPERATIVOS);
             default -> Set.<RutaProtegida>of();
         };
         return !requeridas.isEmpty() && vinculadas.containsAll(requeridas)
