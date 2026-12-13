@@ -38,9 +38,10 @@ class ContratosCu18Test {
         firma("concederPermiso", ResultadoPermisosRolDto.class, null, Rol.class, PermisoFuncional.class, long.class);
         firma("retirarPermiso", ResultadoPermisosRolDto.class, null, Rol.class, PermisoFuncional.class, long.class);
         assertEquals(FixtureCu18.ROLES, List.of(Rol.values()));
-        assertEquals(27, PermisoFuncional.values().length);
         var esperados = FixtureCu18.PERMISOS.values().stream().flatMap(Set::stream).collect(Collectors.toSet());
         assertEquals(27, esperados.size());
+        assertTrue(esperados.add(PermisoFuncional.CU16_GENERAR_INFORMES));
+        assertEquals(28, PermisoFuncional.values().length);
         assertEquals(esperados, Set.of(PermisoFuncional.values()));
     }
 
