@@ -1,0 +1,226 @@
+@startuml CU21_Diseno_Cliente
+
+title CU21 / RF21 - Diseño del cliente
+
+legend
+  <<nuevo>> Elemento implementado para CU21
+  <<modificado>> Elemento existente ampliado para CU21
+  <<existente>> Elemento reutilizado del sistema
+endlegend
+
+package "es.uclm.esi.iso2.cliente.vista" {
+
+    class VistaEstadisticasGlobales <<nuevo>> {
+        -resumen: DefaultTableModel
+        -prioridades: DefaultTableModel
+        -tiposPrueba: DefaultTableModel
+        -estado: JLabel
+        -actualizar: JButton
+        -volver: JButton
+        -cerrarSesion: JButton
+        +alActualizar(accion: Runnable): void
+        +alVolver(accion: Runnable): void
+        +alCerrarSesion(accion: Runnable): void
+        +mostrarCarga(): void
+        +mostrarEstadisticas(estadisticas: EstadisticasGlobalesDto): void
+        +mostrarError(): void
+        +mostrarAccesoDenegado(): void
+        +limpiar(): void
+    }
+
+    class VistaInicioSesion <<existente>>
+}
+
+package "es.uclm.esi.iso2.cliente.controlador" {
+
+    class ControladorEstadisticasGlobales <<nuevo>> {
+        -vista: VistaEstadisticasGlobales
+        -sesionActual: Supplier
+        -estadisticasDe: Function
+        -acceso: Acceso
+        -bloqueadoPorDenegacion: boolean
+        -enCurso: SwingWorker
+        +disponible(): boolean
+        +activar(): void
+        +desactivar(): void
+        -obtenerAcceso(): Optional
+        -sigueVigente(esperado: Acceso): boolean
+        -actualizar(): void
+        -consultar(consultado: Acceso): void
+        -salir(accion: Runnable): void
+    }
+
+    class ControladorAutenticacion <<modificado>> {
+        -vincularEstadisticasGlobales: Function
+        +getSesionActual(): Optional
+        +estadisticasGlobalesDe(usuario: SesionUsuario): Optional
+        +cerrarSesion(): void
+    }
+}
+
+package "es.uclm.esi.iso2.cliente.modelo" {
+
+    class SesionUsuario <<existente>>
+}
+
+package "es.uclm.esi.iso2.cliente.navegacion" {
+
+    class NavegadorAplicacion <<modificado>> {
+        -TARJETA_ESTADISTICAS_GLOBALES: String
+        -alSalirEstadisticasGlobales: Runnable
+        -actualizarOpcionEstadisticasGlobales: Runnable
+        +registrarEstadisticasGlobales(vista, disponible, alEntrar, alSalir): void
+        +volverDeEstadisticasGlobales(): void
+    }
+}
+
+package "es.uclm.esi.iso2.cliente.configuracion" {
+
+    class AplicacionCliente <<modificado>> {
+        -vincularEstadisticasGlobales: Function
+        +{static} conEstadisticasGlobales(sesiones, vincularEstadisticasGlobales): AplicacionCliente
+        +iniciar(): void
+        ~crearNavegador(): NavegadorAplicacion
+    }
+}
+
+package "es.uclm.esi.iso2.contratos" {
+
+    interface GestionEstadisticasGlobales <<existente>> {
+        +generarEstadisticas(): EstadisticasGlobalesDto
+    }
+
+    class EstadisticasGlobalesDto <<existente>> {
+        +totalSolicitudes: long
+        +solicitudesPendientes: long
+        +solicitudesCitadas: long
+        +solicitudesRealizadas: long
+        +totalCitas: long
+        +citasCanceladas: long
+        +totalPruebasRealizadas: long
+        +huecosDisponibles: long
+        +huecosOcupados: long
+        +huecosBloqueados: long
+        +porcentajeOcupacion: double
+        +tasaCancelacion: double
+        +solicitudesPorPrioridad: Map
+        +pruebasPorTipo: Map
+    }
+
+    interface GestionSesiones <<existente>>
+
+    enum Rol <<existente>> {
+        ADMINISTRADOR
+    }
+}
+
+package "javax.swing" {
+
+    class JPanel <<existente>>
+    class SwingWorker <<existente>>
+}
+
+VistaEstadisticasGlobales --|> JPanel
+
+VistaEstadisticasGlobales ..> EstadisticasGlobalesDto : presenta
+
+ControladorEstadisticasGlobales --> VistaEstadisticasGlobales : actualiza
+
+ControladorEstadisticasGlobales ..> GestionEstadisticasGlobales : consulta
+
+ControladorEstadisticasGlobales ..> EstadisticasGlobalesDto : recibe
+
+ControladorEstadisticasGlobales ..> SesionUsuario : comprueba sesion
+
+ControladorEstadisticasGlobales ..> Rol : comprueba rol
+
+ControladorEstadisticasGlobales --> SwingWorker : consulta asincrona
+
+GestionEstadisticasGlobales ..> EstadisticasGlobalesDto : devuelve
+
+ControladorAutenticacion --> SesionUsuario : mantiene sesion
+
+ControladorAutenticacion ..> GestionSesiones : autentica y cierra sesion
+
+ControladorAutenticacion ..> GestionEstadisticasGlobales : vincula fachada
+
+ControladorAutenticacion --> VistaInicioSesion
+
+ControladorAutenticacion --> NavegadorAplicacion
+
+NavegadorAplicacion --> VistaEstadisticasGlobales : registra pantalla
+
+NavegadorAplicacion ..> Rol : controla entrada
+
+AplicacionCliente ..> VistaEstadisticasGlobales : crea
+
+AplicacionCliente ..> ControladorEstadisticasGlobales : crea
+
+AplicacionCliente ..> ControladorAutenticacion : configura
+
+AplicacionCliente ..> NavegadorAplicacion : ensambla
+
+AplicacionCliente ..> GestionEstadisticasGlobales : recibe contrato
+
+AplicacionCliente ..> GestionSesiones : recibe contrato
+
+note right of VistaEstadisticasGlobales
+    Presenta tres secciones:
+    - Resumen global.
+    - Solicitudes por prioridad.
+    - Pruebas realizadas por tipo.
+
+    Tablas de solo lectura.
+    Porcentajes con dos decimales.
+
+    Gestiona estados de carga,
+    ausencia de datos y errores.
+end note
+
+note bottom of ControladorEstadisticasGlobales
+    Ejecuta las consultas fuera del EDT
+    mediante SwingWorker.
+
+    Actualiza la interfaz en el EDT.
+
+    Cancela consultas al salir y
+    descarta respuestas obsoletas.
+
+    Limpia los datos al abandonar
+    la pantalla o cerrar sesion.
+end note
+
+note right of ControladorAutenticacion
+    Vincula la fachada de CU21
+    a la sesion del administrador.
+
+    La autorizacion efectiva del permiso
+    CU21_GENERAR_ESTADISTICAS_GLOBALES
+    se realiza en el servidor.
+end note
+
+note bottom of NavegadorAplicacion
+    La opcion Estadisticas globales
+    solo esta disponible para el
+    administrador con acceso vigente.
+
+    Permite volver al menu principal.
+end note
+
+note bottom of AplicacionCliente
+    Mantiene la arquitectura MVC.
+
+    Reutiliza la autenticacion
+    y la navegacion existentes.
+
+    No depende directamente de
+    las implementaciones del servidor.
+end note
+
+note right of GestionEstadisticasGlobales
+    Contrato compartido con el servidor.
+    Devuelve exclusivamente datos agregados.
+    No requiere parametros de entrada.
+end note
+
+@enduml

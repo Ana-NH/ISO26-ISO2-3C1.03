@@ -1,0 +1,258 @@
+' Reconstrucción retrospectiva de RF08 a partir del requisito,
+' los contratos y la implementación existente.
+
+@startuml CU08-AC1
+title CU08 · cliente · Clases de análisis BCE
+skinparam shadowing false
+footer RF08 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Médico" as A <<actor>>
+class "Área del médico" as N <<boundary>>
+class "Panel de solicitudes y agendas" as B <<boundary>>
+class "Coordinación de las consultas" as C <<control>>
+class "Acceso al servicio de consultas" as F <<boundary>>
+class "Servidor de consultas" as V <<actor>>
+
+class "Sesión de trabajo" as S <<entity>>
+
+class "Solicitud visible" as Q <<entity>> {
+    Identificador
+    Estado
+}
+
+class "Hueco disponible visible" as H <<entity>> {
+    Identificador
+    Médico
+    Fecha
+    Hora de inicio
+    Hora de fin
+    Estado
+}
+
+class "Estado de la consulta" as E <<entity>> {
+    Listado de solicitudes
+    Listado de huecos disponibles
+    Fecha introducida
+    Consulta en curso
+    Mensajes de estado
+}
+
+A --> N : accede a su área
+A --> B : solicita consultas e introduce fecha
+N --> C : comunica entrada y salida
+B --> C : comunica acciones
+C --> S : comprueba sesión vigente
+C --> F : solicita datos
+F --> V : comunica con el servidor
+C --> E : actualiza estado
+E --> Q : contiene solicitudes
+E --> H : contiene huecos disponibles
+C --> B : presenta resultados y mensajes
+
+note right of C
+    Impide consultas simultáneas.
+    Valida la fecha introducida.
+    Descarta resultados obsoletos.
+end note
+
+note bottom of F
+    La autorización definitiva
+    corresponde al servidor.
+end note
+
+@enduml
+
+
+@startuml CU08-AC2
+title CU08 · cliente · Entrada a la funcionalidad
+skinparam shadowing false
+footer RF08 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Médico" as A
+boundary "Área del médico" as N
+boundary "Panel de solicitudes y agendas" as B
+control "Coordinación de las consultas" as C
+entity "Sesión de trabajo" as S
+entity "Estado de la consulta" as E
+
+A -> N : Acceder al área médica
+N -> C : Activar funcionalidad de consulta
+C -> E : Invalidar contexto anterior y limpiar estado
+C -> B : Limpiar presentación
+C -> S : Comprobar rol y acceso al servicio
+
+alt Sesión médica y acceso disponibles
+    C -> E : Inicializar estado con la fecha actual
+    C -> B : Mostrar panel preparado para consultar
+else Sesión o acceso no disponibles
+    C -> C : Mantener funcionalidad inactiva
+end
+
+note over B,C
+    Las consultas se realizan bajo demanda.
+    La entrada no solicita datos al servidor.
+end note
+
+@enduml
+
+
+@startuml CU08-AC3
+title CU08 · cliente · Consulta del estado de solicitudes
+skinparam shadowing false
+footer RF08 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Médico" as A
+boundary "Panel de solicitudes y agendas" as B
+control "Coordinación de las consultas" as C
+entity "Sesión de trabajo" as S
+entity "Estado de la consulta" as E
+boundary "Acceso al servicio de consultas" as F
+
+A -> B : Pulsar Consultar solicitudes
+B -> C : Solicitar consulta de solicitudes
+C -> E : Comprobar disponibilidad de consulta
+
+alt Consulta no disponible
+    C -> C : No iniciar otra consulta
+else Consulta disponible
+    C -> S : Comprobar vigencia de sesión y acceso
+
+    alt Sesión o acceso no vigente
+        C -> E : Desactivar y limpiar estado
+        C -> B : Limpiar presentación
+    else Sesión y acceso vigentes
+        C -> E : Marcar consulta en curso
+        C -> B : Mostrar carga y deshabilitar consultas
+        C -> F : Solicitar solicitudes propias
+        F --> C : Resultado o error
+
+        alt Contexto de consulta invalidado
+            C -> C : Descartar respuesta
+        else Sesión o acceso no vigente
+            C -> E : Desactivar y limpiar estado
+            C -> B : Limpiar presentación
+        else Consulta correcta
+            C -> E : Instalar listado de solicitudes
+            C -> B : Mostrar solicitudes y estados
+            C -> B : Habilitar consultas
+        else Error de consulta
+            C -> E : Limpiar solicitudes y registrar error
+            C -> B : Mostrar mensaje de error
+            C -> B : Permitir nuevo intento
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU08-AC4
+title CU08 · cliente · Consulta de agendas disponibles
+skinparam shadowing false
+footer RF08 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Médico" as A
+boundary "Panel de solicitudes y agendas" as B
+control "Coordinación de las consultas" as C
+entity "Sesión de trabajo" as S
+entity "Estado de la consulta" as E
+boundary "Acceso al servicio de consultas" as F
+
+A -> B : Introducir fecha
+A -> B : Pulsar Consultar agenda
+B -> C : Solicitar consulta de agenda
+C -> E : Comprobar disponibilidad de consulta
+
+alt Consulta no disponible
+    C -> C : No iniciar otra consulta
+else Consulta disponible
+    C -> S : Comprobar vigencia de sesión y acceso
+
+    alt Sesión o acceso no vigente
+        C -> E : Desactivar y limpiar estado
+        C -> B : Limpiar presentación
+    else Sesión y acceso vigentes
+        C -> B : Obtener fecha introducida
+        B --> C : Fecha introducida
+        C -> E : Actualizar fecha de entrada
+        C -> C : Validar formato AAAA-MM-DD y fecha real
+
+        alt Fecha incorrecta
+            C -> E : Limpiar agenda y registrar error
+            C -> B : Solicitar una fecha válida
+        else Fecha correcta
+            C -> E : Marcar consulta en curso
+            C -> B : Mostrar carga y deshabilitar consultas
+            C -> F : Solicitar huecos disponibles para la fecha
+            F --> C : Resultado o error
+
+            alt Contexto de consulta invalidado
+                C -> C : Descartar respuesta
+            else Sesión o acceso no vigente
+                C -> E : Desactivar y limpiar estado
+                C -> B : Limpiar presentación
+            else Consulta correcta
+                C -> E : Instalar huecos para la fecha consultada
+                C -> B : Mostrar huecos disponibles
+                C -> B : Habilitar consultas
+            else Error de consulta
+                C -> E : Limpiar agenda y registrar error
+                C -> B : Mostrar mensaje de error
+                C -> B : Permitir nuevo intento
+            end
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU08-AC5
+title CU08 · cliente · Cambio de fecha y salida
+skinparam shadowing false
+footer RF08 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Médico" as A
+boundary "Panel de solicitudes y agendas" as B
+boundary "Navegación común" as N
+control "Coordinación de las consultas" as C
+entity "Sesión de trabajo" as S
+entity "Estado de la consulta" as E
+
+alt Modificar fecha
+    A -> B : Cambiar fecha introducida
+    B -> C : Comunicar cambio de fecha
+    C -> E : Comprobar disponibilidad
+
+    alt Cambio permitido
+        C -> S : Comprobar vigencia de sesión y acceso
+
+        alt Sesión y acceso vigentes
+            C -> E : Actualizar fecha de entrada
+            C -> B : Actualizar presentación
+        else Sesión o acceso no vigente
+            C -> E : Desactivar y limpiar estado
+            C -> B : Limpiar presentación
+        end
+    else Cambio no permitido
+        C -> C : No modificar el estado
+    end
+
+else Abandonar funcionalidad
+    A -> N : Salir de la pantalla
+    N -> C : Comunicar desactivación
+    C -> C : Invalidar contexto de consulta
+    C -> E : Limpiar estado
+    C -> B : Limpiar presentación
+
+    opt Llega una respuesta de una consulta anterior
+        C -> C : Descartar respuesta obsoleta
+    end
+end
+
+@enduml
