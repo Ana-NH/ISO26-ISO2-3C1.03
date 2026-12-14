@@ -1,0 +1,103 @@
+' Reconstrucción retrospectiva de RF16 a partir de la Issue #166, el contrato y las pruebas.
+
+@startuml CU16-AC1
+title CU16 · cliente · Clases de análisis BCE
+skinparam shadowing false
+footer RF16 · Modelo retrospectivo pendiente de revisión por la responsable del CU16
+hide empty members
+
+class "Administrativo" as A <<actor>>
+class "Área administrativa" as N <<boundary>>
+class "Panel de informes operativos" as B <<boundary>>
+class "Coordinación de la consulta" as C <<control>>
+class "Acceso al servicio de informes" as F <<boundary>>
+class "Servidor de informes" as S <<actor>>
+class "Sesión de trabajo" as X <<entity>>
+class "Resultado visible" as E <<entity>> {
+  Ocupación de agendas
+  Disponibilidad de fechas para medir esperas
+  Cancelaciones
+}
+
+A --> N : abre informes
+A --> B : actualiza o sale
+N --> C : solicita la entrada
+B --> C : comunica acciones
+C --> X : comprueba vigencia
+C --> F : solicita el informe
+F --> S
+C --> E : aplica el resultado vigente
+C --> B : entrega los datos que debe presentar
+@enduml
+
+@startuml CU16-AC2
+title CU16 · cliente · Entrada, consulta y actualización
+skinparam shadowing false
+footer RF16 · Modelo retrospectivo pendiente de revisión por la responsable del CU16
+autonumber
+
+actor "Administrativo" as A
+boundary "Área administrativa" as N
+boundary "Panel de informes operativos" as P
+control "Coordinación de la consulta" as C
+entity "Sesión de trabajo" as S
+boundary "Acceso al servicio de informes" as F
+entity "Resultado visible" as E
+
+A -> N : Abrir informes operativos
+N -> C : Comprobar si la opción está disponible
+C -> S : Comprobar rol y acceso al servicio
+alt Entrada no disponible
+  C --> N : Mantener la opción inaccesible
+else Entrada disponible
+  C --> N : Confirmar la disponibilidad
+  N -> C : Comunicar la entrada
+  C -> P : Preparar el panel visible
+  loop Consulta inicial y cada actualización habilitada
+    alt Entrada al panel
+      C -> C : Iniciar la consulta
+    else Actualizar
+      A -> P : Solicitar nuevos datos
+      P -> C : Consultar de nuevo
+    end
+    C -> P : Mostrar carga y deshabilitar Actualizar
+    C -> F : Solicitar el informe para el conjunto disponible
+    F --> C : Informe, denegación o fallo
+    alt La consulta ya se desvinculó por salida o nueva activación
+      C -> C : Descartar respuesta
+    else La consulta sigue vinculada pero se perdió o cambió el acceso
+      C -> C : Desactivar la consulta
+      C -> P : Limpiar el panel y deshabilitar Actualizar
+    else Informe recibido
+      C -> E : Sustituir los resultados visibles
+      C -> P : Mostrar las tres secciones y sus avisos de vacío
+    else Acceso denegado
+      C -> P : Limpiar resultados y bloquear Actualizar en esta activación
+    else Fallo técnico
+      C -> P : Limpiar resultados y permitir el reintento
+    end
+  end
+end
+@enduml
+
+@startuml CU16-AC3
+title CU16 · cliente · Volver o cerrar la sesión
+skinparam shadowing false
+footer RF16 · Modelo retrospectivo pendiente de revisión por la responsable del CU16
+autonumber
+
+actor "Administrativo" as A
+boundary "Panel de informes operativos" as P
+control "Coordinación de la consulta" as C
+boundary "Navegación común" as N
+
+A -> P : Pulsar Volver o Cerrar sesión
+P -> C : Comunicar la salida
+C -> C : Invalidar la consulta pendiente
+C -> P : Limpiar las tres secciones
+alt Volver
+  C -> N : Regresar al área administrativa con la misma sesión
+else Cerrar sesión
+  C -> N : Solicitar el cierre común de CU00
+end
+@enduml
