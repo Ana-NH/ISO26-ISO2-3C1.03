@@ -60,6 +60,25 @@
         <version>3.22.0</version>
       </plugin>
       <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-pmd-plugin</artifactId>
+        <version>3.26.0</version>
+        <configuration>
+          <includeTests>false</includeTests>
+          <minimumTokens>100</minimumTokens>
+          <skipPmdError>false</skipPmdError>
+        </configuration>
+        <executions>
+          <execution>
+            <id>cpd-informe</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>cpd</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
         <version>0.8.16</version>
@@ -84,12 +103,12 @@
                     <limit>
                       <counter>LINE</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.75</minimum>
+                      <minimum>0.80</minimum>
                     </limit>
                     <limit>
                       <counter>BRANCH</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.65</minimum>
+                      <minimum>0.80</minimum>
                     </limit>
                   </limits>
                 </rule>
