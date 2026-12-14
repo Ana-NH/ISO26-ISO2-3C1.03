@@ -44,6 +44,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_REALIZACION_PRUEBAS = "realizacion-pruebas";
     private static final String TARJETA_INFORMES_IMAGENES = "informes-imagenes";
     private static final String TARJETA_CONSULTA_SOLICITUDES_AGENDAS = "consulta-solicitudes-agendas";
+    private static final String TARJETA_ESTADISTICAS_MEDICO = "estadisticas-medico";
 
     private final CardLayout gestorTarjetas;
     private final JPanel panelPrincipal;
@@ -85,6 +86,8 @@ public class NavegadorAplicacion {
     private Runnable actualizarOpcionInformes;
     private Runnable alSalirConsulta;
     private Runnable actualizarOpcionConsulta;
+    private Runnable alSalirEstadisticasMedico;
+    private Runnable actualizarOpcionEstadisticasMedico;
 
     public NavegadorAplicacion(VistaInicioSesion vistaInicioSesion) {
         gestorTarjetas = new CardLayout();
@@ -691,6 +694,23 @@ public class NavegadorAplicacion {
         alSalirConsulta = alSalir;
     }
 
+    /** Registra en el EDT la pantalla CU11 y sus acciones de entrada y salida. */
+    public void registrarEstadisticasMedico(JPanel vista, BooleanSupplier accesoMedico,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirEstadisticasMedico != null) {
+            throw new IllegalStateException("Las estadísticas médicas ya están registradas");
+        }
+        Objects.requireNonNull(alSalir);
+        actualizarOpcionEstadisticasMedico = registrarTarjetaMedica(
+                TARJETA_ESTADISTICAS_MEDICO,
+                "Consultar estadísticas",
+                vista,
+                accesoMedico,
+                alEntrar,
+                cerrarSesion);
+        alSalirEstadisticasMedico = alSalir;
+    }
+
     private Runnable registrarTarjetaMedica(String nombreTarjeta, String etiqueta, JPanel vista,
             BooleanSupplier accesoMedico, Runnable alEntrar, Runnable cerrarSesion) {
         Objects.requireNonNull(vista);
@@ -878,6 +898,10 @@ public class NavegadorAplicacion {
                 && !TARJETA_CONSULTA_SOLICITUDES_AGENDAS.equals(nombreTarjeta)) {
             alSalirConsulta.run();
         }
+        if (TARJETA_ESTADISTICAS_MEDICO.equals(tarjetaActual)
+                && !TARJETA_ESTADISTICAS_MEDICO.equals(nombreTarjeta)) {
+            alSalirEstadisticasMedico.run();
+        }
         if (TARJETA_GESTION_PACIENTES.equals(tarjetaActual) && !TARJETA_GESTION_PACIENTES.equals(nombreTarjeta)) {
             alSalirGestionPacientes.run();
         }
@@ -935,6 +959,9 @@ public class NavegadorAplicacion {
         }
         if (actualizarOpcionConsulta != null) {
             actualizarOpcionConsulta.run();
+        }
+        if (actualizarOpcionEstadisticasMedico != null) {
+            actualizarOpcionEstadisticasMedico.run();
         }
     }
 
