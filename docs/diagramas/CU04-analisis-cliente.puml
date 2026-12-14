@@ -1,0 +1,214 @@
+' Reconstrucción retrospectiva de RF04 a partir del requisito,
+' los contratos y los diagramas de diseño existentes.
+
+@startuml CU04-AC1
+title CU04 · cliente · Clases de análisis BCE
+skinparam shadowing false
+footer RF04 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Paciente" as A <<actor>>
+class "Área del paciente" as N <<boundary>>
+class "Panel de incidencias y encuestas" as B <<boundary>>
+class "Coordinación de incidencias y encuestas" as C <<control>>
+class "Acceso al servicio de incidencias y encuestas" as F <<boundary>>
+class "Servidor de incidencias y encuestas" as V <<actor>>
+
+class "Sesión de trabajo" as S <<entity>>
+
+class "Incidencia visible" as I <<entity>> {
+    Identificador
+    Descripción
+    Fecha de registro
+    Estado
+}
+
+class "Encuesta visible" as E <<entity>> {
+    Identificador
+    Puntuación
+    Comentario
+    Fecha de envío
+}
+
+class "Estado de la interacción" as T <<entity>> {
+    Listado de incidencias
+    Listado de encuestas
+    Fase de la operación
+}
+
+A --> N : accede a la funcionalidad
+A --> B : introduce datos y consulta registros
+N --> C : solicita la entrada
+B --> C : comunica acciones
+C --> S : comprueba vigencia
+C --> F : solicita operaciones
+F --> V : comunica con el servidor
+C --> T : actualiza el estado
+T --> I : contiene incidencias
+T --> E : contiene encuestas
+C --> B : presenta resultados y mensajes
+
+note right of C
+    Coordina las consultas y registros.
+    Evita operaciones simultáneas.
+    Descarta resultados obsoletos.
+end note
+
+@enduml
+
+
+@startuml CU04-AC2
+title CU04 · cliente · Entrada y consulta de registros
+skinparam shadowing false
+footer RF04 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Paciente" as A
+boundary "Área del paciente" as N
+boundary "Panel de incidencias y encuestas" as B
+control "Coordinación de la consulta" as C
+entity "Sesión de trabajo" as S
+boundary "Acceso al servicio" as F
+entity "Estado de la interacción" as E
+
+A -> N : Abrir incidencias y encuestas
+N -> C : Solicitar entrada
+C -> S : Comprobar sesión y acceso al servicio
+
+alt Entrada no disponible
+    C --> N : Impedir acceso
+else Entrada disponible
+    C -> B : Preparar panel
+    opt Existe una operación pendiente de la misma sesión
+    C -> B : Mostrar mensaje de espera
+    C -> C : Esperar finalización y reanudar consulta
+end
+
+    loop Consulta inicial y actualizaciones habilitadas
+        alt Consulta inicial
+            C -> C : Iniciar consulta
+        else Actualización
+            A -> B : Pulsar Actualizar
+            B -> C : Solicitar actualización
+        end
+
+        C -> B : Mostrar carga y deshabilitar controles
+        C -> F : Consultar incidencias
+        F --> C : Incidencias o fallo
+
+        opt Consulta vigente y primera lectura correcta
+            C -> F : Consultar encuestas
+            F --> C : Encuestas o fallo
+        end
+
+        alt Acceso denegado en la misma sesión
+            C -> E : Invalidar estado de acceso
+            C -> B : Limpiar panel
+            C -> C : Comunicar fin del acceso autenticado
+        else Sesión o activación no vigente
+            C -> C : Descartar respuesta
+        else Consulta correcta
+            C -> E : Actualizar listados
+            C -> B : Presentar incidencias y encuestas
+            C -> B : Habilitar controles correspondientes
+        else Fallo técnico
+            C -> B : Mostrar mensaje de error
+            C -> B : Permitir actualización cuando proceda
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU04-AC3
+title CU04 · cliente · Registro de incidencias y encuestas
+skinparam shadowing false
+footer RF04 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Paciente" as A
+boundary "Panel de incidencias y encuestas" as B
+control "Coordinación del registro" as C
+entity "Sesión de trabajo" as S
+boundary "Acceso al servicio" as F
+entity "Estado de la interacción" as E
+
+alt Registrar incidencia
+    A -> B : Introducir descripción
+    A -> B : Pulsar Registrar incidencia
+    B -> C : Solicitar registro de incidencia
+else Registrar encuesta
+    A -> B : Seleccionar puntuación e introducir comentario
+    A -> B : Pulsar Registrar encuesta
+    B -> C : Solicitar registro de encuesta
+end
+
+C -> S : Comprobar vigencia de la sesión
+C -> E : Comprobar disponibilidad y listados actualizados
+
+alt Operación no disponible
+    C -> C : Impedir nueva operación
+else Datos introducidos no válidos
+    C -> B : Mostrar error de validación local
+else Operación disponible y datos válidos
+    C -> B : Mostrar operación en curso
+    C -> B : Deshabilitar controles
+
+    alt Registro de incidencia
+        C -> F : Enviar descripción
+    else Registro de encuesta
+        C -> F : Enviar puntuación y comentario
+    end
+
+    F --> C : Registro confirmado o error
+
+    alt Acceso denegado en la misma sesión
+    C -> E : Invalidar estado de acceso
+    C -> B : Limpiar panel
+    C -> C : Comunicar fin del acceso autenticado
+else Activación o sesión no vigente
+        C -> C : Descartar respuesta
+    else Registro confirmado
+        C -> E : Incorporar registro obtenido
+        C -> B : Actualizar listado correspondiente
+        C -> B : Limpiar formulario correspondiente
+        C -> B : Mostrar confirmación
+        C -> B : Habilitar controles correspondientes
+    else Datos rechazados
+        C -> B : Mostrar error de validación
+        C -> B : Permitir corrección cuando proceda
+    else Fallo técnico
+    C -> E : Marcar listados como no actualizados
+    C -> B : Mostrar error
+    C -> B : Exigir actualización antes de registrar de nuevo
+    end
+end
+
+@enduml
+
+
+@startuml CU04-AC4
+title CU04 · cliente · Salida de la funcionalidad
+skinparam shadowing false
+footer RF04 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Paciente" as A
+boundary "Panel de incidencias y encuestas" as B
+control "Coordinación de incidencias y encuestas" as C
+entity "Estado de la interacción" as E
+boundary "Navegación común" as N
+
+A -> B : Pulsar Volver
+B -> C : Comunicar salida
+C -> C : Desvincular activación actual
+C -> E : Limpiar estado
+C -> B : Limpiar panel
+C -> N : Regresar al área del paciente
+
+opt Llega una respuesta de una activación anterior
+    C -> C : Descartar respuesta obsoleta
+end
+
+@enduml
