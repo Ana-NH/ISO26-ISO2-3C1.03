@@ -1,20 +1,23 @@
-@startuml
+@startuml CU00-DS1
 title CU00 - Diseño del servicio de autenticación SSO
 
-package "modelo" {
+skinparam shadowing false
+footer CU00 · Diseño histórico revisado retrospectivamente · Pendiente de revisión y aprobación humana
+
+package "contratos" {
     enum Rol {
         PACIENTE
         MEDICO
         ADMINISTRATIVO
         ADMINISTRADOR
     }
-}
 
-package "servicio" {
     interface AutenticacionSSO {
         +autenticar(dni: String, contrasena: String): Rol
     }
+}
 
+package "servicio" {
     class AutenticacionSSOService {
         -proveedorSSO: ProveedorSSO
         +AutenticacionSSOService(proveedorSSO: ProveedorSSO)
@@ -34,11 +37,59 @@ package "Pruebas" {
 }
 
 AutenticacionSSOService ..|> AutenticacionSSO
-AutenticacionSSOService --> ProveedorSSO : delega
+AutenticacionSSOService --> "1" ProveedorSSO : delega
 ProveedorSSOMock ..|> ProveedorSSO
 AutenticacionSSO ..> Rol
 ProveedorSSO ..> Rol
 AutenticacionSSOServiceTest ..> AutenticacionSSOService : prueba
 AutenticacionSSOServiceTest ..> ProveedorSSOMock : utiliza
 
-@endumlS
+@enduml
+
+@startuml CU00-DS2
+title RF00 · DS2 · Autenticación mediante el contrato compartido
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+footer CU00 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación humana
+participant "Consumidor de\nAutenticacionSSO" as C
+participant "servicio : AutenticacionSSOService" as A
+participant "proveedorSSO : ProveedorSSO" as P
+note over A,P
+  El constructor exige un proveedor no nulo (CP-27).
+  En la demo se inyecta ProveedorSSOMock.
+end note
+C -> A : autenticar(dni, contrasena)
+alt dni o contrasena nulo o isBlank()
+  A --> C : IllegalArgumentException
+  note right of A : Sin delegación (CP-01 a CP-15 y CP-28).
+else Ambos presentes
+  A -> P : autenticar(dni, contrasena)
+  note over A,P : Una llamada con las cadenas originales (CP-29).
+  alt Coincidencia (CP-16 a CP-19)
+    P --> A : rol : Rol
+    A --> C : rol
+  else Sin coincidencia (CP-20 a CP-26)
+    P --> A : null
+    A --> C : null
+  end
+end
+@enduml
+
+@startuml CU00-DS3
+title RF00 · DS3 · Excepción durante la delegación
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+footer CU00 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación humana
+participant "Consumidor de\nAutenticacionSSO" as C
+participant "servicio : AutenticacionSSOService" as A
+participant "proveedorSSO : ProveedorSSO" as P
+C -> A : autenticar(dni, contrasena)
+A -> P : autenticar(dni, contrasena)
+P --> A : RuntimeException
+A --> C : Se propaga la misma excepción
+note over C,P
+  Escenario de diseño derivado del código, con entrada válida.
+  El servicio no captura el fallo ni lo convierte en null.
+  No se presupone que ProveedorSSOMock produzca este error.
+end note
+@enduml

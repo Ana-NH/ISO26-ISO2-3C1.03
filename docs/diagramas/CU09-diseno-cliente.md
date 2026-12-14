@@ -113,3 +113,5 @@ La reconciliación de un alta incierta conserva una marca por sesión y prueba i
 `mvn -Djava.awt.headless=true clean verify` terminó con **BUILD SUCCESS** sobre `a958783`, con Maven 3.10.0 y Temurin 21.0.4. Surefire registró **823 pruebas en cliente** y **1421 en servidor**, incluidas 114 de CU09 servidor. Total **2244**, con cero fallos, errores u omisiones. Los controles JaCoCo de cliente y servidor se superaron. La ejecución corresponde a la línea base anterior a la implementación del cliente.
 
 PlantUML 1.2025.10 validó y renderizó ocho diagramas en SVG, incluido el boceto de la tarjeta médica. [Diagramas MVC, flujos, estados y boceto](CU09-diseno-cliente.puml) · [Diseño de pruebas del cliente](../pruebas/CU09-casos-prueba-cliente.md)
+
+[Análisis BCE y secuencias de RF09 · reconstrucción retrospectiva pendiente de revisión y aprobación](CU09-analisis-cliente.puml)

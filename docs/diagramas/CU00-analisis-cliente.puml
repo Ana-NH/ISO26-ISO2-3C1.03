@@ -1,0 +1,97 @@
+@startuml CU00-AC1
+title RF00 · AC1 · Análisis BCE del cliente
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+footer CU00 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación humana
+class "Usuario de cualquier perfil" as U <<actor>>
+class "Formulario de acceso" as F <<boundary>> {
+  Recoger datos y presentar avisos
+  Bloquear el envío durante la consulta
+}
+class "Control de acceso" as C <<control>> {
+  Validar presencia y coordinar el intento
+  Interpretar el resultado y elegir destino
+}
+class "Acceso al servidor" as B <<boundary>> {
+  Solicitar autenticación
+}
+class "Sesión local" as E <<entity>> {
+  Rol del usuario autenticado
+}
+class "Área del perfil" as A <<boundary>> {
+  Presentar el destino del rol
+}
+class "Servidor lógico" as S <<actor>>
+U --> F
+F --> C : solicitar acceso
+C --> B
+B --> S
+C --> "0..1" E : conserva
+C --> A : selecciona por rol
+A ..> U : presenta el área
+@enduml
+
+@startuml CU00-AC2
+title RF00 · AC2 · Inicio correcto y navegación
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+footer CU00 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación humana
+actor Usuario as U
+boundary "Formulario de acceso" as F
+control "Control de acceso" as C
+boundary "Acceso al servidor" as B
+actor "Servidor lógico" as S
+entity "Sesión local" as E
+boundary "Área del perfil" as A
+U -> F : Introducir datos y solicitar acceso
+F -> C : Enviar datos presentes
+C -> F : Limpiar contraseña, indicar espera y bloquear envío
+C -> B : Autenticar
+B -> S : Consultar identidad
+S --> B : Rol válido
+B --> C : Rol
+C -> E : Conservar el rol
+C -> A : Elegir área del perfil
+note over E,A
+  Paciente, médico, administrativo
+  o administrador.
+end note
+A --> U : Mostrar área
+C -> F : Retirar aviso y restablecer entrada
+@enduml
+
+@startuml CU00-AC3
+title RF00 · AC3 · Rechazo, error y reintento
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+footer CU00 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación humana
+actor Usuario as U
+boundary "Formulario de acceso" as F
+control "Control de acceso" as C
+boundary "Acceso al servidor" as B
+U -> F : Solicitar inicio de sesión
+F -> C : Notificar envío
+alt Ya existe una consulta en curso
+  C -> F : Limpiar contraseña sin iniciar otra consulta
+else Entrada incompleta
+  C -> F : Limpiar contraseña e indicar campos obligatorios
+else Entrada presente
+  C -> F : Limpiar contraseña y bloquear envío
+  C -> B : Autenticar
+  alt Credenciales incorrectas
+    B --> C : Sin rol
+    C -> F : Avisar del rechazo sin identificar el campo
+  else Error de validación del contrato
+    B --> C : Entrada inválida
+    C -> F : Solicitar corrección
+  else Fallo técnico
+    B --> C : Servicio fallido
+    C -> F : Mostrar aviso sin detalles internos
+  end
+  C -> F : Restablecer entrada
+end
+opt Formulario disponible tras un error
+  U -> F : Corregir datos y volver a enviar
+  F -> C : Nuevo intento
+end
+@enduml

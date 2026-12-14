@@ -1,0 +1,254 @@
+@startuml CU00-DC1
+title RF00 · DC1 · Cliente Swing MVC · Ruta AutenticacionSSO
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+footer CU00 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación humana
+skinparam classAttributeIconSize 0
+set separator none
+skinparam linetype polyline
+package "cliente.configuracion" {
+ class AplicacionCliente {
+  -autenticacion : AutenticacionSSO
+  +AplicacionCliente(autenticacion : AutenticacionSSO)
+  +iniciar() : void
+  -crearYMostrarVentana() : void
+  -crearInterfaz() : InterfazCliente
+ }
+}
+package "cliente.controlador" {
+ class ControladorAutenticacion {
+  -autenticacion : AutenticacionSSO
+  -vista : VistaInicioSesion
+  -navegador : NavegadorAplicacion
+  -iniciado : boolean
+  -autenticacionEnCurso : boolean
+  -intento : long
+  -acceso : Acceso
+  +iniciar() : void
+  +getSesionActual() : Optional<SesionUsuario>
+  -solicitarAutenticacion() : void
+  -autenticar(dni : String, contrasena : String) : Acceso
+  -procesarResultado(resultado : Acceso) : void
+  -finalizarAutenticacion() : void
+ }
+ class Acceso <<record interno>> {
+  usuario : SesionUsuario
+  referencia : String
+ }
+}
+package "cliente.vista" {
+ class VistaInicioSesion <<JPanel>> {
+  -campoDni : JTextField
+  -campoContrasena : JPasswordField
+  -botonIniciarSesion : JButton
+  -mensajeEstado : JTextArea
+  +getDniIntroducido() : String
+  +getContrasenaIntroducida() : char[]
+  +agregarListenerInicioSesion(listener : ActionListener) : void
+  +establecerAutenticacionEnCurso(enCurso : boolean) : void
+  +habilitarEntrada(habilitada : boolean) : void
+  +mostrarErrorValidacion(mensaje : String) : void
+  +mostrarErrorAutenticacion(mensaje : String) : void
+  +mostrarErrorTecnico(mensaje : String) : void
+  +limpiarContrasena() : void
+  +limpiarMensaje() : void
+ }
+}
+package "cliente.navegacion" {
+ class NavegadorAplicacion {
+  -gestorTarjetas : CardLayout
+  -tarjetasPorRol : Map<Rol, String>
+  +NavegadorAplicacion(vistaInicioSesion : VistaInicioSesion)
+  +getPanelPrincipal() : JPanel
+  +mostrarInicioSesion() : void
+  +mostrarVistaSegunRol(rol : Rol) : boolean
+ }
+}
+package "cliente.modelo" {
+ class SesionUsuario <<record>> {
+  -rol : Rol
+  +SesionUsuario(rol : Rol)
+  +rol() : Rol
+ }
+}
+package contratos {
+ interface AutenticacionSSO {
+  +autenticar(dni : String, contrasena : String) : Rol
+ }
+ enum Rol {
+  PACIENTE
+  MEDICO
+  ADMINISTRATIVO
+  ADMINISTRADOR
+ }
+}
+AplicacionCliente ..> VistaInicioSesion : crea
+AplicacionCliente ..> NavegadorAplicacion : crea
+AplicacionCliente ..> ControladorAutenticacion : crea
+AplicacionCliente --> "1" AutenticacionSSO
+ControladorAutenticacion --> "1" AutenticacionSSO
+ControladorAutenticacion --> "1" VistaInicioSesion
+ControladorAutenticacion --> "1" NavegadorAplicacion
+ControladorAutenticacion --> "0..1" Acceso
+Acceso --> "1" SesionUsuario
+SesionUsuario --> "1" Rol
+AutenticacionSSO ..> Rol
+NavegadorAplicacion ..> Rol
+note bottom of Acceso
+  Proyección del registro actual.
+  En CU00 solo se informa usuario.
+end note
+@enduml
+
+@startuml CU00-DC2
+title RF00 · DC2 · Composición e inicialización en el hilo de eventos
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+footer CU00 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación humana
+participant "app : AplicacionCliente" as A
+participant "SwingUtilities" as EDT
+participant "vista : VistaInicioSesion" as V
+participant "navegador :\nNavegadorAplicacion" as N
+participant "controlador :\nControladorAutenticacion" as C
+[-> A : iniciar()
+A -> EDT : invokeLater(this::crearYMostrarVentana)
+EDT -> A : crearYMostrarVentana()
+A -> A : crearInterfaz()
+A -> A : crearInterfaz(VistaRolesPermisos::new)
+A -> V : new VistaInicioSesion()
+A -> N : new NavegadorAplicacion(vista)
+A -> C : new ControladorAutenticacion(autenticacion, vista, navegador)
+note over A,C : Ruta de CU00 sin GestionSesiones. El montaje inyecta AutenticacionSSO.
+A -> C : iniciar()
+alt Primera inicialización
+  C -> V : agregarListenerInicioSesion(evento -> solicitarAutenticacion())
+  C -> N : mostrarInicioSesion()
+else Ya iniciado
+  C --> A : return
+end
+A -> N : getPanelPrincipal()
+N --> A : JPanel
+note over A,EDT : Se instala el panel en el JFrame y se muestra la ventana.
+@enduml
+
+@startuml CU00-DC3
+title RF00 · DC3 · Validación y exclusión de envíos simultáneos
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+footer CU00 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación humana
+actor Usuario as U
+boundary "vista : VistaInicioSesion" as V
+control "controlador : ControladorAutenticacion" as C
+participant "SwingWorker<Acceso, Void>" as W
+U -> V : Iniciar sesión
+V -> C : solicitarAutenticacion() vía listener
+alt autenticacionEnCurso o revocaciones > 0 o salidaPendiente != null
+  C -> V : limpiarContrasena()
+  note over V,C : No se inicia otra consulta (CPC25).
+else Entrada disponible
+  C -> V : getDniIntroducido()
+  V --> C : dni
+  C -> V : getContrasenaIntroducida()
+  V --> C : contrasena : char[]
+  alt DNI nulo o en blanco, o esBlanca(contrasena)
+    C -> C : limpiarArray(contrasena)
+    C -> V : limpiarContrasena()
+    C -> V : mostrarErrorValidacion(ERROR_CAMPOS_OBLIGATORIOS)
+  else Datos presentes
+    C -> V : limpiarMensaje()
+    C -> V : limpiarContrasena()
+    C -> V : establecerAutenticacionEnCurso(true)
+    V -> V : habilitarEntrada(false)
+    note right of C : autenticacionEnCurso = true\ncontexto = ++intento
+    C -> W : execute()
+    ref over C,W : DC4 y DC5
+  end
+end
+@enduml
+
+@startuml CU00-DC4
+title RF00 · DC4 · Consulta en segundo plano y navegación por rol
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+footer CU00 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación humana
+participant "SwingWorker" as W
+control "controlador :\nControladorAutenticacion" as C
+participant "autenticacion :\nAutenticacionSSO" as S
+entity "SesionUsuario" as M
+participant "navegador :\nNavegadorAplicacion" as N
+boundary "VistaInicioSesion" as V
+group Segundo plano · sesiones == null
+  W -> W : doInBackground()
+  W -> C : autenticar(dni, new String(contrasena))
+  C -> S : autenticar(dni, contrasena)
+  S --> C : rol no nulo
+  C -> M : new SesionUsuario(rol)
+  note right of C : new Acceso(usuario, null, ...)
+  C --> W : resultado : Acceso
+  W -> W : Arrays.fill(contrasena, '\0') en finally
+end
+group Hilo de eventos · contexto == intento
+  W -> W : done() y get()
+  W -> C : procesarResultado(resultado)
+  note right of C : acceso = resultado
+  C -> N : mostrarVistaSegunRol(resultado.usuario().rol())
+  alt Tarjeta del rol disponible
+    N -> N : mostrarTarjeta(nombreTarjeta)
+    N --> C : true
+    C -> V : limpiarMensaje()
+  else Sin tarjeta (defensa)
+    N --> C : false
+    note right of C : acceso = null
+    C -> C : revocar(resultado)
+    C -> V : mostrarErrorTecnico(ERROR_TECNICO)
+    C -> N : mostrarInicioSesion()
+  end
+  W -> C : finalizarAutenticacion()
+  C -> C : actualizarDisponibilidadEntrada()
+  C -> V : habilitarEntrada(true)
+  W -> C : completarSalida()
+end
+note over C,V : CU00 aislado, sin revocaciones ni salida pendiente. La referencia de servidor es nula.
+@enduml
+
+@startuml CU00-DC5
+title RF00 · DC5 · Rechazo, excepciones y recuperación del formulario
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+footer CU00 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación humana
+participant "SwingWorker" as W
+control "ControladorAutenticacion" as C
+participant "AutenticacionSSO" as S
+boundary "VistaInicioSesion" as V
+W -> C : autenticar(dni, new String(contrasena))
+C -> S : autenticar(dni, contrasena)
+alt Rechazo normal
+  S --> C : null
+  C --> W : null
+else Excepción del contrato
+  S --> C : IllegalArgumentException u otro fallo
+  C --> W : excepción propagada
+end
+W -> W : Arrays.fill(contrasena, '\0') en finally
+group done() en el hilo de eventos · intento vigente
+  W -> W : get()
+  alt Resultado nulo (CPC20)
+    W -> C : procesarResultado(null)
+    C -> V : mostrarErrorAutenticacion(ERROR_CREDENCIALES)
+  else ExecutionException con causa IllegalArgumentException (CPC21)
+    W -> V : mostrarErrorValidacion(ERROR_CAMPOS_OBLIGATORIOS)
+  else ExecutionException con otro fallo de CU00 (CPC22)
+    W -> V : mostrarErrorTecnico(ERROR_TECNICO)
+  else InterruptedException
+    W -> W : Thread.currentThread().interrupt()
+    W -> V : mostrarErrorTecnico(ERROR_TECNICO)
+  end
+  W -> C : finalizarAutenticacion()
+  C -> C : actualizarDisponibilidadEntrada()
+  C -> V : habilitarEntrada(true)
+  W -> C : completarSalida()
+end
+opt Nuevo envío del usuario (CPC29)
+  V -> C : solicitarAutenticacion() vía listener
+end
+@enduml

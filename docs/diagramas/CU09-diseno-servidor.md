@@ -131,3 +131,5 @@ La futura publicación en un almacén externo requeriría preparar contenido fue
 ## Puntos de ratificación
 
 Ratificar la matriz y los efectos de baja o revocación, la proyección para registros históricos y CU03, el perfil DICOM y sus límites, y la adopción y licencia de la biblioteca. Acreditar el directorio profesional antes de admitir datos ajenos al montaje sintético. Acordar con CU18 la fuente de permisos y con CU19 la identificación mínima de eventos de acceso sin registrar contenido.
+
+[Análisis BCE y secuencias de RF09 · reconstrucción retrospectiva pendiente de revisión y aprobación](CU09-analisis-servidor.puml)
