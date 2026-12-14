@@ -1,0 +1,108 @@
+' RF06 · Reconstrucción retrospectiva del 14/12/2026 sobre 9a78501.
+' Fuentes: DECISIONS.md, contratos, código y catálogos de pruebas de CU06.
+
+@startuml CU06-DC1
+title CU06 · Cliente · Composición y navegación Swing
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+skinparam classAttributeIconSize 0
+class AplicacionCliente {
+  - solicitudes: SolicitudPruebaDiagnostica
+  + iniciar(): void
+  - crearInterfaz(): InterfazCliente
+}
+class NavegadorAplicacion {
+  - alSalirSolicitudPruebaDiagnostica: Runnable
+  + registrarSolicitudPruebaDiagnostica(vista: JPanel, accesoMedico: BooleanSupplier, alEntrar: Runnable, alSalir: Runnable): void
+  + mostrarVistaSegunRol(rol: Rol): boolean
+  + mostrarInicioSesion(): void
+  - mostrarTarjeta(nombre: String): void
+}
+class ControladorAutenticacion {
+  + getSesionActual(): Optional<SesionUsuario>
+}
+class SesionUsuario <<record>> {
+  rol: Rol
+}
+class ControladorSolicitudesMedico {
+  + iniciar(): void
+  + activar(): void
+  + desactivar(): void
+}
+class VistaSolicitudPruebaDiagnostica
+interface SolicitudPruebaDiagnostica
+AplicacionCliente ..> ControladorSolicitudesMedico : instancia si hay contrato
+AplicacionCliente --> SolicitudPruebaDiagnostica : inyección
+AplicacionCliente ..> NavegadorAplicacion : registra tarjeta
+AplicacionCliente ..> ControladorAutenticacion
+ControladorAutenticacion ..> SesionUsuario
+NavegadorAplicacion --> VistaSolicitudPruebaDiagnostica : tarjeta
+NavegadorAplicacion ..> ControladorSolicitudesMedico : callbacks
+ControladorSolicitudesMedico ..> ControladorAutenticacion : proveedor getSesionActual
+note bottom of AplicacionCliente
+  Montaje con conSolicitudesMedico(...) o factorías
+  compuestas que reciban el contrato CU06.
+  CU07 y CU08 tienen sus propios enlaces autenticados.
+  El controlador de CU06 recibe el contrato ya inyectado.
+end note
+@enduml
+
+@startuml CU06-DC2
+title CU06 · Cliente · Formulario, estado local y trabajador
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+skinparam classAttributeIconSize 0
+class JPanel
+class VistaSolicitudPruebaDiagnostica {
+  + agregarListenerRegistrar(listener: ActionListener): void
+  + agregarListenerLimpiar(listener: ActionListener): void
+  + getDniPacienteIntroducido(): String
+  + getCodigoTipoPruebaIntroducido(): String
+  + getIndicacionClinicaIntroducida(): String
+  + getJustificacionIntroducida(): String
+  + getPrioridadSeleccionada(): PrioridadDto
+  + limpiarFormulario(): void
+  + limpiarMensaje(): void
+  + establecerOperacionEnCurso(enCurso: boolean): void
+  + mostrarErrorValidacion(mensaje: String): void
+  + mostrarError(mensaje: String): void
+  + mostrarConfirmacion(idSolicitud: String, estado: String): void
+}
+class ControladorSolicitudesMedico {
+  - iniciado: boolean
+  - registroEnCurso: boolean
+  - contexto: long
+  - sesionDeLaVista: SesionUsuario
+  - sesionActual: Supplier<Optional<SesionUsuario>>
+  - registrar(): void
+  - limpiar(): void
+  - ejecutarRegistro(datos: DatosSolicitudPruebaDto): void
+  - tieneAcceso(): boolean
+}
+abstract class "SwingWorker<SolicitudPruebaDto, Void>" as SW
+class "Trabajador anónimo de registro" as W {
+  # doInBackground(): SolicitudPruebaDto
+  # done(): void
+}
+interface SolicitudPruebaDiagnostica {
+  + solicitarPruebaDiagnostica(datos: DatosSolicitudPruebaDto): SolicitudPruebaDto
+}
+class DatosSolicitudPruebaDto <<record>>
+class SolicitudPruebaDto <<record>>
+JPanel <|-- VistaSolicitudPruebaDiagnostica
+ControladorSolicitudesMedico --> VistaSolicitudPruebaDiagnostica
+ControladorSolicitudesMedico --> SolicitudPruebaDiagnostica
+ControladorSolicitudesMedico ..> W : crea y ejecuta
+SW <|-- W
+W ..> SolicitudPruebaDiagnostica : invoca fuera del EDT
+SolicitudPruebaDiagnostica ..> DatosSolicitudPruebaDto
+SolicitudPruebaDiagnostica ..> SolicitudPruebaDto
+note bottom of ControladorSolicitudesMedico
+  El estado reside en el controlador y el formulario.
+  Una operación pendiente bloquea envíos adicionales
+  incluso tras salir y volver. El contador de contexto
+  invalida la presentación del resultado anterior.
+end note
+@enduml

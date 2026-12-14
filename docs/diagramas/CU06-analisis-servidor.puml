@@ -1,0 +1,63 @@
+' RF06 · Reconstrucción retrospectiva del 14/12/2026 sobre 9a78501.
+' Fuentes: DECISIONS.md, contratos, código y catálogos de pruebas de CU06.
+
+@startuml CU06-AS1
+title CU06 · Servidor · Clases de análisis BCE
+hide empty members
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+class "Entrada de solicitud clínica" as B <<boundary>>
+class "Médico" as M <<actor>>
+class "Registrar solicitud diagnóstica" as C <<control>>
+class "Identidad médica autorizada" as I <<entity>>
+class "Paciente" as P <<entity>>
+class "Tipo de prueba" as T <<entity>>
+class "Solicitud diagnóstica" as S <<entity>>
+class "Prioridad" as R <<entity>>
+M --> B
+B --> C
+C --> I : identifica al solicitante
+C --> P : comprueba existencia
+C --> T : comprueba disponibilidad en catálogo
+C --> S : registra
+S --> "1" P
+S --> "1" T
+S --> "1" I
+S --> "1" R
+note bottom of S
+  RF06 requiere indicación, justificación y prioridad.
+  La solicitud queda pendiente de citación.
+end note
+@enduml
+
+@startuml CU06-AS2
+title CU06 · Servidor · Alta justificada y alternativas
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+actor Médico as M
+boundary "Entrada de solicitud clínica" as B
+control "Registrar solicitud diagnóstica" as C
+entity "Identidad médica autorizada" as I
+entity "Referencias clínicas" as R
+entity "Solicitudes diagnósticas" as S
+M -> B : solicita prueba con datos y prioridad
+B -> C : tramitar alta
+C -> I : comprobar identidad
+alt Identidad no disponible o denegada
+  C --> B : rechazar
+else Identidad válida
+  C -> R : validar datos obligatorios, paciente y tipo
+  alt Datos o referencias inválidos
+    C --> B : rechazo de validación
+  else Datos válidos
+    C -> S : registrar pendiente de citación
+    alt Fallo de registro
+      C --> B : resultado no confirmado
+    else Solicitud registrada
+      C --> B : identificador y estado
+    end
+  end
+end
+B --> M : comunicar resultado
+@enduml
