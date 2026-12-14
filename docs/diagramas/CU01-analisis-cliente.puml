@@ -1,0 +1,120 @@
+' Reconstrucción retrospectiva de RF01 basada en requisitos, contrato, implementación y pruebas.
+
+@startuml CU01-AC1
+title CU01 · cliente · Clases de análisis BCE
+skinparam shadowing false
+footer RF01 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+hide empty members
+class "Paciente" as A <<actor>>
+class "Panel de citas" as B <<boundary>> {
+  Mostrar listado y acciones
+  Solicitar motivo o confirmación
+}
+class "Coordinación de citas" as C <<control>> {
+  Comprobar vigencia
+  Actualizar selección
+}
+class "Agenda visible" as E <<entity>> {
+  Citas recibidas y selección
+}
+class "Acceso al servidor" as F <<boundary>> {
+  Consultar y gestionar citas
+}
+A --> B
+B --> C
+C --> E
+C --> F
+E o-- "0..*" D
+class "Detalle de cita" as D <<entity>>
+@enduml
+
+@startuml CU01-AC2
+title CU01 · cliente · Consulta y selección
+skinparam shadowing false
+footer RF01 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Paciente" as A
+boundary "Panel de citas" as B
+control "Coordinación de citas" as C
+entity "Agenda visible" as E
+boundary "Acceso al servidor" as F
+A -> B : Entrar o actualizar
+B -> C : Solicitar agenda
+C -> F : Consultar citas de la sesión
+alt Respuesta fuera del contexto activo
+ C -> C : Descartar respuesta
+else Lectura correcta
+ F --> C : Citas propias
+ C -> E : Sustituir lista y recuperar selección por ID
+ C -> B : Mostrar filas o agenda vacía
+ opt Selección de una fila
+  A -> B : Seleccionar cita
+  B -> C : Comunicar fila
+  C -> E : Obtener datos de esa cita
+  C -> B : Ajustar acciones al estado
+ end
+else Fallo técnico
+ C -> B : Informar y ofrecer actualización
+end
+@enduml
+
+@startuml CU01-AC3
+title CU01 · cliente · Gestión y refresco
+skinparam shadowing false
+footer RF01 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Paciente" as A
+boundary "Panel de citas" as B
+control "Coordinación de citas" as C
+entity "Agenda visible" as E
+boundary "Acceso al servidor" as F
+A -> B : Confirmar, pedir cambio o cancelar
+B -> C : Acción elegida
+C -> E : Verificar cita seleccionada y acción disponible
+opt Solicitud de cambio o cancelación
+ C -> B : Pedir motivo o confirmar cancelación
+ B --> C : Respuesta del diálogo
+end
+alt Desistimiento, selección no vigente o motivo vacío
+ C -> C : Omitir envío
+else Acción válida
+ C -> F : Confirmar, solicitar cambio con motivo o cancelar
+ F --> C : Aplicada o rechazada
+ C -> F : Consultar de nuevo
+ alt Lista disponible y contexto vigente
+  C -> E : Reconciliar selección
+  C -> B : Mostrar resultado y citas actuales
+ else Fallo técnico de refresco en contexto vigente
+  C -> B : Mantener resultado y solicitar actualización
+ end
+end
+@enduml
+
+@startuml CU01-AC4
+title CU01 · cliente · Errores de acceso y salida
+skinparam shadowing false
+footer RF01 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Paciente" as A
+boundary "Panel de citas" as B
+control "Coordinación de citas" as C
+entity "Agenda visible" as E
+boundary "Acceso al servidor" as F
+A -> B : Solicitar operación
+B -> C : Ejecutar en contexto activo
+C -> F : Petición ligada a sesión
+F --> C : Error de acceso
+alt Sesión inválida, expirada o revocada
+ C -> F : Delegar fin de acceso en el flujo común
+else Consulta denegada
+ C -> E : Limpiar agenda
+ C -> B : Retirar datos y avisar
+else Gestión denegada
+ C -> B : Desactivar gestión para la sesión y avisar
+end
+opt Salida de la pantalla
+ A -> B : Salir
+ B -> C : Desactivar contexto
+ C -> E : Limpiar selección y datos
+end
+@enduml

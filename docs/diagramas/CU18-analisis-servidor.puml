@@ -1,0 +1,164 @@
+' Reconstrucción retrospectiva de RF18 basada en requisitos, contrato, implementación y pruebas.
+
+@startuml CU18-AS1
+title CU18 · servidor · Clases de análisis BCE
+skinparam shadowing false
+footer RF18 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+hide empty members
+class "Administrador" as A <<actor>>
+class "Acceso administrativo" as B <<boundary>> {
+  Recibir consultas y cambios
+}
+class "Administración de privilegios" as C <<control>> {
+  Autorizar y validar
+  Preparar publicación atómica
+}
+class "Cuenta" as E <<entity>> {
+  Rol, habilitación y revisión
+}
+class "Perfil de rol" as F <<entity>> {
+  Permisos y revisión
+}
+A --> B
+B --> C
+C --> E
+C --> F
+E "*" --> "1" F
+class "Sesión" as S <<entity>>
+class "Permiso" as P <<entity>>
+E --> "0..*" S
+F "*" -- "*" P
+C --> S : admitir o revocar
+@enduml
+
+@startuml CU18-AS2
+title CU18 · servidor · Admisión y cuatro consultas
+skinparam shadowing false
+footer RF18 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Administrador" as A
+boundary "Acceso administrativo" as B
+control "Administración de privilegios" as C
+entity "Cuenta" as E
+entity "Perfil de rol" as F
+entity "Sesión" as S
+A -> B : Solicitar operación
+B -> C : Referencia y argumentos
+C -> S : Exigir administrador y permiso de la ruta
+alt Sesión no válida o privilegio insuficiente
+ C --> B : ACCESO_DENEGADO
+else Consulta con CU18_CONSULTAR
+ alt Usuarios
+  C -> E : Consultar cuentas y revisiones
+ else Roles
+  C -> F : Consultar roles
+ else Catálogo
+  C -> F : Consultar permisos, elegibilidad y aplicación
+ else Permisos de un rol
+  C -> F : Consultar perfil y revisión si rol válido
+ end
+ C --> B : Datos o ENTRADA_INVALIDA
+else Cambio con CU18_GESTIONAR
+ C -> C : Aplicar reglas de la mutación solicitada
+ C --> B : Resultado del cambio
+end
+B --> A : Respuesta
+@enduml
+
+@startuml CU18-AS3
+title CU18 · servidor · Cambio de rol autorizado
+skinparam shadowing false
+footer RF18 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Administrador" as A
+boundary "Acceso administrativo" as B
+control "Administración de privilegios" as C
+entity "Cuenta" as E
+entity "Perfil de rol" as F
+A -> B : Cambiar rol de usuario
+B -> C : ID, rol y revisión esperada
+alt ID inválido, rol nulo o revisión negativa
+ C --> B : ENTRADA_INVALIDA
+else Entrada válida
+ C -> E : Buscar cuenta
+ alt Ausente
+  C --> B : USUARIO_NO_ENCONTRADO
+ else Propia o deshabilitada
+  C --> B : CAMBIO_NO_PERMITIDO
+ else Ya tiene el rol
+  C --> B : SIN_CAMBIO sin exigir igualdad de revisión
+ else Rol incompatible
+  C --> B : CAMBIO_NO_PERMITIDO
+ else Revisión distinta
+  C --> B : CONFLICTO
+ else Cambio admisible
+  C -> F : Preparar asignación de rol
+  ref over C,F : Publicación y revocación (AS5)
+  C --> B : Resultado o error
+ end
+end
+B --> A : Respuesta
+@enduml
+
+@startuml CU18-AS4
+title CU18 · servidor · Concesión y retirada autorizadas
+skinparam shadowing false
+footer RF18 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Administrador" as A
+boundary "Acceso administrativo" as B
+control "Administración de privilegios" as C
+entity "Cuenta" as E
+entity "Perfil de rol" as F
+A -> B : Conceder o retirar permiso
+B -> C : Rol, permiso y revisión
+alt Datos nulos o revisión negativa
+ C --> B : ENTRADA_INVALIDA
+else Datos válidos
+ C -> F : Leer perfil y comprobar cobertura
+ alt Perfil fijo, permiso esencial, incompatible o sin aplicación
+  C --> B : CAMBIO_NO_PERMITIDO
+ else Ya concedido al conceder o ausente al retirar
+  C --> B : SIN_CAMBIO
+ else Revisión distinta
+  C --> B : CONFLICTO
+ else Cambio admisible
+  C -> F : Preparar adición o eliminación
+  C -> E : Considerar cuentas afectadas
+  ref over C,F : Publicación y revocación (AS5)
+  C --> B : Resultado o error
+ end
+end
+B --> A : Respuesta
+@enduml
+
+@startuml CU18-AS5
+title CU18 · servidor · Publicación y revocación
+skinparam shadowing false
+footer RF18 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Administrador" as A
+boundary "Acceso administrativo" as B
+control "Administración de privilegios" as C
+entity "Cuenta" as E
+entity "Perfil de rol" as F
+entity "Sesiones" as S
+B -> C : Continuar cambio efectivo
+C -> E : Verificar administrador operativo con privilegios candidatos
+alt Se pierde la administración operativa
+ C --> B : CAMBIO_NO_PERMITIDO
+else Se conserva
+ alt Cambio de rol
+  C -> S : Preparar exclusión de sesiones de la cuenta
+ else Cambio de perfil
+  C -> S : Preparar exclusión de sesiones del rol
+ end
+ C -> C : Publicar privilegios y sesiones conjuntamente
+ alt Fallo anterior a publicación
+  C --> B : FALLO_PERSISTENCIA sin aplicar el cambio
+ else Publicación confirmada
+  C --> B : CAMBIO_APLICADO y datos revisados
+ end
+end
+B --> A : Resultado
+@enduml
