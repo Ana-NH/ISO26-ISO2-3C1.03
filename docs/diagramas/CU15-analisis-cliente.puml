@@ -1,0 +1,214 @@
+' Ampliación retrospectiva de RF15 para la entrega final, elaborada con asistencia de IA.
+' Responsable del caso de uso: Adriana Rodríguez Delgado. Revisión y aprobación humana pendientes.
+' Referencias: PR #97 y #100, D-0012 y D-0013, implementación y catálogos de pruebas de CU15.
+
+@startuml CU15-AC1
+title CU15 · Cliente · Clases de análisis BCE
+skinparam shadowing false
+hide empty members
+
+class "Administrativo" as Administrativo <<actor>>
+class "Panel de listas de espera" as Panel <<boundary>> {
+  Mostrar pendientes y huecos
+  Recoger criterio, prioridad y selecciones
+}
+class "Acceso al servidor de listas de espera" as Acceso <<boundary>> {
+  Enviar consultas y cambios con la sesión vinculada
+}
+class "Coordinación de listas de espera" as Control <<control>> {
+  Coordinar consultas, cambio de prioridad y asignación
+  Aplicar respuestas según sesión, panel y criterio
+}
+class "Sesión administrativa" as Sesion <<entity>> {
+  Identidad autenticada y vigencia local
+}
+class "Solicitud pendiente visible" as Solicitud <<entity>> {
+  Solicitud, paciente, prueba, prioridad, médico y fecha
+}
+class "Agenda consultada" as Agenda <<entity>> {
+  Médico, fecha, huecos disponibles y selección
+}
+class "Cita obtenida" as Cita <<entity>> {
+  Identificador de la cita emitida
+}
+
+Administrativo --> Panel
+Panel --> Control
+Control --> Acceso
+Control --> Sesion
+Control --> Solicitud : consulta y selección
+Control --> Agenda
+Control ..> Cita : comunica confirmación
+@enduml
+
+@startuml CU15-AC2
+title CU15 · Cliente · Acceder, consultar pendientes y cambiar prioridad
+skinparam shadowing false
+autonumber
+actor Administrativo as Admin
+boundary "Panel de listas de espera" as Panel
+control "Coordinación de listas de espera" as Control
+entity "Sesión administrativa" as Sesion
+boundary "Acceso al servidor" as Acceso
+entity "Solicitud pendiente visible" as Solicitud
+
+Admin -> Panel : Abrir Listas de espera desde su área
+Panel -> Control : Activar panel
+Control -> Sesion : Comprobar rol y acceso vinculado
+alt Sesión administrativa con acceso habilitado
+  loop Consulta al entrar o al actualizar
+    Control ->> Acceso : Consultar solicitudes pendientes
+    Acceso -->> Control : Lista o error
+    alt Respuesta de un contexto anterior
+      Control -> Control : Descartar respuesta
+    else Acceso denegado en la sesión vigente
+      Control -> Solicitud : Retirar datos visibles
+      Control --> Panel : Limpiar panel y volver a CU00
+    else Fallo técnico
+      Control -> Solicitud : Retirar la lista anterior
+      Control --> Panel : Informar del fallo de consulta
+    else Consulta correcta
+      Control -> Solicitud : Incorporar lista ordenada
+      Control --> Panel : Mostrar solicitudes o indicar que no hay pendientes
+    end
+  end
+  opt Cambiar la prioridad con el panel disponible
+    Admin -> Panel : Elegir una solicitud y una prioridad
+    Panel -> Control : Solicitar cambio de prioridad
+    alt Falta selección o prioridad
+      Control --> Panel : Indicar datos requeridos
+    else Selección válida
+      Control ->> Acceso : Cambiar prioridad
+      Acceso -->> Control : Confirmación o error
+      opt Cambio confirmado
+        Control ->> Acceso : Consultar pendientes actualizados
+        Acceso -->> Control : Lista reordenada o error de recarga
+      end
+      alt Respuesta de un contexto anterior
+        Control -> Control : Descartar respuesta
+      else Acceso denegado durante el cambio o la recarga
+        Control --> Panel : Limpiar y volver a CU00\nInformar si se confirmó el cambio
+      else Operación rechazada o fallo técnico inicial
+        Control -> Solicitud : Retirar la lista anterior
+        Control --> Panel : Informar del fallo del cambio
+      else Cambio confirmado y recarga fallida
+        Control -> Solicitud : Retirar lista anterior
+        Control --> Panel : Confirmar el cambio e informar del fallo de consulta
+      else Cambio y recarga correctos
+        Control -> Solicitud : Incorporar lista reordenada
+        Control --> Panel : Confirmar el cambio y mostrar la lista
+      end
+    end
+  end
+else Acceso local no habilitado
+  Control --> Panel : Mantener la opción inaccesible
+end
+@enduml
+
+@startuml CU15-AC3
+title CU15 · Cliente · Consultar disponibilidad por médico y fecha
+skinparam shadowing false
+autonumber
+actor Administrativo as Admin
+boundary "Panel de listas de espera" as Panel
+control "Coordinación de listas de espera" as Control
+boundary "Acceso al servidor" as Acceso
+entity "Agenda consultada" as Agenda
+
+Admin -> Panel : Introducir médico y fecha
+Panel -> Control : Notificar cambio de criterio
+Control -> Agenda : Invalidar huecos y selección anteriores
+Admin -> Panel : Consultar huecos
+Panel -> Control : Solicitar disponibilidad
+alt Médico omitido o fecha inválida
+  Control --> Panel : Indicar el criterio que debe corregirse
+else Criterio válido y panel disponible
+  Control ->> Acceso : Consultar huecos del médico y la fecha
+  Acceso -->> Control : Huecos o error
+  alt Respuesta de otro panel o sesión
+    Control -> Control : Descartar respuesta
+  else Acceso denegado en la sesión vigente
+    Control --> Panel : Limpiar y volver a CU00
+  else El criterio de agenda cambió
+    Control -> Control : Descartar los huecos o el fallo del criterio anterior
+  else Fallo de consulta
+    Control --> Panel : Informar y dejar la tabla de huecos vacía
+  else Consulta correcta
+    Control -> Agenda : Incorporar huecos para el criterio vigente
+    Control --> Panel : Mostrar disponibilidad o ausencia de huecos
+  end
+end
+@enduml
+
+@startuml CU15-AC4
+title CU15 · Cliente · Asignar hueco y confirmar cita
+skinparam shadowing false
+autonumber
+actor Administrativo as Admin
+boundary "Panel de listas de espera" as Panel
+control "Coordinación de listas de espera" as Control
+entity "Solicitud pendiente visible" as Solicitud
+entity "Agenda consultada" as Agenda
+boundary "Acceso al servidor" as Acceso
+
+Admin -> Panel : Seleccionar solicitud y hueco, y asignar
+Panel -> Control : Solicitar asignación
+Control -> Solicitud : Comprobar solicitud seleccionada
+Control -> Agenda : Comprobar hueco del criterio vigente
+alt Falta una selección válida
+  Control --> Panel : Indicar selecciones requeridas
+else Selecciones válidas y panel disponible
+  Control ->> Acceso : Asignar el hueco a la solicitud
+  Acceso -->> Control : Cita emitida, rechazo o error
+  opt Asignación confirmada
+    Control ->> Acceso : Recargar pendientes
+    Acceso -->> Control : Lista o error
+    opt La recarga de pendientes no denegó el acceso
+      Control ->> Acceso : Recargar huecos del criterio utilizado
+      Acceso -->> Control : Huecos o error
+    end
+  end
+  alt Respuesta de otro panel o sesión
+    Control -> Control : Descartar datos y mensajes
+  else Acceso denegado en la asignación o recarga
+    Control --> Panel : Limpiar y volver a CU00\nInformar si la asignación se completó
+  else Rechazo funcional o fallo de asignación
+    Control -> Solicitud : Retirar la lista anterior
+    opt El criterio de agenda sigue vigente
+      Control -> Agenda : Vaciar huecos y selección
+    end
+    Control --> Panel : Informar del conflicto o del error técnico
+  else Cita emitida en el contexto vigente
+    Control -> Solicitud : Aplicar recarga o retirar lista si falló
+    opt El criterio de agenda sigue vigente
+      Control -> Agenda : Aplicar recarga o retirar huecos si falló
+    end
+    Control --> Panel : Mostrar el identificador de la cita\ny avisar si falló una recarga aplicable
+  end
+end
+@enduml
+
+@startuml CU15-AC5
+title CU15 · Cliente · Salir y descartar respuestas tardías
+skinparam shadowing false
+autonumber
+actor Administrativo as Admin
+boundary "Panel de listas de espera" as Panel
+control "Coordinación de listas de espera" as Control
+boundary "Acceso al servidor" as Acceso
+
+alt Volver al área administrativa
+  Admin -> Panel : Volver
+else Salida o cambio de sesión a través de CU00
+  Panel -> Control : Comunicar salida del área
+end
+Control -> Control : Invalidar contexto y estado de agenda
+Control --> Panel : Limpiar datos, selecciones y mensajes
+opt Quedó una operación del contexto anterior
+  Acceso -->> Control : Entregar resultado tardío
+  Control -> Control : Descartar el resultado del contexto anterior
+  opt Panel reabierto con la misma sesión vigente
+    Control ->> Acceso : Consultar pendientes para la nueva activación
+  end
+end
+@enduml

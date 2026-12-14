@@ -1,0 +1,178 @@
+' Ampliación retrospectiva de RF15 para la entrega final, elaborada con asistencia de IA.
+' Responsable del caso de uso: Adriana Rodríguez Delgado. Revisión y aprobación humana pendientes.
+' Referencias: PR #97 y #100, D-0012 y D-0013, implementación y catálogos de pruebas de CU15.
+
+@startuml CU15-AS1
+title CU15 · Servidor · Clases de análisis BCE
+skinparam shadowing false
+hide empty members
+
+class "Cliente administrativo" as Cliente <<actor>>
+class "Acceso a listas de espera" as Acceso <<boundary>> {
+  Recibir operaciones vinculadas a la sesión
+}
+class "Gestión de lista de espera" as Gestion <<control>> {
+  Comprobar admisión administrativa
+  Ordenar pendientes y gestionar su prioridad
+}
+class "Gestión administrativa de citas (CU13)" as Citacion <<control>> {
+  Consultar disponibilidad y coordinar la asignación
+}
+class "Sesión autenticada" as Sesion <<entity>> {
+  Rol y vigencia
+}
+class "Solicitud de prueba" as Solicitud <<entity>> {
+  Prioridad, fecha y estado de citación
+}
+class "Hueco de agenda" as Hueco <<entity>> {
+  Médico, fecha, horario y disponibilidad
+}
+class "Cita" as Cita <<entity>> {
+  Paciente, solicitud, hueco y fecha
+}
+
+Cliente --> Acceso
+Acceso --> Gestion
+Gestion --> Sesion
+Gestion --> Solicitud
+Gestion --> Citacion
+Citacion --> Solicitud
+Citacion --> Hueco
+Citacion --> Cita
+Cita --> Solicitud
+Cita --> Hueco
+@enduml
+
+@startuml CU15-AS2
+title CU15 · Servidor · Consultar pendientes y cambiar prioridad
+skinparam shadowing false
+autonumber
+actor "Cliente administrativo" as Cliente
+boundary "Acceso a listas de espera" as Acceso
+control "Gestión de lista de espera" as Gestion
+entity "Sesión autenticada" as Sesion
+entity "Solicitud de prueba" as Solicitud
+
+Cliente -> Acceso : Consultar lista o cambiar prioridad
+Acceso -> Gestion : Procesar operación con la sesión vinculada
+Gestion -> Sesion : Comprobar vigencia y rol administrativo
+alt Sesión ausente, expirada, revocada o rol diferente
+  Gestion --> Acceso : Denegar acceso
+else Sesión administrativa admitida
+  alt Consultar lista
+    Gestion -> Solicitud : Obtener solicitudes pendientes de citación
+    alt Fallo técnico o lista ausente
+      Solicitud --> Gestion : Lectura fallida
+      Gestion --> Acceso : Informar fallo técnico
+    else Consulta correcta
+      Solicitud --> Gestion : Pendientes, posiblemente ninguna
+      Gestion -> Gestion : Ordenar por prioridad y luego por antigüedad
+      note right of Gestion
+        Urgente, preferente, ordinaria.
+        A igual prioridad, fecha más antigua primero.
+      end note
+      Gestion --> Acceso : Lista ordenada o vacía
+    end
+  else Cambiar prioridad
+    alt Falta identificador válido o prioridad
+      Gestion --> Acceso : Rechazar entrada
+    else Datos válidos
+      Gestion -> Solicitud : Verificar que existe y sigue pendiente
+      alt Inexistente o ya citada
+        Gestion --> Acceso : Rechazar el cambio
+      else Solicitud pendiente
+        Gestion -> Solicitud : Cambiar y guardar prioridad
+        Solicitud --> Gestion : Cambio guardado o fallo técnico
+        Gestion --> Acceso : Resultado del cambio
+      end
+    end
+  end
+end
+Acceso --> Cliente : Resultado o error
+@enduml
+
+@startuml CU15-AS3
+title CU15 · Servidor · Consultar huecos disponibles
+skinparam shadowing false
+autonumber
+actor "Cliente administrativo" as Cliente
+boundary "Acceso a listas de espera" as Acceso
+control "Gestión de lista de espera" as Gestion
+entity "Sesión autenticada" as Sesion
+control "Citación administrativa (CU13)" as Citacion
+entity "Hueco de agenda" as Hueco
+
+Cliente -> Acceso : Consultar disponibilidad por médico y fecha
+Acceso -> Gestion : Procesar consulta con la sesión vinculada
+Gestion -> Sesion : Comprobar vigencia y rol administrativo
+alt Acceso denegado
+  Gestion --> Acceso : Denegar consulta
+else Sesión administrativa admitida
+  Gestion -> Citacion : Consultar disponibilidad por médico y fecha
+  alt Médico inválido o fecha omitida
+    Citacion --> Gestion : Rechazar criterio
+  else Criterio válido
+    Citacion -> Hueco : Obtener huecos del médico y fecha
+    Hueco --> Citacion : Huecos o fallo técnico
+    opt Lectura correcta
+      Citacion -> Citacion : Conservar los disponibles sin cita asociada
+    end
+    Citacion --> Gestion : Lista, posiblemente vacía, o fallo de lectura
+  end
+  Gestion --> Acceso : Resultado de la consulta
+end
+Acceso --> Cliente : Huecos o error
+@enduml
+
+@startuml CU15-AS4
+title CU15 · Servidor · Asignar hueco y registrar cita
+skinparam shadowing false
+autonumber
+actor "Cliente administrativo" as Cliente
+boundary "Acceso a listas de espera" as Acceso
+control "Gestión de lista de espera" as Gestion
+entity "Sesión autenticada" as Sesion
+control "Citación administrativa (CU13)" as Citacion
+entity "Solicitud de prueba" as Solicitud
+entity "Hueco de agenda" as Hueco
+entity "Cita" as Cita
+
+Cliente -> Acceso : Asignar una solicitud a un hueco
+Acceso -> Gestion : Procesar asignación con la sesión vinculada
+Gestion -> Sesion : Comprobar vigencia y rol administrativo
+alt Acceso denegado
+  Gestion --> Acceso : Denegar asignación
+else Sesión administrativa admitida
+  Gestion -> Citacion : Asignar mediante la operación de CU13
+  alt Falta un identificador válido
+    Citacion --> Gestion : Rechazar entrada
+  else Identificadores válidos
+    group Asignación coordinada por CU13
+      Citacion -> Solicitud : Verificar solicitud pendiente y paciente activo
+      Citacion -> Cita : Verificar que no existe una cita sin cancelar para la solicitud
+      Citacion -> Hueco : Verificar disponibilidad actual y ausencia de cita asociada
+      alt Solicitud no elegible o hueco ausente, ocupado o bloqueado
+        Citacion --> Gestion : Rechazar sin crear una cita
+      else Validaciones superadas
+        Citacion -> Cita : Registrar cita
+        Citacion -> Solicitud : Cambiar estado a citada
+        Citacion -> Hueco : Ocupar hueco y vincularlo a la cita
+        alt Cambios guardados
+          Citacion --> Gestion : Cita programada
+        else Fallo técnico al guardar
+          Citacion -> Citacion : Compensar cambios ya aplicados según CU13
+          Citacion --> Gestion : Propagar fallo
+        end
+      end
+    end
+  end
+  Gestion --> Acceso : Resultado de la asignación
+end
+Acceso --> Cliente : Cita o error
+
+note over Solicitud, Cita
+  La solicitud citada deja de aparecer en pendientes.
+  Si CU13 cancela la cita, libera el hueco
+  y devuelve la solicitud a pendientes.
+end note
+@enduml

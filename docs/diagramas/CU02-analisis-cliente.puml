@@ -1,0 +1,157 @@
+' Ampliación retrospectiva de RF02 para la entrega final, elaborada con asistencia de IA.
+' Responsable del caso de uso: Adriana Rodríguez Delgado. Revisión y aprobación humana pendientes.
+' Referencias: PR #138 y #140, D-007, D-0012 y D-0013, implementación y catálogos de pruebas del caso de uso.
+
+@startuml CU02-AC1
+title CU02 · Cliente · Clases de análisis BCE
+skinparam shadowing false
+hide empty members
+
+class "Paciente" as Paciente <<actor>>
+class "Panel de notificaciones" as Panel <<boundary>> {
+  Mostrar avisos, detalle y estado de la consulta
+  Recoger modo, selección y marcado
+}
+class "Acceso al servidor de avisos" as Acceso <<boundary>> {
+  Solicitar consultas y marcado con la sesión vinculada
+}
+class "Coordinación de notificaciones" as Control <<control>> {
+  Coordinar consultas, selección y marcado
+  Aplicar resultados del contexto vigente
+}
+class "Sesión del paciente" as Sesion <<entity>> {
+  Identidad autenticada y vigencia local
+}
+class "Bandeja visible" as Bandeja <<entity>> {
+  Modo de consulta y selección actual
+}
+class "Aviso mostrado" as Aviso <<entity>> {
+  Tipo, mensaje, fecha de envío y estado de lectura
+}
+
+Paciente --> Panel
+Panel --> Control
+Control --> Acceso
+Control --> Sesion
+Control --> Bandeja
+Bandeja "1" o-- "0..*" Aviso
+@enduml
+
+@startuml CU02-AC2
+title CU02 · Cliente · Acceder, consultar y seleccionar
+skinparam shadowing false
+autonumber
+actor Paciente
+boundary "Panel de notificaciones" as Panel
+control "Coordinación de notificaciones" as Control
+entity "Sesión del paciente" as Sesion
+boundary "Acceso al servidor de avisos" as Acceso
+entity "Bandeja visible" as Bandeja
+
+Paciente -> Panel : Abrir Notificaciones desde su área
+Panel -> Control : Activar bandeja
+Control -> Sesion : Comprobar rol y acceso vinculado
+alt Sin acceso de paciente habilitado
+  Control --> Panel : Mantener la opción inaccesible
+else Acceso habilitado
+  Control -> Bandeja : Iniciar en modo Todas
+  loop Consulta inicial, actualización o cambio de modo
+    opt Selección de otro modo
+      Paciente -> Panel : Elegir Todas o Pendientes de lectura
+      Panel -> Control : Cambiar modo
+      Control -> Bandeja : Guardar modo y vaciar avisos y selección
+    end
+    Control -> Panel : Mostrar carga y suspender acciones
+    Control ->> Acceso : Consultar en el modo elegido
+    Acceso -->> Control : Avisos o error
+    alt La respuesta pertenece a otra activación o sesión
+      Control -> Control : Descartar respuesta
+    else Acceso denegado en la sesión vigente
+      Control -> Bandeja : Limpiar datos
+      Control --> Panel : Volver al inicio de sesión de CU00
+    else Fallo técnico
+      Control --> Panel : Informar y permitir actualizar
+    else Consulta correcta
+      Control -> Bandeja : Incorporar avisos del modo activo
+      alt Bandeja vacía
+        Control --> Panel : Informar de la ausencia de avisos
+      else Hay avisos
+        Control --> Panel : Mostrar tipo, mensaje, fecha y estado
+        opt Seleccionar un aviso
+          Paciente -> Panel : Seleccionar una fila
+          Panel -> Control : Registrar selección
+          Control -> Bandeja : Conservar aviso seleccionado
+          Panel --> Paciente : Mostrar su mensaje completo
+        end
+      end
+    end
+  end
+end
+@enduml
+
+@startuml CU02-AC3
+title CU02 · Cliente · Marcar como leída y actualizar
+skinparam shadowing false
+autonumber
+actor Paciente
+boundary "Panel de notificaciones" as Panel
+control "Coordinación de notificaciones" as Control
+boundary "Acceso al servidor de avisos" as Acceso
+entity "Bandeja visible" as Bandeja
+
+Paciente -> Panel : Marcar como leída
+Panel -> Control : Solicitar marcado
+Control -> Bandeja : Comprobar selección pendiente
+alt Falta una selección válida, una consulta vigente o el panel está ocupado
+  Control --> Panel : Mantener el marcado inhabilitado
+else Marcado disponible en la sesión vigente
+  Control -> Panel : Suspender acciones durante el marcado
+  Control ->> Acceso : Marcar el aviso seleccionado
+  Acceso -->> Control : Confirmación, aviso no disponible o error
+  opt Se recibió un resultado del marcado
+    Control ->> Acceso : Volver a consultar el modo activo
+    Acceso -->> Control : Avisos o error de recarga
+  end
+  alt Respuesta de un contexto anterior
+    Control -> Control : Descartar datos y mensajes
+  else Acceso denegado durante el marcado o la recarga
+    Control -> Bandeja : Limpiar datos
+    Control --> Panel : Volver a CU00 e informar si se confirmó el marcado
+  else Falló el marcado
+    Control --> Panel : Informar del error
+  else Falló la recarga
+    Control --> Panel : Informar del resultado y del fallo de consulta
+    Control --> Panel : Permitir actualizar y suspender el marcado
+  else Bandeja actualizada
+    Control -> Bandeja : Incorporar avisos actualizados
+    Control --> Panel : Mostrar lista y resultado del marcado
+  end
+end
+@enduml
+
+@startuml CU02-AC4
+title CU02 · Cliente · Salir y descartar respuestas tardías
+skinparam shadowing false
+autonumber
+actor Paciente
+boundary "Panel de notificaciones" as Panel
+control "Coordinación de notificaciones" as Control
+entity "Bandeja visible" as Bandeja
+boundary "Acceso al servidor de avisos" as Acceso
+
+alt Volver al área del paciente
+  Paciente -> Panel : Volver
+else Cierre o sustitución de sesión a través de CU00
+  Panel -> Control : Comunicar salida del área
+end
+Control -> Control : Invalidar el contexto anterior
+Control -> Bandeja : Vaciar avisos y selección
+Control --> Panel : Limpiar detalle y mensajes
+opt Quedó una petición anterior en curso
+  Acceso -->> Control : Entregar resultado tardío
+  Control -> Control : Descartar datos y errores del contexto anterior
+  opt Panel reabierto con la misma sesión vigente
+    Control ->> Acceso : Consultar para la nueva activación
+  end
+end
+@enduml

@@ -1,0 +1,25 @@
+' Mockup retrospectivo de VistaGestionListasEspera, elaborado con asistencia de IA.
+' Responsable del caso de uso: Adriana Rodríguez Delgado. Revisión y aprobación humana pendientes.
+' Datos de ejemplo. Escenario: solicitud pendiente y hueco disponible seleccionados.
+
+@startsalt CU15-MC1
+{
+  { <b>Listas de espera | [Volver al área administrativa] }
+  {^"Solicitudes pendientes"
+    {#
+      <b>Solicitud | <b>DNI | <b>Prueba | <b>Prioridad | <b>Médico solicitante | <b>Fecha de solicitud
+      <back:#DDEBFB>S01 | <back:#DDEBFB>00000000T | <back:#DDEBFB>PR01 | <back:#DDEBFB>PREFERENTE | <back:#DDEBFB>M01 | <back:#DDEBFB>2026-12-10 09:00
+    }
+    { Prioridad | ^URGENTE^ | [Cambiar prioridad] | [Actualizar lista] }
+  }
+  {^"Huecos disponibles"
+    {#
+      <b>Hueco | <b>Médico | <b>Fecha | <b>Inicio | <b>Fin
+      <back:#DDEBFB>H01 | <back:#DDEBFB>M01 | <back:#DDEBFB>2026-12-15 | <back:#DDEBFB>11:00 | <back:#DDEBFB>11:30
+    }
+    { ID de médico | "M01     " | Fecha (AAAA-MM-DD) | "2026-12-15" | [Consultar huecos] }
+  }
+  [Asignar hueco]
+  Información · Huecos disponibles actualizados.
+}
+@endsalt

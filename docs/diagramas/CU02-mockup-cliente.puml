@@ -1,0 +1,21 @@
+' Mockup retrospectivo de VistaNotificacionesPaciente, elaborado con asistencia de IA.
+' Responsable del caso de uso: Adriana Rodríguez Delgado. Revisión y aprobación humana pendientes.
+' Datos de ejemplo. Escenario: una notificación pendiente seleccionada.
+
+@startsalt CU02-MC1
+{
+  {
+    <b>Notificaciones | Mostrar | ^Pendientes^ | [Actualizar]
+  }
+  {^"Avisos"
+    {#
+      <b>Tipo | <b>Mensaje | <b>Fecha de envío | <b>Estado
+      <back:#DDEBFB>Preparación previa | <back:#DDEBFB>Acuda en ayunas a la prueba. | <back:#DDEBFB>14/12/2026 10:00 | <back:#DDEBFB>Pendiente
+    }
+  }
+  {^"Mensaje seleccionado"
+    Acuda en ayunas a la prueba.
+  }
+  { [Marcar como leída] | [Volver al área del paciente] }
+}
+@endsalt

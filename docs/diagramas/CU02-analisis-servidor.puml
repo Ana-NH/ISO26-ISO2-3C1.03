@@ -1,0 +1,105 @@
+' Ampliación retrospectiva de RF02 para la entrega final, elaborada con asistencia de IA.
+' Responsable del caso de uso: Adriana Rodríguez Delgado. Revisión y aprobación humana pendientes.
+' Referencias: PR #138 y #140, D-007, D-0012 y D-0013, implementación y catálogos de pruebas del caso de uso.
+
+@startuml CU02-AS1
+title CU02 · Servidor · Clases de análisis BCE
+skinparam shadowing false
+hide empty members
+
+class "Cliente del paciente" as Cliente <<actor>>
+class "Acceso a notificaciones" as Acceso <<boundary>> {
+  Recibir peticiones de la sesión vinculada
+}
+class "Gestión de avisos del paciente" as Control <<control>> {
+  Resolver titular en cada operación
+  Consultar, filtrar y marcar avisos propios
+}
+class "Sesión autenticada" as Sesion <<entity>> {
+  Identidad del titular, rol y vigencia
+}
+class "Notificación" as Aviso <<entity>> {
+  Identificador, titular, tipo, mensaje y fecha de envío
+  Estado de lectura
+}
+
+Cliente --> Acceso
+Acceso --> Control
+Control --> Sesion
+Control --> Aviso
+
+note right of Aviso
+  Tipos de RF02: cita, preparación previa
+  y disponibilidad de informe.
+end note
+@enduml
+
+@startuml CU02-AS2
+title CU02 · Servidor · Consultar todos los avisos o los pendientes
+skinparam shadowing false
+autonumber
+actor "Cliente del paciente" as Cliente
+boundary "Acceso a notificaciones" as Acceso
+control "Gestión de avisos del paciente" as Control
+entity "Sesión autenticada" as Sesion
+entity "Notificación" as Aviso
+
+Cliente -> Acceso : Consultar todos los avisos o los pendientes
+Acceso -> Control : Solicitar avisos de la sesión vinculada
+Control -> Sesion : Resolver identidad de paciente vigente
+Sesion --> Control : Titular admitido o denegación
+alt Sesión ausente, expirada, revocada o rol diferente
+  Control --> Acceso : Denegar acceso
+else Paciente admitido
+  Control -> Aviso : Obtener solo los avisos de ese titular
+  alt Fallo de lectura
+    Aviso --> Control : Fallo técnico
+    Control --> Acceso : Propagar fallo
+  else Consulta correcta
+    Aviso --> Control : Avisos propios, posiblemente ninguno
+    opt Modo de pendientes
+      Control -> Control : Conservar solo los avisos sin leer
+    end
+    Control --> Acceso : Resultado, incluida la lista vacía
+  end
+end
+Acceso --> Cliente : Lista o error
+@enduml
+
+@startuml CU02-AS3
+title CU02 · Servidor · Validar titularidad y marcar como leída
+skinparam shadowing false
+autonumber
+actor "Cliente del paciente" as Cliente
+boundary "Acceso a notificaciones" as Acceso
+control "Gestión de avisos del paciente" as Control
+entity "Sesión autenticada" as Sesion
+entity "Notificación" as Aviso
+
+Cliente -> Acceso : Marcar como leída por identificador
+Acceso -> Control : Solicitar marcado en la sesión vinculada
+alt Falta el identificador o está en blanco
+  Control --> Acceso : Rechazar entrada inválida
+else Identificador válido
+  Control -> Sesion : Resolver identidad de paciente vigente
+  alt Paciente no admitido
+    Sesion --> Control : Denegación
+    Control --> Acceso : Denegar acceso
+  else Paciente admitido
+    Sesion --> Control : Titular
+    Control -> Aviso : Actualizar el aviso por titular e identificador
+    alt Aviso propio
+      opt Pendiente de lectura
+        Aviso -> Aviso : Cambiar a leído
+      end
+      Aviso --> Control : Confirmar, incluso si ya estaba leído
+    else Aviso ajeno o inexistente
+      Aviso --> Control : Indicar que no está disponible
+    else Fallo de escritura
+      Aviso --> Control : Fallo técnico
+    end
+    Control --> Acceso : Confirmación, no disponible o fallo
+  end
+end
+Acceso --> Cliente : Resultado del marcado o error
+@enduml
