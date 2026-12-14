@@ -1,0 +1,242 @@
+@startuml CU11-diseno-cliente
+title CU11 - Consulta de estadísticas de solicitudes, tiempos de espera y adherencia al seguimiento del médico\nDiseño del cliente Swing - RF11
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package contratos {
+    interface GestionEstadisticasMedico <<existente en feature/CU11-servidor>> {
+        +consultarEstadisticasMedico(referenciaSesion : String, filtro : FiltroEstadisticasMedicoDto) : EstadisticasSolicitudesMedicoDto
+    }
+
+    class FiltroEstadisticasMedicoDto <<record>> {
+        +idMedico : String
+        +fechaDesde : LocalDate
+        +fechaHasta : LocalDate
+        +modalidad : ModalidadPruebaDto
+        +prioridad : PrioridadDto
+    }
+
+    class EstadisticasSolicitudesMedicoDto <<record>> {
+        +idMedico : String
+        +totalSolicitudes : int
+        +totalSolicitudesCitadas : int
+        +totalSolicitudesRealizadas : int
+        +totalSolicitudesPendientes : int
+        +totalSolicitudesCanceladas : int
+        +mediaGlobalDiasHastaCita : double
+        +mediaGlobalDiasHastaRealizacion : double
+        +desgloseTiemposPorPrioridad : List<DetalleTiempoEsperaMedicoDto>
+        +desgloseUsoRecursos : List<DetalleUsoRecursoMedicoDto>
+        +totalPrescripcionesSeguimiento : int
+        +seguimientosCumplidos : int
+        +porcentajeAdherenciaSeguimiento : double
+    }
+
+    class DetalleTiempoEsperaMedicoDto <<record>> {
+        +prioridad : PrioridadDto
+        +totalSolicitudes : int
+        +solicitudesCitadas : int
+        +solicitudesRealizadas : int
+        +mediaDiasHastaCita : double
+        +mediaDiasHastaRealizacion : double
+        +maximoDiasEspera : long
+    }
+
+    class DetalleUsoRecursoMedicoDto <<record>> {
+        +modalidad : ModalidadPruebaDto
+        +recursoSala : String
+        +totalPruebasSolicitadas : int
+        +totalPruebasRealizadas : int
+        +minutosEstimadosUso : int
+        +porcentajeUso : double
+    }
+
+    enum ModalidadPruebaDto <<existente>>
+    enum PrioridadDto <<existente>>
+    enum Rol <<existente>>
+}
+
+package cliente.modelo {
+    class SesionUsuario <<existente>> {
+        +rol() : Rol
+    }
+}
+
+package cliente.configuracion {
+    class AplicacionCliente <<modificado>> {
+        -vincularEstadisticas : Function<String, GestionEstadisticasMedico> [0..1]
+        +iniciar() : void
+    }
+}
+
+package cliente.navegacion {
+    class NavegadorAplicacion <<modificado>> {
+        -TARJETA_ESTADISTICAS_MEDICO : String
+        -alSalirEstadisticas : Runnable
+        +registrarEstadisticasMedico(vista : JPanel, accesoMedico : BooleanSupplier, alEntrar : Runnable, alSalir : Runnable, cerrarSesion : Runnable) : void
+    }
+}
+
+package cliente.controlador {
+    class ControladorAutenticacion <<modificado>> {
+        +getSesionActual() : Optional<SesionUsuario>
+        +estadisticasDe(sesion : SesionUsuario) : Optional<GestionEstadisticasMedico>
+        +accesoEstadisticasTerminado(usuario : SesionUsuario, operacionCompletada : boolean) : void
+        +cerrarSesion() : void
+    }
+
+    class "ControladorAutenticacion.Acceso" as Acceso <<modificado>> {
+        +usuario : SesionUsuario
+        +referencia : String [0..1]
+        +estadisticas : GestionEstadisticasMedico [0..1]
+    }
+
+    class ControladorEstadisticasMedico <<nuevo>> {
+        -vista : VistaEstadisticasMedico
+        -sesionActual : Supplier<Optional<SesionUsuario>>
+        -estadisticasDe : Function<SesionUsuario, Optional<GestionEstadisticasMedico>>
+        -accesoTerminado : BiConsumer<SesionUsuario, Boolean>
+        -lanzarTrabajo : Consumer<SwingWorker<?, ?>>
+        -activo : Contexto [0..1]
+        -trabajoVisible : Trabajo [0..1]
+        -ocupado : boolean
+        -iniciado : boolean
+        +ControladorEstadisticasMedico(vista : VistaEstadisticasMedico, sesionActual : Supplier<Optional<SesionUsuario>>, estadisticasDe : Function<SesionUsuario, Optional<GestionEstadisticasMedico>>, accesoTerminado : BiConsumer<SesionUsuario, Boolean>)
+        +ControladorEstadisticasMedico(vista : VistaEstadisticasMedico, sesionActual : Supplier<Optional<SesionUsuario>>, estadisticasDe : Function<SesionUsuario, Optional<GestionEstadisticasMedico>>, accesoTerminado : BiConsumer<SesionUsuario, Boolean>, lanzarTrabajo : Consumer<SwingWorker<?, ?>>)
+        +iniciar() : void
+        +activar() : void
+        +desactivar() : void
+        +estaOcupado() : boolean
+        -consultar() : void
+        -vigente(contexto : Contexto) : boolean
+    }
+
+    class Contexto <<nuevo>> {
+        +sesion : SesionUsuario
+        +contrato : GestionEstadisticasMedico
+    }
+
+    class Trabajo <<nuevo>> {
+        +contexto : Contexto
+        +filtro : FiltroEstadisticasMedicoDto
+    }
+}
+
+package cliente.vista {
+    class VistaEstadisticasMedico <<nuevo>> {
+        +VistaEstadisticasMedico()
+        +leerFechaDesde() : String
+        +leerFechaHasta() : String
+        +modalidadSeleccionada() : ModalidadPruebaDto
+        +prioridadSeleccionada() : PrioridadDto
+        +alConsultar(accion : Runnable) : void
+        +establecerCargando(cargando : boolean) : void
+        +renderizar(resultado : EstadisticasSolicitudesMedicoDto, mensaje : String) : void
+    }
+
+    class JPanel <<Swing>>
+}
+
+VistaEstadisticasMedico --|> JPanel
+
+AplicacionCliente ..> ControladorAutenticacion : ensambla
+AplicacionCliente ..> NavegadorAplicacion : ensambla
+AplicacionCliente ..> ControladorEstadisticasMedico : crea y conecta
+AplicacionCliente ..> VistaEstadisticasMedico : crea
+
+ControladorAutenticacion --> "1" NavegadorAplicacion
+ControladorAutenticacion *-- "0..1" Acceso
+Acceso --> "1" SesionUsuario
+Acceso --> "0..1" GestionEstadisticasMedico : contrato ligado a la sesión
+
+ControladorEstadisticasMedico ..> ControladorAutenticacion : callbacks inyectados
+ControladorEstadisticasMedico --> "1" VistaEstadisticasMedico
+ControladorEstadisticasMedico --> "0..1" Contexto : sesión activa
+ControladorEstadisticasMedico --> "0..1" Trabajo : consulta visible
+ControladorEstadisticasMedico --> "0..1" GestionEstadisticasMedico : contrato de la sesión
+ControladorEstadisticasMedico ..> Rol : exige MEDICO
+Contexto --> "1" SesionUsuario
+Contexto --> "1" GestionEstadisticasMedico
+Trabajo --> "1" Contexto
+Trabajo --> "1" FiltroEstadisticasMedicoDto
+
+NavegadorAplicacion --> "0..1" VistaEstadisticasMedico : tarjeta médica
+NavegadorAplicacion ..> ControladorEstadisticasMedico : callbacks de entrada y salida
+NavegadorAplicacion ..> Rol : muestra acceso a MEDICO
+
+VistaEstadisticasMedico ..> EstadisticasSolicitudesMedicoDto : presenta resultado
+VistaEstadisticasMedico ..> FiltroEstadisticasMedicoDto : captura criterios
+VistaEstadisticasMedico ..> ModalidadPruebaDto
+VistaEstadisticasMedico ..> PrioridadDto
+
+GestionEstadisticasMedico ..> FiltroEstadisticasMedicoDto
+GestionEstadisticasMedico ..> EstadisticasSolicitudesMedicoDto
+FiltroEstadisticasMedicoDto --> ModalidadPruebaDto
+FiltroEstadisticasMedicoDto --> PrioridadDto
+EstadisticasSolicitudesMedicoDto o-- "0..*" DetalleTiempoEsperaMedicoDto
+EstadisticasSolicitudesMedicoDto o-- "0..*" DetalleUsoRecursoMedicoDto
+DetalleTiempoEsperaMedicoDto --> PrioridadDto
+DetalleUsoRecursoMedicoDto --> ModalidadPruebaDto
+SesionUsuario --> Rol
+
+note right of ControladorEstadisticasMedico
+  El contrato se obtiene mediante inyección por constructor.
+  activar() comprueba que la sesión vigente tenga el rol MEDICO
+  y que disponga del contrato ligado a esa sesión.
+  Una consulta en curso bloquea nuevas consultas concurrentes.
+  SwingWorker ejecuta la llamada al contrato fuera del EDT.
+  La vista solo se actualiza en el EDT y si el contexto
+  de sesión continúa vigente.
+  desactivar() invalida el contexto para descartar respuestas
+  tardías de una pantalla ya abandonada.
+end note
+
+note right of GestionEstadisticasMedico
+  El cliente depende de la interfaz compartida, no de las clases
+  de servicio, adaptadores, repositorios ni entidades del servidor.
+  El contrato Java no representa transporte de red.
+end note
+
+note bottom of FiltroEstadisticasMedicoDto
+  El cliente envía criterios de fecha, modalidad y prioridad.
+  No obtiene la identidad profesional desde SesionUsuario:
+  el servidor valida la sesión, resuelve el médico autorizado
+  y rechaza filtros que intenten consultar otro identificador.
+end note
+
+note bottom of AplicacionCliente
+  Se amplía la composición existente sin crear otro JFrame.
+  La función de vinculación recibe la referencia de sesión
+  y crea el contrato para el flujo autenticado.
+  Las dependencias de producción siguen dirigidas a contratos.
+end note
+
+note bottom of NavegadorAplicacion
+  La pantalla se registra como tarjeta del área médica existente.
+  Se reutilizan las acciones comunes de entrada, regreso
+  y cierre de sesión; no se reemplazan otras opciones médicas.
+end note
+
+note left of ControladorAutenticacion
+  La vinculación del contrato se realiza solo para una sesión
+  cuyo rol autenticado sea MEDICO.
+  La referencia de sesión se conserva en el Acceso vigente.
+end note
+
+note bottom of package cliente.configuracion
+  DECISIONS.md D-004 y D-0013:
+  arquitectura cliente-servidor multimódulo, MVC Swing,
+  contratos compartidos, dependencias unidireccionales,
+  inyección por constructor y composición comprobable en pruebas.
+  D-0014 sigue siendo una propuesta pendiente de ratificación;
+  se identifica aquí únicamente como contexto de sesiones.
+end note
+
+legend bottom
+  <<existente>> componente reutilizado
+  <<modificado>> componente existente con ampliación propuesta
+  <<nuevo>> componente de CU11 cliente
+endlegend
+
+@enduml
