@@ -1,0 +1,160 @@
+@startuml CU16-SS1
+title CU16 · servidor · Vinculación de la fachada a CU00
+skinparam shadowing false
+footer RF16 · Secuencia retrospectiva pendiente de revisión por la responsable del CU16
+autonumber
+
+participant "Vinculador inyectado en el cliente" as Cliente
+participant "ComposicionCitasAdministrativas.\nConInformesOperativos" as Montaje
+participant ComposicionSeguridad as Seguridad
+participant GestionInformesOperativosAdaptador as Adaptador
+
+Cliente -> Montaje : informesOperativos(referencia)
+Montaje -> Seguridad : informesOperativos(referencia)
+create Adaptador
+Seguridad -> Adaptador : new GestionInformesOperativosAdaptador(consultaProtegida)
+note right of Adaptador
+  El Supplier captura la referencia CU00 y llama
+  a DespachoProtegido.Enlace.ejecutar(referencia, null)
+  cada vez que se solicita el informe.
+end note
+Seguridad --> Montaje : GestionInformesOperativos
+Montaje --> Cliente : fachada vinculada
+
+note over Montaje, Seguridad
+  enMemoriaConInformesOperativos(...) crea el servicio
+  con OperacionesCitas y el repositorio de realizaciones del flujo.
+  ensamblarConInformesOperativos(...) registra la ruta en el despacho.
+  La admisión de la sesión ocurre al generar el informe.
+end note
+@enduml
+
+@startuml CU16-SS2
+title CU16 · servidor · Consulta protegida del informe operativo
+skinparam shadowing false
+footer RF16 · Secuencia retrospectiva pendiente de revisión por la responsable del CU16
+autonumber
+
+participant "Cliente\n(vía GestionInformesOperativos)" as Cliente
+participant GestionInformesOperativosAdaptador as Adaptador
+participant "Supplier<Informe>\nde la fachada" as Consulta
+participant "DespachoProtegido.\nEnlace<Void, Informe>" as Enlace
+participant "DespachoProtegido.Operacion\n(lambda de ComposicionSeguridad)" as Operacion
+participant ServicioSesiones as Sesiones
+participant PoliticaAutorizacion as Politica
+participant ServicioInformesOperativos as Servicio
+
+Cliente -> Adaptador : generarInforme(FiltroInformeOperativoDto)
+Adaptador -> Adaptador : Objects.requireNonNull(filtro, mensaje)
+alt Filtro nulo
+  Adaptador --> Cliente : NullPointerException
+else Filtro presente
+  Adaptador -> Consulta : get()
+  Consulta -> Enlace : ejecutar(referencia, null)
+  note right of Enlace
+    ejecutar.apply(...) delega en la operación registrada
+    con la ruta GENERAR_INFORMES_OPERATIVOS.
+  end note
+  Enlace -> Operacion : ejecutar(referencia, ruta, null)
+  Operacion -> Sesiones : admitir(referencia, ruta.rol(), ruta.permisos())
+  note right of Sesiones
+    Rol.ADMINISTRATIVO y
+    PermisoFuncional.CU16_GENERAR_INFORMES.
+  end note
+  Sesiones -> Politica : comprobar(actual, clave, rol, permisos, ahora,\ninactividadNanos, vidaAbsolutaNanos)
+  Politica --> Sesiones : DecisionAdmision
+  Sesiones --> Operacion : DecisionAdmision
+  alt Referencia inválida, sesión no vigente, rol distinto o permiso ausente
+    Operacion --> Enlace : SecurityException
+    Enlace --> Consulta : SecurityException
+    Consulta --> Adaptador : SecurityException
+    Adaptador --> Cliente : SecurityException
+  else Acceso admitido
+    Operacion -> Servicio : generarInforme()
+    note right of Servicio : Captura y cálculo en CU16-SS3.
+    alt Generación correcta
+      Servicio --> Operacion : ServicioInformesOperativos.Informe
+      Operacion --> Enlace : Informe
+      Enlace --> Consulta : Informe
+      Consulta --> Adaptador : Informe
+      Adaptador -> Adaptador : Construir InformeOperativoDto con los tres resúmenes\ny sus detalles, convirtiendo Prioridad a PrioridadDto
+      Adaptador --> Cliente : InformeOperativoDto
+    else Fallo técnico
+      Servicio --> Operacion : excepción
+      Operacion --> Enlace : propaga la excepción
+      Enlace --> Consulta : propaga la excepción
+      Consulta --> Adaptador : propaga la excepción
+      Adaptador --> Cliente : propaga la excepción
+    end
+  end
+end
+@enduml
+
+@startuml CU16-SS3
+title CU16 · servidor · Captura coordinada y cálculo
+skinparam shadowing false
+footer RF16 · Secuencia retrospectiva pendiente de revisión por la responsable del CU16
+autonumber
+
+participant "DespachoProtegido.Operacion\n(lambda de ComposicionSeguridad)" as Operacion
+participant ServicioInformesOperativos as Servicio
+participant OperacionesCitas as Operaciones
+participant "Supplier pasado a coordinar()\n(lambda de coordinarRealizacion())" as Coordinada
+participant "Supplier<Datos>\n(lambda de generarInforme())" as Lectura
+database RepositorioAgendasMedicos as Agendas
+database RepositorioCitas as Citas
+database RepositorioSolicitudesEnMemoria as Solicitudes
+database RepositorioPruebasRealizadas as Realizaciones
+
+Operacion -> Servicio : generarInforme()
+Servicio -> Operaciones : coordinarRealizacion(realizaciones, operacion)
+Operaciones -> Operaciones : coordinar(() -> ...)
+group coordinar() adquiere agendas, solicitudes y citas en ese orden
+  Operaciones -> Coordinada : get()
+  group La lambda adquiere el monitor de realizaciones
+    Coordinada -> Lectura : operacion.get()
+    Lectura -> Operaciones : agendas()
+    Operaciones --> Lectura : repositorio de agendas
+    Lectura -> Agendas : listarHuecos()
+    Agendas --> Lectura : List<HuecoAgenda>
+    Lectura -> Operaciones : citas()
+    Operaciones --> Lectura : repositorio de citas
+    Lectura -> Citas : listarCitas()
+    Citas --> Lectura : List<Cita>
+    Lectura -> Operaciones : solicitudes()
+    Operaciones --> Lectura : repositorio de solicitudes
+    Lectura -> Solicitudes : listarSolicitudes()
+    Solicitudes --> Lectura : List<SolicitudPrueba>
+    Lectura -> Realizaciones : listarRealizaciones()
+    Realizaciones --> Lectura : List<PruebaRealizada>
+    Lectura --> Coordinada : Datos
+  end
+  Coordinada --> Operaciones : Datos
+end
+note right of Operaciones
+  Al salir se liberan realizaciones, citas,
+  solicitudes y agendas en ese orden,
+  incluso si se propaga un fallo de lectura.
+end note
+Operaciones --> Servicio : Datos
+
+Servicio -> Servicio : ocupacion(datos.huecos())
+note right of Servicio
+  Cuenta huecos por médico en DISPONIBLE, OCUPADO
+  y BLOQUEADO. Completa con cero los estados ausentes.
+end note
+Servicio -> Servicio : esperas(datos)
+note right of Servicio
+  Por prioridad, cuenta solicitudes y presencia de fechas
+  de solicitud, cita programada y realización.
+  Cruza por idSolicitud y DNI del paciente, una vez por
+  solicitud en cada recuento. Una cita cancelada aporta
+  su fecha programada si la conserva.
+end note
+Servicio -> Servicio : cancelaciones(datos.citas())
+note right of Servicio
+  Agrupa solo las citas CANCELADA por tipo de prueba.
+  Cada agrupación puede devolver una lista vacía.
+end note
+Servicio --> Operacion : ServicioInformesOperativos.Informe
+@enduml
