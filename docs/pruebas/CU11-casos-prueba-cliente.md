@@ -1,69 +1,119 @@
-# CU11 / RF11 · Diseño de pruebas del cliente
+# CU11 / RF11 · Diseño y resultados de pruebas del cliente
 
 ## 1. Objetivo y alcance
 
-Este plan verifica el cliente Swing MVC para consultar estadísticas de solicitudes, tiempos de espera, uso de recursos y adherencia al seguimiento del médico. Cubre la vista, el controlador asíncrono, el enlace autenticado de la sesión, la navegación y la composición de `AplicacionCliente`. Las pruebas crean componentes sin abrir ventanas y ejecutan las interacciones Swing en el EDT.
+Verificar el cliente Swing MVC para consultar estadísticas de solicitudes, tiempos de espera, uso estimado de recursos y adherencia al seguimiento del médico. La etapa cliente cubre vista, controlador asíncrono, enlace autenticado de sesión, navegación y composición de `AplicacionCliente`.
 
-El cliente envía `idMedico = null`; la autorización y la resolución del médico corresponden al contrato ligado a la referencia de sesión. Se excluyen persistencia, reglas del servidor y pruebas de integración cliente-servidor, reservadas para la Etapa 4. No se modifican fuentes de producción en esta etapa.
+Las pruebas unitarias Swing construyen componentes sin abrir ventanas y ejecutan interacciones en el EDT. La prueba cliente-servidor está separada en `servidor/src/test/java/es/uclm/esi/iso2/integracion/cu11/EstadisticasMedicoClienteIntegracionTest.java`, donde se compone el cliente con el servidor real en una misma JVM.
 
-## 2. Técnicas aplicadas
+El cliente envía `idMedico = null`; el adaptador resuelve la identidad profesional a partir de la referencia de sesión. El contrato Java compartido no representa por sí mismo un transporte de red.
 
-- **Partición en clases de equivalencia:** acceso válido, sesión ausente, rol no médico, contrato no vinculado; filtros opcionales válidos y fechas inválidas; respuestas correctas, vacías y excepcionales.
-- **Análisis de valores límite:** filtros vacíos, fechas iguales, límites inclusivos y rango invertido; resultados sin filas y con filas.
-- **Cobertura de decisiones y ramas:** rol y contrato presentes/ausentes, ambas fechas opcionales, validación de rango, resultado/excepción y contexto vigente/obsoleto.
-- **Concurrencia y EDT:** `SwingUtilities.invokeAndWait` para construir e interactuar con la interfaz; lanzadores controlados y `CountDownLatch` para comprobar ejecución fuera del EDT, bloqueo de solicitudes y respuestas tardías. No se usa `Thread.sleep`.
-- **Seguridad de sesión y rol:** solo una sesión médica vigente con contrato asociado obtiene la consulta; la referencia de sesión se mantiene encapsulada por autenticación y los resultados de otra sesión se descartan.
+## 2. Técnicas aplicadas y clases de equivalencia
 
-## 3. Diseño de casos de prueba
+- **Clases de equivalencia:** sesión médica válida, sesión ausente, rol distinto de médico y contrato no vinculado; filtros válidos e inválidos; resultado correcto, nulo y excepción.
+- **Valores límite:** filtros vacíos, fechas iguales, límites inclusivos, rango invertido y resultados vacíos/no vacíos.
+- **EDT y asincronía:** creación/interacción en EDT y ejecución del contrato fuera del EDT mediante `SwingWorker`.
+- **Concurrencia cliente:** bloqueo de una segunda consulta mientras hay un trabajo activo y descarte de respuestas tardías al invalidar contexto o cambiar sesión.
+- **Seguridad:** sesión/rol en el cliente como control de navegación y autorización definitiva en el adaptador servidor.
 
-### Vista · `VistaEstadisticasMedicoTest`
+No se ha localizado una matriz formal Each-Use ni Pairwise para CU11. Tampoco hay cálculo documentado del porcentaje de pares factibles cubiertos; no se asigna un porcentaje.
 
-| ID | Preparación y acción | Resultado esperado |
+## 3. Casos de prueba de vista
+
+Clase: `cliente/src/test/java/es/uclm/esi/iso2/cliente/vista/VistaEstadisticasMedicoTest.java`.
+
+| ID | Método JUnit real | Escenario |
 |---|---|---|
-| `CP-VI-01` | Crear la vista en el EDT y comprobar filtros, indicadores, tablas y estado inicial. | Filtros opcionales vacíos, indicadores sin datos, tablas vacías y controles correctamente identificados. |
-| `CP-VI-02` | Leer fechas y selecciones; invocar limpieza de filtros y resultados. | Se leen los valores introducidos y la opción “Todas”; la limpieza restablece filtros, indicadores y tablas. |
-| `CP-VI-03` | Renderizar un DTO con métricas y detalles por prioridad y recurso. | Los diez indicadores y ambas tablas muestran los valores formateados; ninguna celda es editable. |
-| `CP-VI-04` | Emitir mensajes informativo, de éxito y error; activar y desactivar carga; disparar acciones registradas. | Mensajes distinguibles por color, controles deshabilitados/habilitados según carga y callbacks invocados una vez. |
+| CP-VI-01 | `estadoInicial` | Componentes, filtros, indicadores, tablas y estado inicial. |
+| CP-VI-02 | `leeYLimpiaFiltros` | Lectura de fechas/modalidad/prioridad y limpieza. |
+| CP-VI-03 | `renderizaResumenYDesgloses` | Presentación del DTO, indicadores y tablas no editables. |
+| CP-VI-04 | `diferenciaMensajesYCarga` | Mensajes informativos/de error/de éxito y estado de carga. |
 
-### Controlador · `ControladorEstadisticasMedicoTest`
+## 4. Casos de prueba del controlador
 
-| ID | Preparación y acción | Resultado esperado |
+Clase: `cliente/src/test/java/es/uclm/esi/iso2/cliente/controlador/ControladorEstadisticasMedicoTest.java`.
+
+| ID | Método JUnit real | Escenario |
 |---|---|---|
-| `CP-CO-01` | Inicializar más de una vez y activar con sesión `MEDICO` y contrato vinculado. | La inicialización no duplica listeners; una consulta inicial sin filtros se ejecuta fuera del EDT y presenta el resultado en el EDT. |
-| `CP-CO-02` | Activar sin sesión, con otro rol o sin contrato. | No se lanza trabajo; la vista queda limpia y muestra denegación de acceso. |
-| `CP-CO-03` | Consultar con fechas iguales en el límite del rango, modalidad y prioridad seleccionadas. | El filtro conserva los extremos inclusivos y envía `idMedico = null`. |
-| `CP-CO-04` | Consultar con fecha de sintaxis/calendario inválido y con `fechaDesde > fechaHasta`. | Mensaje claro en español y ninguna llamada adicional al contrato. |
-| `CP-CO-05` | Mantener una consulta pendiente y solicitar otra. | `estaOcupado()` es cierto, los controles de consulta quedan bloqueados y no se inicia una segunda petición. |
-| `CP-CO-06` | Provocar una excepción de consulta y una `SecurityException` con texto centinela sensible. | Se muestra el error de consulta; el rechazo notifica `accesoTerminado` con `false` sin exponer el centinela. |
-| `CP-CO-07` | Retener una respuesta y desactivar, sustituir la sesión o desvincular el contrato antes de liberarla. | No se renderizan métricas ni tablas de la respuesta obsoleta. |
-| `CP-CO-08` | Consultar/limpiar sin contexto; limpiar con contexto vigente; intentar consultar y limpiar mientras hay trabajo. | Se deniega la consulta inactiva, se limpia el resultado vigente y las acciones concurrentes no alteran ni duplican el trabajo. |
-| `CP-CO-09` | Simular rechazo del lanzador, cancelación, respuesta nula y excepciones sin mensaje útil. | Se restablece la vista ante el rechazo de lanzamiento y se muestran mensajes de cancelación o error genérico según corresponda. |
-| `CP-CO-10` | Cambiar la sesión en la última comprobación de vigencia, después de obtener la respuesta. | El resultado tardío no actualiza la vista. |
+| CP-CO-01 | `activaMedicoYConsultaInicial` | Activa sesión médica y ejecuta la consulta inicial. |
+| CP-CO-02 | `rechazaAccesosNoAutorizados` | Rechaza ausencia de sesión, rol distinto o contrato no disponible. |
+| CP-CO-03 | `enviaFiltrosValidos` | Envía fechas, modalidad y prioridad, dejando identidad al servidor. |
+| CP-CO-04 | `validaFechasSinLlamarAlContrato` | Rechaza formato inválido y rango invertido antes de invocar contrato. |
+| CP-CO-05 | `bloqueaConsultaConcurrente` | No inicia una segunda petición mientras hay una activa. |
+| CP-CO-06 | `manejaFallosYNotificaAcceso` | Gestiona fallo de consulta y denegación de seguridad. |
+| CP-CO-07 | `protegeConsultaInactivaYLimpiaResultados` | Impide consultar sin contexto y limpia resultados al desactivar. |
+| CP-CO-08 | `trataFalloLanzamientoCancelacionYResultadoNulo` | Trata fallo al lanzar SwingWorker, cancelación y respuesta nula. |
+| CP-CO-09 | `descartaResultadoSiCambiaSesionTrasLaConsulta` | Descarta respuesta si cambia la sesión durante la consulta. |
 
-### Navegación y autenticación · `NavegacionEstadisticasMedicoTest`
+Surefire registra 15 invocaciones para esta clase en la CI consultada; el número de invocaciones puede superar el de métodos por pruebas parametrizadas.
 
-| ID | Preparación y acción | Resultado esperado |
+## 5. Navegación y composición
+
+Clase: `cliente/src/test/java/es/uclm/esi/iso2/cliente/configuracion/NavegacionEstadisticasMedicoTest.java`.
+
+| ID | Método JUnit real | Escenario |
 |---|---|---|
-| `CP-NA-01` | Registrar una tarjeta CU11 y repetir el registro. | El primer registro crea la opción médica; el duplicado lanza `IllegalStateException`. |
-| `CP-NA-02` | Cambiar entre áreas/roles y variar la disponibilidad de acceso médico. | “Consultar estadísticas” solo está visible en el área médica cuando el acceso está disponible. |
-| `CP-NA-03` | Entrar en CU11 y volver al área médica. | Se invocan una vez los callbacks de entrada y salida y la tarjeta queda oculta al regresar. |
+| CP-NA-01 | `rechazaRegistroDuplicado` | Impide registrar dos veces la tarjeta CU11. |
+| CP-NA-02 | `controlaVisibilidadPorRolYAcceso` | Muestra la opción solo en el área médica y con acceso disponible. |
+| CP-NA-03 | `activaYDesactivaLaTarjeta` | Comprueba callbacks de entrada y salida. |
+| CP-NA-04 | `componeAutenticacionNavegacionYConsulta` | Compone inicio de sesión, vinculación del contrato, navegación y consulta. |
 
-### Integración de composición · `NavegacionEstadisticasMedicoTest`
+## 6. Integración cliente-servidor
 
-| ID | Preparación y acción | Resultado esperado |
-|---|---|---|
-| `CP-IN-01` | Crear `AplicacionCliente.conEstadisticasMedico(...)`, iniciar sesión médica y consultar desde la tarjeta integrada. | Se vincula el contrato con la referencia emitida, se realiza la consulta y se muestra el resumen sin crear un `JFrame`. |
+Clase: `servidor/src/test/java/es/uclm/esi/iso2/integracion/cu11/EstadisticasMedicoClienteIntegracionTest.java`.
 
-## 4. Trazabilidad y resultados reales
+| ID | Escenario | Invocaciones CI |
+|---|---|---:|
+| CP-IN-01 | Inicio de sesión médica, carga inicial, filtros y lectura de resultados calculados por el servicio real. | 1 |
+| CP-IN-02 | Ocultación de tarjeta y ausencia de vinculación del contrato para roles no médicos (`ADMINISTRATIVO`, `PACIENTE`). | 2 |
+| CP-IN-03 | Revocación de sesión en servidor y denegación de la siguiente consulta del cliente. | 1 |
+| **Total** | | **4** |
 
-Ejecución de `mvn clean verify` el **14/12/2026**: **TODOS LOS CASOS EN VERDE (PASSED / Superado)**. El reactor completo ejecutó 2.981 pruebas, con 0 fallos, 0 errores y 0 omitidas. Las métricas JaCoCo del módulo `cliente` superan los umbrales del proyecto (líneas > 80 %, ramas ≥ 65 %): **CUMPLIDOS**.
+La integración se ejecuta en una única JVM mediante la interfaz compartida. No acredita comunicación por red ni integración con sistemas hospitalarios externos.
 
-| Requisito/área | Casos | Clase y métodos JUnit | Resultado real |
-|---|---|---|---|
-| Vista, filtros y estado | `CP-VI-01`–`CP-VI-04` | `VistaEstadisticasMedicoTest` | Superado · 4 pruebas |
-| Cobertura de `VistaEstadisticasMedico` | `CP-VI-01`–`CP-VI-04` | JaCoCo · módulo `cliente` | 100,00 % líneas (227/227; 0 perdidas) · 85,71 % ramas (36/42; 6 perdidas) |
-| Acceso, filtros, concurrencia y sesión | `CP-CO-01`–`CP-CO-10` | `ControladorEstadisticasMedicoTest` | Superado · 15 pruebas |
-| Cobertura de `ControladorEstadisticasMedico` | `CP-CO-01`–`CP-CO-10` | JaCoCo · módulo `cliente` | 96,40 % líneas (134/139; 5 perdidas) · 91,67 % ramas (55/60; 5 perdidas) |
-| Registro, visibilidad y callbacks | `CP-NA-01`–`CP-NA-03` | `NavegacionEstadisticasMedicoTest` | Superado · 3 pruebas |
-| Composición autenticada | `CP-IN-01` | `NavegacionEstadisticasMedicoTest` | Superado · 1 prueba |
-| Integración cliente-servidor | `CP-IN-01` | `EstadisticasMedicoClienteIntegracionTest` | Superado · 4 pruebas |
+## 7. Resultados automatizados contrastados
+
+### CI de las PR y último push a develop
+
+| Ejecución | Commit | Job | Cliente | Servidor | Resultado |
+|---|---|---|---:|---:|---|
+| [PR servidor #171 · run #175](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/actions/runs/49194665885) | [`17985ad`](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/commit/17985adf3647878ee9b48085ff9305639db7dd7d) | [151337695082](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/actions/runs/49194665885/job/151337695082) | 1.861 | 2.989 | Success |
+| [PR cliente #172 · run #177](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/actions/runs/49247903652) | [`a178a43`](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/commit/a178a432bb352385fcbbacf117eacbabe879254d) | [151510370393](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/actions/runs/49247903652/job/151510370393) | 1.884 | 2.993 | Success |
+| [Push a develop · run #182](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/actions/runs/49282016010) | [`042cf25`](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/commit/042cf25e11673054560580496e9703901cc6c02d) | [151627005835](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/actions/runs/49282016010/job/151627005835) | 1.884 | 3.047 | Success |
+
+En el job #182, Surefire informa para CU11: vista 4/4, controlador 15/15, navegación 4/4, servicio 6/6, adaptador 6/6 e integración cliente-servidor 4/4. Total de invocaciones CU11 observadas en ese job: **39**, todas sin fallos, errores ni omitidas.
+
+El total del reactor observado en el job #182 es **4.931 pruebas** (1.884 cliente + 3.047 servidor), con cero fallos, cero errores y cero omitidas. El módulo `contratos` no aporta un conjunto independiente de pruebas Surefire en este job.
+
+### JaCoCo, PMD CPD y verificación manual
+
+- El job #182 ejecuta `jacoco:report` y `jacoco:check` en los módulos evaluados y finaliza correctamente. No se ha recuperado un artefacto JaCoCo del job; por ello no se reproducen porcentajes exactos por clase ni globales desde CI.
+- Las métricas locales previas incluidas en versiones anteriores de este catálogo no se atribuyen al commit `042cf25` sin disponer de los CSV de esa ejecución.
+- No se ha localizado una ejecución PMD CPD asociada a las PR #171/#172 ni al run #182. La duplicación queda pendiente de medición.
+- Existe el lanzador `DemoEstadisticasMedicoCu11` en `src/test`, pero no se ha localizado evidencia explícita de ejecución manual, acta MAN-XX ni captura gráfica. No se declara verificación manual superada.
+- La integración prueba revocación; no se ha localizado un escenario CU11 específico de expiración temporal de sesión.
+
+## 8. Versiones del corte actual
+
+| POM | Versión en develop del commit `042cf25` |
+|---|---|
+| Padre | `0.6.0-SNAPSHOT` |
+| `contratos/pom.xml` | `0.12.0-SNAPSHOT` |
+| `servidor/pom.xml` | `1.12.0-SNAPSHOT` |
+| `cliente/pom.xml` | `1.19.2-SNAPSHOT` |
+
+La ejecución CI usa `mvn -B verify` con Java 21. El modo headless se establece para el cliente en su POM y puede forzarse desde la línea de comandos.
+
+## 9. Fuentes
+
+- [Vista](../cliente/src/main/java/es/uclm/esi/iso2/cliente/vista/VistaEstadisticasMedico.java)
+- [Controlador](../cliente/src/main/java/es/uclm/esi/iso2/cliente/controlador/ControladorEstadisticasMedico.java)
+- [Navegación](../cliente/src/main/java/es/uclm/esi/iso2/cliente/navegacion/NavegadorAplicacion.java)
+- [Composición](../cliente/src/main/java/es/uclm/esi/iso2/cliente/configuracion/AplicacionCliente.java)
+- [Pruebas de vista](../cliente/src/test/java/es/uclm/esi/iso2/cliente/vista/VistaEstadisticasMedicoTest.java)
+- [Pruebas de controlador](../cliente/src/test/java/es/uclm/esi/iso2/cliente/controlador/ControladorEstadisticasMedicoTest.java)
+- [Pruebas de navegación](../cliente/src/test/java/es/uclm/esi/iso2/cliente/configuracion/NavegacionEstadisticasMedicoTest.java)
+- [Prueba de integración](../servidor/src/test/java/es/uclm/esi/iso2/integracion/cu11/EstadisticasMedicoClienteIntegracionTest.java)
+- [Lanzador de demostración](../servidor/src/test/java/es/uclm/esi/iso2/integracion/cu11/DemoEstadisticasMedicoCu11.java)
+- [Secuencia cliente](CU11-secuencias-cliente.puml)
+- [Diseño cliente](CU11-diseno-cliente.puml)
