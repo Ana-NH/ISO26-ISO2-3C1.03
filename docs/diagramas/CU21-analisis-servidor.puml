@@ -1,0 +1,196 @@
+' Reconstrucción retrospectiva del modelo de análisis de RF21.
+
+@startuml CU21-AS1
+title CU21 · servidor · Clases de análisis BCE
+skinparam shadowing false
+footer RF21 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Cliente del administrador" as A <<actor>>
+class "Acceso a estadísticas globales" as B <<boundary>>
+class "Admisión de la consulta" as P <<control>>
+class "Generación de estadísticas globales" as C <<control>>
+
+class "Sesión autenticada" as S <<entity>>
+class "Permisos del administrador" as R <<entity>>
+
+class "Solicitud de prueba" as Q <<entity>> {
+    Estado
+    Prioridad
+}
+
+class "Cita" as T <<entity>> {
+    Estado
+}
+
+class "Hueco de agenda" as H <<entity>> {
+    Estado
+}
+
+class "Prueba realizada" as D <<entity>> {
+    Código del tipo de prueba
+    Modalidad
+}
+
+class "Estadísticas globales" as E <<entity>> {
+    Totales de solicitudes
+    Solicitudes por estado
+    Totales de citas y cancelaciones
+    Total de pruebas realizadas
+    Huecos por estado
+    Porcentaje de ocupación
+    Tasa de cancelación
+    Solicitudes por prioridad
+    Pruebas realizadas por tipo
+}
+
+A --> B : solicita estadísticas
+B --> P : solicita admisión
+P --> S : comprueba sesión y rol
+P --> R : comprueba permiso funcional
+P --> C : permite generación
+C --> Q : consulta solicitudes
+C --> T : consulta citas
+C --> H : consulta agendas
+C --> D : consulta pruebas realizadas
+C --> E : calcula indicadores
+C --> B : entrega resultados agregados
+
+note right of P
+    Rol requerido: ADMINISTRADOR.
+    Permiso funcional:
+    CU21_GENERAR_ESTADISTICAS_GLOBALES.
+end note
+
+note right of C
+    Lectura coordinada de los datos.
+    Operación de solo lectura.
+    No modifica las entidades.
+end note
+
+note bottom of E
+    Ocupación:
+    ocupados / (disponibles + ocupados) * 100.
+
+    Cancelación:
+    canceladas / total de citas * 100.
+
+    Si el denominador es cero,
+    el porcentaje es 0.
+end note
+
+@enduml
+
+
+@startuml CU21-AS2
+title CU21 · servidor · Admisión y generación de estadísticas
+skinparam shadowing false
+footer RF21 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del administrador" as A
+boundary "Acceso a estadísticas globales" as B
+control "Admisión de la consulta" as P
+entity "Sesión autenticada" as S
+entity "Permisos del administrador" as R
+control "Generación de estadísticas" as C
+
+A -> B : Solicitar estadísticas globales
+B -> P : Evaluar acceso de la sesión vinculada
+P -> S : Comprobar vigencia y rol
+
+alt Sesión inválida o rol incorrecto
+    P --> B : Denegar acceso
+    B --> A : Comunicar acceso denegado
+else Sesión administrativa válida
+    P -> R : Comprobar permiso de generación
+
+    alt Permiso no concedido
+        P --> B : Denegar acceso
+        B --> A : Comunicar acceso denegado
+    else Permiso concedido
+        P -> C : Solicitar generación de estadísticas
+
+        ref over C
+            CU21-AS3 · Cálculo de estadísticas globales
+        end ref
+
+        alt Generación correcta
+            C --> P : Estadísticas agregadas
+            P --> B : Resultado autorizado
+            B --> A : Entregar estadísticas globales
+        else Fallo técnico
+            C --> P : Error de generación
+            P --> B : Comunicar fallo
+            B --> A : Informar del error
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU21-AS3
+title CU21 · servidor · Cálculo de estadísticas globales
+skinparam shadowing false
+footer RF21 · Modelo de análisis retrospectivo
+autonumber
+
+control "Generación de estadísticas" as C
+entity "Solicitud de prueba" as Q
+entity "Cita" as T
+entity "Hueco de agenda" as H
+entity "Prueba realizada" as D
+entity "Estadísticas globales" as E
+
+group Lectura coordinada de los datos
+    C -> Q : Obtener solicitudes
+    Q --> C : Solicitudes registradas
+
+    C -> T : Obtener citas
+    T --> C : Citas registradas
+
+    C -> H : Obtener huecos de agenda
+    H --> C : Huecos registrados
+
+    C -> D : Obtener pruebas realizadas
+    D --> C : Pruebas registradas
+end
+
+C -> C : Contar solicitudes totales y por estado
+C -> C : Contar citas totales y canceladas
+C -> C : Contar pruebas realizadas
+C -> C : Contar huecos por estado
+
+alt Existen huecos disponibles u ocupados
+    C -> C : Calcular porcentaje de ocupación
+else Denominador igual a cero
+    C -> C : Establecer ocupación a 0
+end
+
+alt Existen citas
+    C -> C : Calcular tasa de cancelación
+else No existen citas
+    C -> C : Establecer cancelación a 0
+end
+
+C -> C : Agrupar solicitudes por prioridad
+
+loop Para cada prueba realizada
+    alt Código de tipo disponible
+        C -> C : Agrupar por código de tipo
+    else Código ausente o vacío
+        C -> C : Agrupar mediante MODALIDAD
+    end
+end
+
+C -> E : Construir resultado agregado
+E --> C : Estadísticas globales
+
+note over C,E
+    Si no existen registros, los totales
+    y porcentajes son cero y las
+    agrupaciones están vacías.
+end note
+
+@enduml

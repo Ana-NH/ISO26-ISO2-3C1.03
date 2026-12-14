@@ -1,0 +1,150 @@
+' RF06 · Reconstrucción retrospectiva del 14/12/2026 sobre 9a78501.
+' Fuentes: DECISIONS.md, contratos, código y catálogos de pruebas de CU06.
+
+@startuml CU06-SC1
+title CU06 · Cliente · Montaje y acceso desde el área médica
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+actor Médico as M
+participant AplicacionCliente as A
+participant NavegadorAplicacion as N
+participant ControladorAutenticacion as U
+participant ControladorSolicitudesMedico as C
+participant VistaSolicitudPruebaDiagnostica as V
+opt Contrato de solicitudes configurado
+  A -> C : iniciar()
+  C -> V : agregarListenerRegistrar / agregarListenerLimpiar
+  A -> N : registrarSolicitudPruebaDiagnostica(vista, acceso, activar, desactivar)
+end
+note over U : CU00 ya ha establecido la sesión local
+M -> N : pulsar Solicitar prueba diagnóstica
+opt Tarjeta médica activa
+  N -> U : getSesionActual() (predicado médico)
+  alt Acceso médico
+    N -> C : activar()
+    C -> U : getSesionActual()
+    C -> V : limpiarFormulario()
+    C -> V : establecerOperacionEnCurso(false)
+    opt Sesión médica ausente al activar
+      C -> V : mostrarError(ERROR_ACCESO)
+    end
+    N -> N : mostrarTarjeta(CU06)
+  else Acceso denegado
+    N -> N : conservar tarjeta
+  end
+end
+@enduml
+
+@startuml CU06-SC2
+title CU06 · Cliente · Validación local y envío asíncrono
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+actor Médico as M
+participant VistaSolicitudPruebaDiagnostica as V
+participant ControladorSolicitudesMedico as C
+participant ControladorAutenticacion as U
+participant "SwingWorker anónimo" as W
+participant SolicitudPruebaDiagnostica as S
+M -> V : Registrar solicitud
+V -> C : registrar() [EDT]
+C -> U : getSesionActual() si hay sesión de la vista
+alt Identidad de sesión local distinta o ausente
+  C -> V : mostrarError(ERROR_ACCESO)
+else Registro en curso
+  C -> V : mostrarError(aviso de operación pendiente)
+else Puede enviar
+  C -> V : leer cuatro textos y prioridad
+  C -> C : construir DatosSolicitudPruebaDto sin recortar textos
+  alt Texto en blanco o prioridad nula
+    C -> V : mostrarErrorValidacion(...)
+  else Formulario válido
+    C -> C : capturar contexto y marcar registroEnCurso
+    C -> V : limpiarMensaje()
+    C -> V : establecerOperacionEnCurso(true)
+    C -> W : execute()
+    W -> W : doInBackground() [fuera del EDT]
+    W -> S : solicitarPruebaDiagnostica(datos)
+    S --> W : DTO o excepción
+    W -> W : Objects.requireNonNull(resultado)
+    ref over W,V : SC3 · Resultado en el EDT
+  end
+end
+@enduml
+
+@startuml CU06-SC3
+title CU06 · Cliente · Publicación o descarte del resultado
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+participant "SwingWorker anónimo" as W
+participant ControladorSolicitudesMedico as C
+participant ControladorAutenticacion as U
+participant VistaSolicitudPruebaDiagnostica as V
+-> W : done() [EDT]
+W -> C : liberar registroEnCurso
+alt El contexto capturado ya no coincide
+  W -> W : retornar sin publicar
+else Contexto vigente
+  W -> U : getSesionActual()
+  alt Sin sesión local (Optional.empty)
+    W -> C : desactivar()
+    C -> V : limpiarFormulario y restablecer controles
+    W -> V : mostrarError(sesión médica no activa)
+  else Sesión local sustituida por otra instancia
+    W -> C : desactivar()
+    C -> V : limpiarFormulario y restablecer controles
+    W -> V : mostrarError(sesión médica no activa)
+  else Sigue la misma instancia de sesión
+    W -> W : get()
+    alt Éxito
+      W -> V : limpiarFormulario()
+      W -> V : mostrarConfirmacion(idSolicitud, estado)
+    else ExecutionException con causa IllegalArgumentException
+      W -> V : mostrarErrorValidacion(rechazo)
+    else Otra causa de ExecutionException, incluido DTO nulo
+      W -> V : mostrarError(resultado sin confirmar)
+    else InterruptedException
+      W -> W : restaurar interrupción del hilo
+      W -> V : mostrarError(resultado sin confirmar)
+    end
+    W -> V : establecerOperacionEnCurso(false) [finally]
+  end
+end
+@enduml
+
+@startuml CU06-SC4
+title CU06 · Cliente · Limpiar, volver y desactivar
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+actor Médico as M
+participant VistaSolicitudPruebaDiagnostica as V
+participant NavegadorAplicacion as N
+participant ControladorSolicitudesMedico as C
+participant ControladorAutenticacion as U
+alt Pulsar Limpiar
+  M -> V : Limpiar
+  V -> C : limpiar()
+  opt Misma sesión local
+    C -> V : limpiarFormulario()
+  end
+else Volver desde la tarjeta CU06
+  M -> N : Volver al área del médico
+  N -> U : getSesionActual() (predicado médico)
+  alt Acceso médico válido
+    N -> N : mostrarVistaSegunRol(MEDICO)
+  else Sin acceso médico
+    N -> N : mostrarInicioSesion()
+  end
+  N -> C : desactivar() al salir de la tarjeta
+  C -> C : incrementar contexto y borrar sesión de vista
+  C -> V : limpiarFormulario()
+  C -> V : establecerOperacionEnCurso(false)
+end
+note over C
+  La salida invalida la respuesta visual.
+  El trabajo ya enviado puede completar el alta.
+end note
+@enduml

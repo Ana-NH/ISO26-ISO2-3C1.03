@@ -91,136 +91,45 @@ note bottom of GestionAgendasMedicos
     Alcance actual: refactorización del servidor.
 end note
 
-@enduml
+package contratos {
 
+    interface GestionAgendas {
+        + consultarAgendaDiaria(idMedico : String, fecha : LocalDate) : List<HuecoAgendaDto>
+        + habilitarHuecoAgenda(idMedico : String, fecha : LocalDate, inicio : LocalTime, fin : LocalTime) : HuecoAgendaDto
+        + bloquearHuecoAgenda(idHueco : String, motivo : String) : boolean
+        + desbloquearHuecoAgenda(idHueco : String) : boolean
+    }
 
-@startuml CU14-Consultar
+    class HuecoAgendaDto <<record>>
+    enum EstadoHuecoDto {
+        DISPONIBLE
+        OCUPADO
+        BLOQUEADO
+    }
+}
 
-title CU14 - Consultar agenda diaria
+package controlador {
 
-actor Administrativo
-participant "Aplicación cliente" as Cliente
-participant GestionAgendasMedicosImpl as Servicio
-participant RepositorioAgendasMedicos as Repositorio
+    class GestionAgendasAdaptador {
+        - servicio : GestionAgendasMedicos
+        + GestionAgendasAdaptador(servicio : GestionAgendasMedicos)
+        + consultarAgendaDiaria(idMedico : String, fecha : LocalDate) : List<HuecoAgendaDto>
+        + habilitarHuecoAgenda(idMedico : String, fecha : LocalDate, inicio : LocalTime, fin : LocalTime) : HuecoAgendaDto
+        + bloquearHuecoAgenda(idHueco : String, motivo : String) : boolean
+        + desbloquearHuecoAgenda(idHueco : String) : boolean
+        {static} ~ aDto(hueco : HuecoAgenda) : HuecoAgendaDto
+    }
+}
 
-Administrativo -> Cliente : Consultar agenda
-Cliente -> Servicio : consultarAgendaDiaria(idMedico, fecha)
-Servicio -> Servicio : Validar médico y fecha
+GestionAgendasAdaptador ..|> GestionAgendas
+GestionAgendasAdaptador --> GestionAgendasMedicos : delega
+GestionAgendasAdaptador ..> HuecoAgendaDto : transforma
+GestionAgendas ..> HuecoAgendaDto
+HuecoAgendaDto --> EstadoHuecoDto
 
-alt Datos no válidos
-    Servicio --> Cliente : IllegalArgumentException
-else Datos válidos
-    Servicio -> Repositorio : consultarPorMedicoYFecha(idMedico, fecha)
-    Repositorio --> Servicio : Lista de huecos
-    Servicio --> Cliente : Lista de huecos
-end
-
-Cliente --> Administrativo : Mostrar agenda o error
-
-@enduml
-
-
-@startuml CU14-Habilitar
-
-title CU14 - Habilitar hueco de agenda
-
-actor Administrativo
-participant "Aplicación cliente" as Cliente
-participant GestionAgendasMedicosImpl as Servicio
-participant RepositorioAgendasMedicos as Repositorio
-
-Administrativo -> Cliente : Habilitar hueco
-Cliente -> Servicio : habilitarHuecoAgenda(idMedico, fecha, inicio, fin)
-Servicio -> Servicio : Validar datos y rango horario
-
-alt Datos no válidos
-    Servicio --> Cliente : IllegalArgumentException
-else Datos válidos
-    Servicio -> Repositorio : consultarPorMedicoYFecha(idMedico, fecha)
-    Repositorio --> Servicio : Huecos existentes
-    Servicio -> Servicio : Comprobar solapamientos
-
-    alt Existe solapamiento
-        Servicio --> Cliente : IllegalArgumentException
-    else No existe solapamiento
-        loop Hasta obtener un identificador libre
-            Servicio -> Servicio : Generar identificador
-            Servicio -> Repositorio : existePorId(idHueco)
-            Repositorio --> Servicio : Resultado
-        end
-
-        Servicio -> Servicio : Crear HuecoAgenda DISPONIBLE
-        Servicio -> Repositorio : guardar(hueco)
-        Servicio --> Cliente : Hueco creado
-    end
-end
-
-Cliente --> Administrativo : Mostrar resultado o error
-
-@enduml
-
-
-@startuml CU14-Bloquear
-
-title CU14 - Bloquear hueco de agenda
-
-actor Administrativo
-participant "Aplicación cliente" as Cliente
-participant GestionAgendasMedicosImpl as Servicio
-participant RepositorioAgendasMedicos as Repositorio
-
-Administrativo -> Cliente : Bloquear hueco
-Cliente -> Servicio : bloquearHuecoAgenda(idHueco, motivo)
-Servicio -> Servicio : Validar identificador y motivo
-
-alt Datos no válidos
-    Servicio --> Cliente : IllegalArgumentException
-else Datos válidos
-    Servicio -> Repositorio : buscarPorId(idHueco)
-    Repositorio --> Servicio : Hueco o null
-
-    alt Hueco inexistente u OCUPADO
-        Servicio --> Cliente : IllegalArgumentException
-    else Hueco DISPONIBLE o BLOQUEADO
-        Servicio -> Servicio : Cambiar estado a BLOQUEADO
-        Servicio -> Repositorio : guardar(hueco)
-        Servicio --> Cliente : true
-    end
-end
-
-Cliente --> Administrativo : Mostrar resultado o error
-
-@enduml
-
-
-@startuml CU14-Desbloquear
-
-title CU14 - Desbloquear hueco de agenda
-
-actor Administrativo
-participant "Aplicación cliente" as Cliente
-participant GestionAgendasMedicosImpl as Servicio
-participant RepositorioAgendasMedicos as Repositorio
-
-Administrativo -> Cliente : Desbloquear hueco
-Cliente -> Servicio : desbloquearHuecoAgenda(idHueco)
-Servicio -> Servicio : Validar identificador
-
-alt Identificador no válido
-    Servicio --> Cliente : IllegalArgumentException
-else Identificador válido
-    Servicio -> Repositorio : buscarPorId(idHueco)
-    Repositorio --> Servicio : Hueco o null
-
-    alt Hueco inexistente o no BLOQUEADO
-        Servicio --> Cliente : IllegalArgumentException
-    else Hueco BLOQUEADO
-        Servicio -> Servicio : Cambiar estado a DISPONIBLE
-        Servicio -> Repositorio : guardar(hueco)
-        Servicio --> Cliente : true
-    end
-end
-
-Cliente --> Administrativo : Mostrar resultado o error
+note right of GestionAgendasAdaptador
+    Delega las reglas de negocio en el servicio.
+    Convierte entidades de dominio a DTO.
+end note
 
 @enduml

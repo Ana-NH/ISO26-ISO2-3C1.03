@@ -1,0 +1,206 @@
+@startuml CU21-DC1
+title CU21 · cliente · Acceso y activación
+skinparam shadowing false
+autonumber
+
+actor Administrador as A
+participant NavegadorAplicacion as N
+participant ControladorEstadisticasGlobales as C
+participant ControladorAutenticacion as Auth
+participant VistaEstadisticasGlobales as V
+
+A -> N : Pulsar Estadísticas globales
+N -> C : disponible()
+C -> C : obtenerAcceso()
+C -> Auth : getSesionActual()
+Auth --> C : Optional<SesionUsuario>
+
+alt Sesión con rol ADMINISTRADOR
+    C -> Auth : estadisticasGlobalesDe(sesion)
+    Auth --> C : Optional<GestionEstadisticasGlobales>
+else Sesión ausente o rol incorrecto
+    C -> C : Acceso no disponible
+end
+
+C --> N : boolean
+
+alt Funcionalidad disponible
+    N -> N : Mostrar tarjeta de estadísticas
+    N -> C : activar()
+
+    alt Consulta en curso y acceso vigente
+        C -> C : No duplicar consulta
+    else Nueva activación
+        C -> C : desactivar()
+        C -> V : limpiar()
+        C -> C : obtenerAcceso()
+
+        alt Acceso disponible
+            C -> C : Guardar Acceso
+            C -> C : consultar(acceso)
+
+            ref over C,V
+                CU21-DC2 · Consulta asíncrona
+            end ref
+
+        else Acceso no disponible
+            C -> V : mostrarAccesoDenegado()
+        end
+    end
+else Funcionalidad no disponible
+    N -> N : Impedir acceso a la tarjeta
+end
+
+@enduml
+
+
+@startuml CU21-DC2
+title CU21 · cliente · Consulta asíncrona de estadísticas
+skinparam shadowing false
+autonumber
+
+participant ControladorEstadisticasGlobales as C
+participant VistaEstadisticasGlobales as V
+participant SwingWorker as W
+participant GestionEstadisticasGlobales as G
+participant GestionEstadisticasGlobalesAdaptador as S
+
+C -> C : consultar(consultado)
+C -> C : Crear SwingWorker y asignar enCurso
+C -> V : mostrarCarga()
+C -> W : execute()
+
+group Ejecución fuera del EDT
+    W -> W : doInBackground()
+    W -> G : generarEstadisticas()
+    G -> S : generarEstadisticas()
+    S --> G : EstadisticasGlobalesDto o excepción
+    G --> W : Resultado o excepción
+end
+
+group Finalización en el EDT
+    W -> C : done()
+
+    alt enCurso no corresponde a este worker
+        C -> C : Descartar respuesta
+    else Worker vigente
+        C -> C : enCurso = null
+        C -> C : sigueVigente(consultado)
+
+        alt Sesión o fachada no vigente
+            C -> C : desactivar()
+            C -> V : limpiar()
+        else Acceso vigente
+            C -> W : get()
+
+            alt Consulta correcta
+                W --> C : EstadisticasGlobalesDto
+                C -> V : mostrarEstadisticas(estadisticas)
+                V -> V : Mostrar resumen global
+                V -> V : Mostrar solicitudes por prioridad
+                V -> V : Mostrar pruebas por tipo
+
+                opt Ausencia total o parcial de datos
+                    V -> V : Mostrar avisos correspondientes
+                end
+
+            else ExecutionException con causa SecurityException
+                C -> C : bloqueadoPorDenegacion = true
+                C -> V : mostrarAccesoDenegado()
+            else Otro error de ejecución
+                C -> V : mostrarError()
+            else InterruptedException
+                C -> C : Restablecer interrupción del hilo
+                C -> V : mostrarError()
+            end
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU21-DC3
+title CU21 · cliente · Actualizar estadísticas
+skinparam shadowing false
+autonumber
+
+actor Administrador as A
+participant VistaEstadisticasGlobales as V
+participant ControladorEstadisticasGlobales as C
+participant ControladorAutenticacion as Auth
+
+A -> V : Pulsar Actualizar
+V -> C : actualizar()
+
+alt acceso == null
+    C -> C : No ejecutar consulta
+else bloqueadoPorDenegacion
+    C -> C : No ejecutar consulta
+else enCurso != null
+    C -> C : No duplicar consulta
+else Consulta disponible
+    C -> C : sigueVigente(acceso)
+    C -> Auth : getSesionActual()
+    Auth --> C : Sesión actual
+
+    opt Coincide la sesión
+        C -> Auth : estadisticasGlobalesDe(sesion)
+        Auth --> C : Fachada actual
+    end
+
+    alt Sesión o fachada no vigente
+        C -> C : desactivar()
+        C -> V : limpiar()
+    else Sesión y fachada vigentes
+        C -> C : consultar(acceso)
+
+        ref over C,V
+            CU21-DC2 · Consulta asíncrona
+        end ref
+
+    end
+end
+
+@enduml
+
+
+@startuml CU21-DC4
+title CU21 · cliente · Volver y cerrar sesión
+skinparam shadowing false
+autonumber
+
+actor Administrador as A
+participant VistaEstadisticasGlobales as V
+participant ControladorEstadisticasGlobales as C
+participant SwingWorker as W
+participant NavegadorAplicacion as N
+participant ControladorAutenticacion as Auth
+
+A -> V : Pulsar Volver o Cerrar sesión
+V -> C : salir(accion)
+C -> C : desactivar()
+C -> C : Guardar worker anterior
+C -> C : enCurso = null
+C -> C : acceso = null
+C -> C : bloqueadoPorDenegacion = false
+C -> V : limpiar()
+
+opt Existe worker anterior
+    C -> W : cancel(true)
+end
+
+alt Volver
+    C -> N : volverDeEstadisticasGlobales()
+    N -> N : Mostrar menú del administrador
+else Cerrar sesión
+    C -> Auth : cerrarSesion()
+end
+
+opt Se ejecuta done() del worker anterior
+    W -> C : done()
+    C -> C : Comprobar identidad de enCurso
+    C -> C : Descartar respuesta obsoleta
+end
+
+@enduml

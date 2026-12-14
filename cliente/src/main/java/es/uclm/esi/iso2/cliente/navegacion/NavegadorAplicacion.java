@@ -16,6 +16,7 @@ import javax.swing.SwingConstants;
 
 import es.uclm.esi.iso2.cliente.vista.VistaGestionListasEspera;
 import es.uclm.esi.iso2.cliente.vista.VistaInformesOperativos;
+import es.uclm.esi.iso2.cliente.vista.VistaEstadisticasGlobales;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
 import es.uclm.esi.iso2.cliente.vista.VistaSeguimientoPeriodico;
 import es.uclm.esi.iso2.contratos.Rol;
@@ -30,6 +31,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_GESTION_CITAS = "gestion-citas";
     private static final String TARJETA_GESTION_LISTAS_ESPERA = "gestion-listas-espera";
     private static final String TARJETA_INFORMES_OPERATIVOS = "informes-operativos";
+    private static final String TARJETA_ESTADISTICAS_GLOBALES = "estadisticas-globales";
     private static final String TARJETA_CITAS_PACIENTE = "citas-paciente";
     private static final String TARJETA_NOTIFICACIONES_PACIENTE = "notificaciones-paciente";
     private static final String TARJETA_SEGUIMIENTOS_PACIENTE = "seguimientos-paciente";
@@ -65,6 +67,8 @@ public class NavegadorAplicacion {
     private Runnable actualizarOpcionListasEspera;
     private Runnable alSalirInformesOperativos;
     private Runnable actualizarOpcionInformesOperativos;
+    private Runnable alSalirEstadisticasGlobales;
+    private Runnable actualizarOpcionEstadisticasGlobales;
     private Runnable alSalirCitasPaciente;
     private Runnable alSalirNotificacionesPaciente;
     private Runnable actualizarOpcionNotificaciones;
@@ -524,6 +528,66 @@ public class NavegadorAplicacion {
         }
     }
 
+    /** Registra en el EDT la pantalla CU21 y sus acciones de entrada y salida. */
+public void registrarEstadisticasGlobales(
+        VistaEstadisticasGlobales vista,
+        BooleanSupplier disponible,
+        Runnable alEntrar,
+        Runnable alSalir) {
+
+    if (alSalirEstadisticasGlobales != null) {
+        throw new IllegalStateException(
+                "Las estadísticas globales ya están registradas");
+    }
+
+    Objects.requireNonNull(vista);
+    Objects.requireNonNull(disponible);
+    Objects.requireNonNull(alEntrar);
+
+    alSalirEstadisticasGlobales =
+            Objects.requireNonNull(alSalir);
+
+    String tarjetaAdministrador =
+            tarjetasPorRol.get(Rol.ADMINISTRADOR);
+
+    BooleanSupplier entradaDisponible =
+            () -> tarjetaAdministrador.equals(tarjetaActual)
+                    && disponible.getAsBoolean();
+
+    JButton estadisticas =
+            new JButton("Estadísticas globales");
+
+    estadisticas.addActionListener(evento -> {
+
+        if (entradaDisponible.getAsBoolean()) {
+
+            mostrarTarjeta(TARJETA_ESTADISTICAS_GLOBALES);
+
+            alEntrar.run();
+        }
+    });
+
+    accionesAdministrador.add(estadisticas);
+
+    panelPrincipal.add(
+            vista,
+            TARJETA_ESTADISTICAS_GLOBALES);
+
+    actualizarOpcionEstadisticasGlobales =
+            () -> estadisticas.setVisible(
+                    entradaDisponible.getAsBoolean());
+
+    actualizarOpcionEstadisticasGlobales.run();
+}
+
+public void volverDeEstadisticasGlobales() {
+
+    if (TARJETA_ESTADISTICAS_GLOBALES.equals(tarjetaActual)) {
+
+        mostrarVistaSegunRol(Rol.ADMINISTRADOR);
+    }
+}
+
     /** Registra en el EDT la pantalla CU17 y sus acciones de entrada y salida. */
     public void registrarConfiguracionParametros(JPanel vista, BooleanSupplier accesoAdministrador,
             Runnable alEntrar, Runnable alSalir) {
@@ -920,6 +984,10 @@ public class NavegadorAplicacion {
                 && !TARJETA_INFORMES_OPERATIVOS.equals(nombreTarjeta)) {
             alSalirInformesOperativos.run();
         }
+        if (TARJETA_ESTADISTICAS_GLOBALES.equals(tarjetaActual)
+                && !TARJETA_ESTADISTICAS_GLOBALES.equals(nombreTarjeta)) {
+            alSalirEstadisticasGlobales.run();
+        }
         if (TARJETA_CONFIGURACION_PARAMETROS.equals(tarjetaActual)
                 && !TARJETA_CONFIGURACION_PARAMETROS.equals(nombreTarjeta)) {
             alSalirConfiguracionParametros.run();
@@ -947,6 +1015,9 @@ public class NavegadorAplicacion {
         }
         if (actualizarOpcionInformesOperativos != null) {
             actualizarOpcionInformesOperativos.run();
+        }
+        if (actualizarOpcionEstadisticasGlobales != null) {
+            actualizarOpcionEstadisticasGlobales.run();
         }
         if (actualizarOpcionSeguimiento != null) {
             actualizarOpcionSeguimiento.run();

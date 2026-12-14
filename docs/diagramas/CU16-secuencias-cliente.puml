@@ -1,0 +1,303 @@
+@startuml CU16-SC1
+title CU16 · cliente · Acceso desde el área administrativa
+skinparam shadowing false
+footer RF16 · Secuencia retrospectiva pendiente de revisión por la responsable del CU16
+autonumber
+
+actor Administrativo as A
+participant AplicacionCliente as App
+participant NavegadorAplicacion as Nav
+participant ControladorAutenticacion as Auth
+participant GestionSesiones as Sesiones
+participant "Function<String, GestionInformesOperativos>" as Vinculador
+participant ControladorInformesOperativos as Control
+
+group Composición en el EDT con el vinculador configurado
+  App -> App : crearNavegadorConVistaRoles(crearVistaRoles)
+  App -> Control : new ControladorInformesOperativos(vista, proveedor de sesión,\nresolvedor de fachada, callbacks de salida)
+  App -> Nav : registrarInformesOperativos(vista, disponible, activar, desactivar)
+end
+note over App, Nav
+  La tarjeta se registra solo si el montaje proporciona el vinculador.
+end note
+
+group Autenticación común CU00 en segundo plano
+  Auth -> Auth : autenticar(dni, contrasena)
+  Auth -> Sesiones : abrirSesion(dni, contrasena)
+  Sesiones --> Auth : Optional<SesionAutenticadaDto>
+  opt Sesión emitida con rol ADMINISTRATIVO y vinculador configurado
+    Auth -> Vinculador : apply(emitida.referencia())
+    alt Fachada devuelta
+      Vinculador --> Auth : GestionInformesOperativos
+    else Excepción o resultado nulo
+      Vinculador --> Auth : RuntimeException o resultado nulo
+      note over Auth : La recuperación se detalla en CU16-SC5.
+    end
+  end
+end
+opt Sesión autenticada y publicada en el EDT
+  Auth -> Nav : mostrarVistaSegunRol(rol)
+end
+
+A -> Nav : Pulsar «Generar informes operativos» en el área administrativa
+opt La tarjeta actual es el área administrativa
+  Nav -> Control : disponible()
+  Control -> Control : obtenerAcceso()
+  Control -> Auth : getSesionActual()
+  Auth --> Control : Optional<SesionUsuario>
+  opt Sesión administrativa
+    Control -> Auth : informesOperativosDe(sesion)
+    Auth --> Control : fachada si coincide la instancia de sesión
+  end
+  Control --> Nav : disponibilidad
+  alt Sesión administrativa y fachada disponible
+    Nav -> Nav : mostrarTarjeta(TARJETA_INFORMES_OPERATIVOS)
+    ref over Nav, Control : CU16-SC2 · activar() mediante el callback de entrada
+  else Sin acceso disponible
+    note right of Nav
+      La fila de acceso se oculta al actualizar
+      las opciones. El listener comprueba el acceso.
+    end note
+  end
+end
+@enduml
+
+@startuml CU16-SC2
+title CU16 · cliente · Inicio de la consulta y ejecución en segundo plano
+skinparam shadowing false
+footer RF16 · Secuencia retrospectiva pendiente de revisión por la responsable del CU16
+autonumber
+
+actor Administrativo as A
+participant NavegadorAplicacion as Nav
+participant VistaInformesOperativos as Vista
+participant ControladorInformesOperativos as Control
+participant "SwingWorker<InformeOperativoDto, Void>" as Worker
+participant GestionInformesOperativos as Contrato
+
+group Disparo en el EDT
+  alt Entrada a la tarjeta
+    Nav -> Control : activar()
+    note right of Control
+      Si ya hay un worker para el acceso vigente, retorna.
+      En otro caso llama a desactivar() y obtenerAcceso().
+      Si obtiene acceso, lo guarda e inicia la consulta.
+    end note
+  else Actualización manual
+    A -> Vista : Pulsar «Actualizar»
+    Vista -> Control : actualizar() mediante el callback
+    note right of Control
+      Retorna si falta acceso, hubo denegación
+      en esta activación o hay consulta en curso.
+      Si la sesión o fachada cambiaron, desactiva.
+    end note
+  end
+  opt Se inicia una consulta
+    Control -> Control : consultar(acceso)
+    Control -> Vista : mostrarCarga()
+    note right of Vista : Limpia filas y deshabilita Actualizar.
+    Control -> Worker : execute()
+  end
+end
+
+opt Consulta iniciada
+  group Hilo de trabajo
+    Worker -> Worker : doInBackground()
+    Worker -> Contrato : generarInforme(new FiltroInformeOperativoDto())
+    Contrato --> Worker : InformeOperativoDto o excepción
+    note over Worker : Un resultado nulo provoca NullPointerException.
+  end
+  ref over Control, Worker : CU16-SC4 · Finalización en el EDT
+end
+@enduml
+
+@startuml CU16-SC4
+title CU16 · cliente · Publicación o descarte del resultado en el EDT
+skinparam shadowing false
+footer RF16 · Secuencia retrospectiva pendiente de revisión por la responsable del CU16
+autonumber
+
+participant "SwingWorker<InformeOperativoDto, Void>" as Worker
+participant ControladorInformesOperativos as Control
+participant ControladorAutenticacion as Auth
+participant VistaInformesOperativos as Vista
+participant ModeloTablaOcupacionAgendas as Ocupacion
+participant ModeloTablaDisponibilidadEspera as Espera
+participant ModeloTablaCancelaciones as Cancelaciones
+
+group EDT
+    Worker -> Worker : done()
+    alt El worker ya no es el que está en curso
+      note over Worker : Retorna sin publicar ni limpiar el panel.
+    else Worker vigente
+      note over Control, Worker : done() libera enCurso y llama a sigueVigente(consultado).
+      Worker -> Control : sigueVigente(consultado)
+      Control -> Auth : getSesionActual()
+      Auth --> Control : Optional<SesionUsuario>
+      opt Coincide la instancia de sesión
+        Control -> Auth : informesOperativosDe(sesion)
+        Auth --> Control : Optional<GestionInformesOperativos>
+      end
+      Control --> Worker : boolean (misma sesión y fachada por identidad)
+      alt Sesión o fachada sustituida o perdida
+        Worker -> Control : desactivar()
+        Control -> Vista : limpiar()
+        note over Vista : Vacía las tres tablas y deshabilita Actualizar.
+      else Acceso vigente
+        Worker -> Worker : get()
+        alt Informe correcto
+          Worker -> Vista : mostrarInforme(informe)
+          Vista -> Ocupacion : reemplazar(informe.ocupacion().porMedico())
+          Ocupacion -> Ocupacion : fireTableDataChanged()
+          Vista -> Espera : reemplazar(informe.tiemposEspera().porPrioridad())
+          Espera -> Espera : fireTableDataChanged()
+          Vista -> Cancelaciones : reemplazar(informe.cancelaciones().porTipoPrueba())
+          Cancelaciones -> Cancelaciones : fireTableDataChanged()
+          note over Vista
+            Muestra un aviso por cada lista vacía
+            y habilita Actualizar.
+          end note
+        else ExecutionException causada por SecurityException
+          note over Control, Worker : done() fija bloqueadoPorDenegacion.
+          Worker -> Vista : mostrarAccesoDenegado()
+          note over Vista : Limpia filas y mantiene Actualizar deshabilitado.
+        else Otro fallo de ejecución o InterruptedException
+          note over Worker : Si se interrumpe, restaura la marca de interrupción.
+          Worker -> Vista : mostrarError()
+          note over Vista : Limpia filas y permite reintentar.
+        end
+      end
+    end
+end
+@enduml
+
+@startuml CU16-SC3
+title CU16 · cliente · Salida, revocación y descarte de respuestas
+skinparam shadowing false
+footer RF16 · Secuencia retrospectiva pendiente de revisión por la responsable del CU16
+autonumber
+
+actor Administrativo as A
+participant VistaInformesOperativos as Vista
+participant ControladorInformesOperativos as Control
+participant NavegadorAplicacion as Nav
+participant CardLayout as Tarjetas
+participant ControladorAutenticacion as Auth
+participant "SwingWorker de la consulta" as Worker
+participant "SwingWorker de revocar()" as Revocacion
+participant GestionSesiones as Sesiones
+participant VistaInicioSesion as Inicio
+
+group Salida en el EDT
+  alt Volver o Cerrar sesión
+    A -> Vista : Pulsar «Volver» o «Cerrar sesión»
+    Vista -> Control : salir(accion) mediante el callback
+    Control -> Control : desactivar()
+    note over Control : Desvincula el worker y limpia el acceso local de CU16.
+    Control -> Vista : limpiar()
+    opt Había una consulta pendiente
+      Control -> Worker : cancel(true)
+      note over Worker
+        Si se ejecuta done() tras desvincular el worker,
+        retorna porque ya no coincide con enCurso.
+      end note
+    end
+    alt Volver
+      Control -> Nav : volverDeInformesOperativos()
+      Nav -> Nav : mostrarVistaSegunRol(ADMINISTRATIVO)
+    else Cerrar sesión
+      Control -> Auth : cerrarSesion()
+      Auth -> Auth : cerrarAcceso(null)
+      note right of Auth : Retira el acceso de CU00.
+      Auth -> Nav : mostrarInicioSesion()
+    end
+  else Salida por otro cambio de tarjeta
+    note over Nav : La navegación común solicita mostrar otra tarjeta.
+  end
+  Nav -> Nav : mostrarTarjeta(destino)
+  Nav -> Control : desactivar() mediante alSalirInformesOperativos
+  Control -> Vista : limpiar()
+  opt Había un worker aún vinculado
+    note over Control : Desvincula el worker antes de cancelarlo.
+    Control -> Worker : cancel(true)
+  end
+  Nav -> Tarjetas : show(panelPrincipal, destino)
+  note right of Nav : tarjetaActual = destino
+end
+
+opt Cierre de sesión CU00 con referencia
+  Auth -> Auth : revocar(accesoAnterior)
+  Auth -> Revocacion : execute()
+  group Hilo de trabajo de CU00
+    Revocacion -> Revocacion : doInBackground()
+    Revocacion -> Sesiones : cerrarSesion(referencia)
+    Sesiones --> Revocacion : retorno o excepción
+  end
+  group EDT
+    Revocacion -> Revocacion : done() y get()
+    opt ExecutionException o InterruptedException
+      note over Revocacion : Si se interrumpe, restaura la marca de interrupción.
+      Revocacion -> Auth : informarRevocacionFallida(contexto)
+      opt Hay salida pendiente o el contexto sigue vigente y no hay acceso
+        Auth -> Inicio : mostrarErrorTecnico(ERROR_REVOCACION)
+      end
+    end
+    note over Revocacion, Auth
+      El bloque finally decrementa revocaciones, actualiza
+      la disponibilidad de entrada y llama a completarSalida().
+    end note
+  end
+end
+
+@enduml
+
+@startuml CU16-SC5
+title CU16 · cliente · Fallo al vincular la fachada de informes
+skinparam shadowing false
+footer RF16 · Secuencia retrospectiva pendiente de revisión por la responsable del CU16
+autonumber
+
+participant "SwingWorker de autenticación CU00" as Worker
+participant ControladorAutenticacion as Auth
+participant "Function<String, GestionInformesOperativos>" as Vinculador
+participant GestionSesiones as Sesiones
+participant VistaInicioSesion as Inicio
+
+group Hilo de trabajo con sesión administrativa recién emitida
+  Worker -> Auth : autenticar(dni, contrasena)
+  note right of Auth : abrirSesion() ya devolvió una sesión administrativa.
+  Auth -> Vinculador : apply(emitida.referencia())
+  Vinculador --> Auth : RuntimeException o resultado nulo
+  note right of Auth : Objects.requireNonNull() rechaza el resultado nulo.
+  Auth -> Sesiones : cerrarSesion(emitida.referencia())
+  alt La revocación devuelve el control
+    Sesiones --> Auth : retorno
+    Auth --> Worker : Propaga el fallo de vinculación
+  else La revocación falla
+    Sesiones --> Auth : RuntimeException
+    Auth --> Worker : RevocacionFallida
+  end
+end
+
+group EDT
+  Worker -> Worker : done() y get()
+  alt ExecutionException causada por RevocacionFallida
+    Worker -> Auth : informarRevocacionFallida(contexto)
+    opt Hay salida pendiente o el contexto sigue vigente y no hay acceso
+      Auth -> Inicio : mostrarErrorTecnico(ERROR_REVOCACION)
+    end
+  else Otro fallo con contexto vigente
+    alt IllegalArgumentException
+      Worker -> Inicio : mostrarErrorValidacion(ERROR_CAMPOS_OBLIGATORIOS)
+    else Otro fallo de vinculación
+      Worker -> Inicio : mostrarErrorTecnico(ERROR_TECNICO)
+    end
+  else Otro fallo con contexto obsoleto
+    note over Worker : Descarta el error.
+  end
+  note over Worker, Auth
+    El bloque finally ejecuta finalizarAutenticacion()
+    y completarSalida(). La sesión fallida no se publica.
+  end note
+end
+@enduml

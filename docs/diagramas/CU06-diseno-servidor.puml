@@ -1,0 +1,169 @@
+' RF06 · Reconstrucción retrospectiva del 14/12/2026 sobre 9a78501.
+' Fuentes: DECISIONS.md, contratos, código y catálogos de pruebas de CU06.
+
+@startuml CU06-DS1
+title CU06 · Servidor · Contratos, dominio y persistencia
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+skinparam classAttributeIconSize 0
+interface SolicitudPruebaDiagnostica {
+  + solicitarPruebaDiagnostica(datos: DatosSolicitudPruebaDto): SolicitudPruebaDto
+}
+class DatosSolicitudPruebaDto <<record>> {
+  dniPaciente: String
+  codigoTipoPrueba: String
+  indicacionClinica: String
+  justificacion: String
+  prioridad: PrioridadDto
+}
+class SolicitudPruebaDto <<record>> {
+  idSolicitud: String
+  estado: String
+}
+enum PrioridadDto {
+  URGENTE
+  PREFERENTE
+  ORDINARIO
+}
+class SolicitudPruebaDiagnosticaAdaptador {
+  + solicitarPruebaDiagnostica(datos: DatosSolicitudPruebaDto): SolicitudPruebaDto
+}
+interface IdentidadMedico {
+  + obtenerIdMedicoAutenticado(): Optional<String>
+}
+interface GestionSolicitudesMedico {
+  + solicitarPruebaDiagnostica(dni, medico, tipo, indicacion, justificacion, prioridad): SolicitudPrueba
+  + consultarSolicitudesPorMedico(idMedico: String): List<SolicitudPrueba>
+}
+class ServicioSolicitudesMedico {
+  - generarIdSolicitud(): String
+  - validarDatosSolicitud(...)
+  - validarReferenciasSolicitud(...)
+  - guardarNuevaSolicitud(...): SolicitudPrueba
+  ~ registrarORecuperarConResultado(...): ResultadoEmision
+}
+interface RepositorioSolicitudes {
+  + existePaciente(dniPaciente: String): boolean
+  + existeTipoPrueba(codigoTipoPrueba: String): boolean
+  + existeSolicitud(idSolicitud: String): boolean
+  + buscarPorId(idSolicitud: String): SolicitudPrueba
+  + guardar(solicitud: SolicitudPrueba): SolicitudPrueba
+  + consultarPorMedico(idMedico: String): List<SolicitudPrueba>
+}
+class RepositorioSolicitudesEnMemoria {
+  - solicitudes: Map<String, SolicitudPrueba>
+  + actualizar(solicitud: SolicitudPrueba): void
+  + consultarPendientes(): List<SolicitudPrueba>
+  + listarSolicitudes(): List<SolicitudPrueba>
+  + restaurar(original: SolicitudPrueba): void
+}
+class RepositorioPacientes {
+  + existePorDni(dni: String): boolean
+}
+interface "Predicate<String>" as Catalogo {
+  + test(codigo: String): boolean
+}
+class SolicitudPrueba {
+  - idSolicitud: String
+  - dniPaciente: String
+  - idMedico: String
+  - codigoTipoPrueba: String
+  - indicacionClinica: String
+  - justificacion: String
+  - prioridad: Prioridad
+  - fechaSolicitud: LocalDateTime
+  - estado: String
+  + getIdSolicitud(): String
+  + getEstado(): String
+  + setEstado(estado: String): void
+  + cambiarPrioridad(prioridad: Prioridad): void
+}
+enum Prioridad {
+  URGENTE
+  PREFERENTE
+  ORDINARIO
+}
+SolicitudPruebaDiagnostica ..> DatosSolicitudPruebaDto
+SolicitudPruebaDiagnostica ..> SolicitudPruebaDto
+DatosSolicitudPruebaDto --> PrioridadDto
+SolicitudPruebaDiagnostica <|.. SolicitudPruebaDiagnosticaAdaptador
+SolicitudPruebaDiagnosticaAdaptador --> IdentidadMedico
+SolicitudPruebaDiagnosticaAdaptador --> GestionSolicitudesMedico
+SolicitudPruebaDiagnosticaAdaptador ..> Prioridad : valueOf(nombre DTO)
+GestionSolicitudesMedico <|.. ServicioSolicitudesMedico
+ServicioSolicitudesMedico --> RepositorioSolicitudes
+ServicioSolicitudesMedico ..> SolicitudPrueba : crea
+RepositorioSolicitudes <|.. RepositorioSolicitudesEnMemoria
+RepositorioSolicitudesEnMemoria --> RepositorioPacientes
+RepositorioSolicitudesEnMemoria --> Catalogo
+RepositorioSolicitudesEnMemoria o-- "0..*" SolicitudPrueba : copias
+SolicitudPrueba --> Prioridad
+note bottom of RepositorioSolicitudesEnMemoria
+  Operaciones sobre el mapa sincronizadas.
+  CU06 comprueba existencia del paciente.
+  La validación administrativa de actividad es posterior.
+end note
+note bottom of SolicitudPrueba
+  Alta PENDIENTE_CITACION con LocalDateTime.now().
+  CITADA y REALIZADA corresponden al ciclo posterior.
+end note
+@enduml
+
+@startuml CU06-DS2
+title CU06 · Servidor · Evolución de la composición y reutilización
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+component "ComposicionCitasAdministrativas\ncrearFlujo(...)" as Com
+component "SolicitudPruebaDiagnosticaAdaptador\nCU06" as A
+component "ServicioSolicitudesMedico" as S
+database "RepositorioSolicitudesEnMemoria\ninstancia por flujo" as R
+component "RepositorioPacientes · CU12" as P
+component "Predicado de catálogo inyectado" as K
+component "ServicioSeguimientoPeriodico · CU07" as Seg
+component "ServicioConsultaSolicitudesAgendas · CU08" as C
+component "OperacionesCitas · CU13" as O
+component "ServicioEstadisticasMedico · CU11" as EM
+component "ServicioListasEspera · CU15" as L
+component "ServicioInformesOperativos · CU16" as IO
+component "ServicioInformesImagenes · CU09" as II
+component "ServicioRealizacionPruebas · CU10" as RP
+component "ServicioConsultaSeguimientoPaciente · CU05" as CSP
+component "ServicioEstadisticasGlobales · CU21" as EG
+component "ConInformesImagenes" as CI
+component "ServicioSesiones · CU00" as SS
+interface "IdentidadMedico" as ID
+Com --> A
+Com --> S
+Com --> R
+A --> ID
+A --> S
+S --> R
+R --> P
+R --> K
+Seg --> S : alta o recuperación con ID estable
+Seg --> R : referencias del plan
+C --> S : consultarSolicitudesPorMedico
+O --> R
+EM --> R : consultarPorMedico
+L --> R : lista y prioridad
+IO --> O : lectura operativa
+II --> R : informes
+RP --> O : realización
+CSP --> O : estado de ocurrencias
+EG --> O : estadísticas globales
+CI --> A : solicita fachada ligada a referencia
+CI --> SS : admitirMedico(referencia)
+CI ..> ID : resuelve identidad profesional tras admisión
+note bottom of A
+  El montaje base recibe IdentidadMedico por inyección.
+  La variante ConInformesImagenes.solicitudes(String)
+  vincula la referencia al servidor.
+end note
+note bottom of Seg
+  SOL-SEG-... y recuperación idempotente pertenecen
+  a CU07. El alta pública CU06 genera SOL- + UUID
+  y permite solicitudes de contenido repetido.
+end note
+@enduml

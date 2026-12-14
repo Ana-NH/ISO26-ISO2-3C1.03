@@ -1,0 +1,304 @@
+' Reconstrucción retrospectiva del modelo de análisis de RF14.
+
+@startuml CU14-AC1
+title CU14 · cliente · Clases de análisis BCE
+skinparam shadowing false
+footer RF14 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Administrativo" as A <<actor>>
+class "Área administrativa" as N <<boundary>>
+class "Panel de gestión de agendas" as B <<boundary>>
+class "Coordinación de gestión de agendas" as C <<control>>
+class "Acceso al servicio de agendas" as F <<boundary>>
+class "Servidor de agendas" as V <<actor>>
+
+class "Sesión administrativa" as S <<entity>>
+
+class "Agenda consultada" as E <<entity>> {
+    Identificador del médico
+    Fecha
+    Listado de huecos
+}
+
+class "Hueco visible" as H <<entity>> {
+    Identificador
+    Médico
+    Fecha
+    Hora de inicio
+    Hora de fin
+    Estado
+}
+
+A --> N : accede a su área
+A --> B : introduce datos y solicita operaciones
+N --> C : comunica entrada y salida
+B --> C : comunica acciones
+C --> S : comprueba sesión administrativa
+C --> E : gestiona agenda consultada
+E "1" -- "0..*" H : contiene
+C --> F : solicita operaciones
+F --> V : comunica con el servidor
+C --> B : presenta resultados
+
+note right of C
+    Valida entradas de presentación.
+    Evita operaciones simultáneas.
+    Descarta resultados obsoletos.
+    Actualiza la agenda tras los cambios.
+end note
+
+@enduml
+
+
+@startuml CU14-AC2
+title CU14 · cliente · Entrada a gestión de agendas
+skinparam shadowing false
+footer RF14 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Administrativo" as A
+boundary "Área administrativa" as N
+boundary "Panel de gestión de agendas" as B
+control "Coordinación de gestión de agendas" as C
+entity "Sesión administrativa" as S
+entity "Agenda consultada" as E
+
+A -> N : Acceder a gestión de agendas
+N -> C : Activar funcionalidad
+C -> C : Invalidar contexto anterior
+C -> S : Comprobar sesión y rol administrativo
+C -> E : Limpiar agenda anterior
+C -> B : Limpiar formulario
+
+alt Sesión administrativa válida
+    C -> B : Preparar controles según disponibilidad
+else Sesión no válida
+    C -> B : Deshabilitar operaciones
+    C -> B : Mostrar error de acceso
+end
+
+@enduml
+
+
+@startuml CU14-AC3
+title CU14 · cliente · Consultar agenda diaria
+skinparam shadowing false
+footer RF14 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Administrativo" as A
+boundary "Panel de gestión de agendas" as B
+control "Coordinación de gestión de agendas" as C
+entity "Sesión administrativa" as S
+entity "Agenda consultada" as E
+boundary "Acceso al servicio de agendas" as F
+
+A -> B : Introducir médico y fecha
+A -> B : Pulsar Consultar
+B -> C : Solicitar consulta
+C -> S : Comprobar sesión vigente
+
+alt Sesión no válida
+    C -> E : Limpiar estado
+    C -> B : Desactivar y mostrar error
+else Operación pendiente
+    C -> C : No iniciar otra operación
+else Operación disponible
+    C -> E : Limpiar agenda anterior
+    C -> B : Vaciar tabla
+    C -> C : Validar médico y fecha
+
+    alt Datos incorrectos
+        C -> B : Mostrar error de validación
+    else Datos correctos
+        C -> B : Mostrar operación en curso
+        C -> F : Consultar agenda diaria
+        F --> C : Listado o error
+
+        alt Contexto invalidado
+            C -> C : Descartar respuesta
+        else Sesión no vigente
+            C -> C : No aplicar resultado
+        else Consulta correcta
+            C -> E : Almacenar médico, fecha y huecos
+            C -> B : Mostrar agenda y mensaje de resultado
+        else Error de consulta
+            C -> B : Mostrar error
+        end
+
+        C -> B : Actualizar disponibilidad de controles
+    end
+end
+
+@enduml
+
+
+@startuml CU14-AC4
+title CU14 · cliente · Habilitar hueco
+skinparam shadowing false
+footer RF14 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Administrativo" as A
+boundary "Panel de gestión de agendas" as B
+control "Coordinación de gestión de agendas" as C
+entity "Sesión administrativa" as S
+entity "Agenda consultada" as E
+boundary "Acceso al servicio de agendas" as F
+
+A -> B : Introducir médico, fecha e intervalo
+A -> B : Pulsar Habilitar
+B -> C : Solicitar habilitación
+C -> S : Comprobar sesión y disponibilidad
+
+alt Sesión no válida
+    C -> E : Limpiar estado
+    C -> B : Desactivar y mostrar error
+else Operación pendiente
+    C -> C : No iniciar otra operación
+else Operación disponible
+    C -> C : Validar identificador, fecha y horas
+
+    alt Datos incorrectos
+        C -> B : Mostrar error de validación
+    else Datos correctos
+        C -> B : Mostrar operación en curso
+        C -> F : Solicitar habilitación
+        F --> C : Hueco creado o error
+
+        alt Contexto o sesión no vigente
+            C -> C : No aplicar resultado
+        else Habilitación correcta
+            C -> E : Limpiar agenda anterior
+            C -> B : Vaciar tabla
+            C -> F : Consultar agenda actualizada
+            F --> C : Listado o error
+
+            alt Contexto o sesión no vigente
+                C -> C : No aplicar resultado
+            else Actualización correcta
+                C -> E : Almacenar agenda actualizada
+                C -> B : Mostrar agenda y confirmación
+            else Error de actualización
+                C -> B : Informar del cambio realizado
+                C -> B : Solicitar nueva consulta
+            end
+
+        else Operación rechazada
+            C -> B : Mostrar error de validación
+        else Fallo técnico
+            C -> B : Informar de resultado no confirmado
+            C -> B : Solicitar consulta antes de repetir
+        end
+
+        C -> B : Actualizar disponibilidad de controles
+    end
+end
+
+@enduml
+
+
+@startuml CU14-AC5
+title CU14 · cliente · Bloquear y desbloquear huecos
+skinparam shadowing false
+footer RF14 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Administrativo" as A
+boundary "Panel de gestión de agendas" as B
+control "Coordinación de gestión de agendas" as C
+entity "Sesión administrativa" as S
+entity "Agenda consultada" as E
+boundary "Acceso al servicio de agendas" as F
+
+A -> B : Seleccionar hueco
+A -> B : Solicitar bloqueo o desbloqueo
+B -> C : Comunicar operación
+C -> S : Comprobar sesión y disponibilidad
+
+alt Sesión no válida
+    C -> E : Limpiar estado
+    C -> B : Desactivar y mostrar error
+else Operación pendiente
+    C -> C : No iniciar otra operación
+else Operación disponible
+    C -> C : Comprobar selección del hueco
+    C -> E : Verificar médico y fecha consultados
+
+    alt Selección incorrecta o agenda no coincidente
+        C -> B : Mostrar error
+    else Selección y agenda correctas
+
+        alt Bloqueo sin motivo
+            C -> B : Solicitar motivo obligatorio
+        else Datos correctos
+            C -> B : Mostrar operación en curso
+
+            alt Bloquear
+                C -> F : Solicitar bloqueo con motivo
+            else Desbloquear
+                C -> F : Solicitar desbloqueo
+            end
+
+            F --> C : Resultado o error
+
+            alt Contexto o sesión no vigente
+                C -> C : No aplicar resultado
+            else Cambio correcto
+                C -> E : Limpiar agenda anterior
+                C -> B : Vaciar tabla
+                C -> F : Consultar agenda actualizada
+                F --> C : Listado o error
+
+                alt Contexto o sesión no vigente
+                    C -> C : No aplicar resultado
+                else Actualización correcta
+                    C -> E : Almacenar agenda actualizada
+                    C -> B : Mostrar agenda y confirmación
+                else Error de actualización
+                    C -> B : Informar del cambio realizado
+                    C -> B : Solicitar nueva consulta
+                end
+
+            else Cambio no realizado o rechazado
+                C -> B : Mostrar error
+            else Fallo técnico
+                C -> B : Informar de resultado no confirmado
+                C -> B : Solicitar consulta antes de repetir
+            end
+
+            C -> B : Actualizar disponibilidad de controles
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU14-AC6
+title CU14 · cliente · Salida de la funcionalidad
+skinparam shadowing false
+footer RF14 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Administrativo" as A
+boundary "Navegación común" as N
+boundary "Panel de gestión de agendas" as B
+control "Coordinación de gestión de agendas" as C
+entity "Agenda consultada" as E
+
+A -> N : Abandonar pantalla
+N -> C : Desactivar funcionalidad
+C -> C : Invalidar contexto y sesión de la vista
+C -> E : Limpiar agenda consultada
+C -> B : Limpiar formulario
+C -> B : Deshabilitar operaciones
+
+opt Finaliza una operación anterior
+    C -> C : Liberar estado de operación pendiente
+    C -> C : Descartar resultado obsoleto
+    C -> B : Actualizar disponibilidad de controles
+end
+
+@enduml
