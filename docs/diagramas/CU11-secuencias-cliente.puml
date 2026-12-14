@@ -1,0 +1,64 @@
+@startuml CU11-secuencias-cliente
+title CU11 / RF11 - Secuencia de consulta asíncrona desde Swing (cliente)
+autonumber
+actor Médico
+participant "NavegadorAplicacion" as Navegador
+participant "ControladorEstadisticasMedico" as Controlador
+participant "ControladorAutenticacion" as Auth
+participant "VistaEstadisticasMedico" as Vista
+participant "SwingWorker" as Worker
+participant "Función de consulta vinculada al contrato" as Consulta
+participant "GestionEstadisticasMedicoAdaptador (servidor JVM)" as Adaptador
+Médico -> Navegador : seleccionar opción Estadísticas
+Navegador -> Controlador : activar() [callback de entrada]
+activate Controlador
+Controlador -> Controlador : iniciar() [listeners una sola vez]
+Controlador -> Controlador : desactivar() [invalidar contexto anterior]
+Controlador -> Auth : getSesionActual()
+Auth --> Controlador : Optional<SesionUsuario>
+Controlador -> Controlador : exigir rol MEDICO
+Controlador -> Auth : estadisticasDe(sesion)
+Auth --> Controlador : Optional<Function<filtro, DTO>>
+alt sesión no médica o contrato no vinculado
+  Controlador -> Vista : mostrarMensajeError()
+else acceso médico vigente
+  Controlador -> Controlador : guardar Contexto(sesión, consulta)
+  Controlador -> Vista : limpiarFiltros() / limpiarResultados()
+  Controlador -> Controlador : consultar() [carga inicial]
+  Controlador -> Vista : leer filtros
+  Controlador -> Controlador : validar fechas y construir filtro (idMedico = null)
+  Controlador -> Vista : establecerCargando(true)
+  Controlador -> Worker : execute()
+  activate Worker
+  Worker -> Consulta : aplicar(filtro)
+  Consulta -> Adaptador : consultarEstadisticasMedico(referenciaSesion, filtro)
+  note right of Consulta
+    La referencia de sesión queda encapsulada
+    en ControladorAutenticacion.Acceso.
+  end note
+  Adaptador --> Consulta : EstadisticasSolicitudesMedicoDto
+  Consulta --> Worker : DTO
+  Worker -> Controlador : done() [EDT]
+  Controlador -> Auth : comprobar sesión y función vinculada vigentes
+  Auth --> Controlador : estado del contexto
+  alt contexto vigente y respuesta correcta
+    Controlador -> Vista : renderizar(dto, mensaje)
+    Controlador -> Auth : accesoEstadisticasTerminado(sesion, true)
+  else sesión/contexto obsoleto o fallo
+    Controlador -> Vista : descartar resultado o mostrar error
+    Controlador -> Auth : accesoEstadisticasTerminado(sesion, false)
+  end
+  Controlador -> Vista : establecerCargando(false)
+  deactivate Worker
+end
+deactivate Controlador
+Médico -> Navegador : abandonar tarjeta / cerrar sesión
+Navegador -> Controlador : desactivar() [callback de salida]
+Controlador -> Controlador : invalidar Contexto y Trabajo visible
+Controlador -> Vista : limpiar filtros, resultados y carga
+note over Controlador,Worker
+SwingWorker ejecuta la consulta fuera del EDT.
+La vista se actualiza en el EDT; una respuesta tardía
+no se presenta si el contexto de sesión dejó de estar vigente.
+end note
+@enduml
