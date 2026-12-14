@@ -29,6 +29,7 @@ import es.uclm.esi.iso2.cliente.controlador.ControladorRealizacionPruebas;
 import es.uclm.esi.iso2.cliente.controlador.ControladorEstadisticasMedico;
 import es.uclm.esi.iso2.cliente.controlador.ControladorInformesImagenes;
 import es.uclm.esi.iso2.cliente.controlador.ControladorInformesOperativos;
+import es.uclm.esi.iso2.cliente.controlador.ControladorEstadisticasGlobales;
 import es.uclm.esi.iso2.cliente.modelo.DecodificadorImagenDicom;
 import es.uclm.esi.iso2.cliente.controlador.ControladorSeguimientoPeriodico;
 import es.uclm.esi.iso2.cliente.controlador.ControladorSolicitudesMedico;
@@ -50,6 +51,7 @@ import es.uclm.esi.iso2.cliente.vista.VistaRealizacionPruebas;
 import es.uclm.esi.iso2.cliente.vista.VistaEstadisticasMedico;
 import es.uclm.esi.iso2.cliente.vista.VistaInformesImagenes;
 import es.uclm.esi.iso2.cliente.vista.VistaInformesOperativos;
+import es.uclm.esi.iso2.cliente.vista.VistaEstadisticasGlobales;
 import es.uclm.esi.iso2.cliente.vista.VistaSeguimientoPeriodico;
 import es.uclm.esi.iso2.cliente.vista.VistaSolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.contratos.AutenticacionSSO;
@@ -70,6 +72,7 @@ import es.uclm.esi.iso2.contratos.GestionParametrosSistema;
 import es.uclm.esi.iso2.contratos.GestionRealizacionPruebas;
 import es.uclm.esi.iso2.contratos.GestionInformesImagenes;
 import es.uclm.esi.iso2.contratos.GestionInformesOperativos;
+import es.uclm.esi.iso2.contratos.GestionEstadisticasGlobales;
 import es.uclm.esi.iso2.contratos.GestionSeguimientoPeriodico;
 import es.uclm.esi.iso2.contratos.GestionEstadisticasMedico;
 import es.uclm.esi.iso2.contratos.NotificacionesPaciente;
@@ -102,6 +105,7 @@ public class AplicacionCliente {
         private final Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento;
         private final Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas;
         private final Function<String, GestionEstadisticasMedico> vincularEstadisticas;
+        private final Function<String, GestionEstadisticasGlobales> vincularEstadisticasGlobales;
 
         public AplicacionCliente(AutenticacionSSO autenticacion) {
                 this(exigirAutenticacion(autenticacion), null, null, null, null);
@@ -261,6 +265,32 @@ public class AplicacionCliente {
                         Function<String, GestionAuditoria> vincularAuditoria,
                         Function<String, GestionInformesOperativos> vincularInformesOperativos,
                         Function<String, GestionEstadisticasMedico> vincularEstadisticas) {
+                this(autenticacion, gestionPacientes, gestionParametros, solicitudes, gestionIntegraciones,
+                                gestionAgendas, gestionCitas, sesiones, vincularCitas, vincularListasEspera,
+                                vincularSeguimiento, vincularRealizacion, vincularInformes, vincularConsulta,
+                                vincularNotificaciones, vincularConsultaSeguimiento, vincularIncidenciasEncuestas,
+                                vincularRolesPermisos, vincularAuditoria, vincularInformesOperativos,
+                                vincularEstadisticas, null);
+        }
+
+        private AplicacionCliente(AutenticacionSSO autenticacion,
+                        GestionPacientes gestionPacientes, GestionParametrosSistema gestionParametros,
+                        SolicitudPruebaDiagnostica solicitudes, GestionIntegraciones gestionIntegraciones,
+                        GestionAgendas gestionAgendas, GestionCitasAdministrativas gestionCitas,
+                        GestionSesiones sesiones, Function<String, CitasPaciente> vincularCitas,
+                        Function<String, GestionListasEspera> vincularListasEspera,
+                        Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+                        Function<String, GestionRealizacionPruebas> vincularRealizacion,
+                        Function<String, GestionInformesImagenes> vincularInformes,
+                        Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+                        Function<String, NotificacionesPaciente> vincularNotificaciones,
+                        Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
+                        Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas,
+                        Function<String, GestionRolesPermisos> vincularRolesPermisos,
+                        Function<String, GestionAuditoria> vincularAuditoria,
+                        Function<String, GestionInformesOperativos> vincularInformesOperativos,
+                        Function<String, GestionEstadisticasMedico> vincularEstadisticas,
+                        Function<String, GestionEstadisticasGlobales> vincularEstadisticasGlobales) {
                 this.autenticacion = autenticacion;
                 this.gestionPacientes = gestionPacientes;
                 this.gestionParametros = gestionParametros;
@@ -282,6 +312,7 @@ public class AplicacionCliente {
                 this.vincularConsultaSeguimiento = vincularConsultaSeguimiento;
                 this.vincularIncidenciasEncuestas = vincularIncidenciasEncuestas;
                 this.vincularEstadisticas = vincularEstadisticas;
+                this.vincularEstadisticasGlobales = vincularEstadisticasGlobales;
         }
 
         public static AplicacionCliente conSolicitudesMedico(
@@ -589,6 +620,15 @@ public class AplicacionCliente {
                                 null, null, null, null, Objects.requireNonNull(vincularInformesOperativos));
         }
 
+        /** Compone CU21 con el inicio de sesión y la navegación comunes. */
+        public static AplicacionCliente conEstadisticasGlobales(GestionSesiones sesiones,
+                        Function<String, GestionEstadisticasGlobales> vincularEstadisticasGlobales) {
+                return new AplicacionCliente(null, null, null, null, null, null, null,
+                                Objects.requireNonNull(sesiones), null, null, null, null, null, null,
+                                null, null, null, null, null, null, null,
+                                Objects.requireNonNull(vincularEstadisticasGlobales));
+        }
+
         /** Compone CU02 con el inicio de sesión y la navegación comunes. */
         public static AplicacionCliente conNotificacionesPaciente(GestionSesiones sesiones,
                         Function<String, NotificacionesPaciente> vincularNotificaciones) {
@@ -671,7 +711,7 @@ public class AplicacionCliente {
                                                 vincularSeguimiento, vincularRealizacion, vincularInformes,
                                                 vincularConsulta, vincularNotificaciones, vincularConsultaSeguimiento,
                                                 vincularIncidenciasEncuestas, vincularRolesPermisos, vincularAuditoria,
-                                                vincularInformesOperativos, vincularEstadisticas, vistaInicioSesion,
+                                                vincularInformesOperativos, vincularEstadisticas, vincularEstadisticasGlobales, vistaInicioSesion,
                                                 navegador);
                 if (vincularAuditoria != null) {
                         var vistaAuditoria = new VistaAuditoria();
@@ -816,6 +856,17 @@ public class AplicacionCliente {
                                         () -> controlador.getSesionActual()
                                                         .flatMap(controlador::listasEsperaDe).isPresent(),
                                         controladorListasEspera::activar, controladorListasEspera::desactivar);
+                }
+                if (vincularEstadisticasGlobales != null) {
+                        var vistaEstadisticasGlobales = new VistaEstadisticasGlobales();
+                        var controladorEstadisticasGlobales = new ControladorEstadisticasGlobales(
+                                        vistaEstadisticasGlobales, controlador::getSesionActual,
+                                        controlador::estadisticasGlobalesDe, navegador::volverDeEstadisticasGlobales,
+                                        controlador::cerrarSesion);
+                        navegador.registrarEstadisticasGlobales(vistaEstadisticasGlobales,
+                                        controladorEstadisticasGlobales::disponible,
+                                        controladorEstadisticasGlobales::activar,
+                                        controladorEstadisticasGlobales::desactivar);
                 }
                 if (vincularInformesOperativos != null) {
                         var vistaInformesOperativos = new VistaInformesOperativos();
