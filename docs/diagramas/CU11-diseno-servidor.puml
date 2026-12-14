@@ -89,8 +89,6 @@ package "servidor.integracion (es.uclm.esi.iso2.integracion)" #F5FBF5 {
 
 package "servidor.servicio (es.uclm.esi.iso2.servicio)" #FFF6F6 {
   class ServicioSesiones
-  class PoliticaAutorizacion
-
   class ServicioEstadisticasMedico {
     - repositorioSolicitudes : RepositorioSolicitudes
     - repositorioCitas : RepositorioCitas
@@ -107,8 +105,7 @@ package "servidor.controlador (es.uclm.esi.iso2.controlador)" #F7F5FB {
     - servicioEstadisticas : ServicioEstadisticasMedico
     - servicioSesiones : ServicioSesiones
     - resolutorIdentidad : ResolutorIdentidadProfesional
-    - politicaAutorizacion : PoliticaAutorizacion
-    + GestionEstadisticasMedicoAdaptador(servicioEstadisticas, servicioSesiones, resolutorIdentidad, politicaAutorizacion)
+    + GestionEstadisticasMedicoAdaptador(servicioEstadisticas, servicioSesiones, resolutorIdentidad)
     + consultarEstadisticasMedico(tokenSesion : String, filtro : FiltroEstadisticasMedicoDto) : EstadisticasSolicitudesMedicoDto
   }
 }
@@ -122,7 +119,6 @@ EstadisticasSolicitudesMedicoDto *-- DetalleUsoRecursoMedicoDto
 GestionEstadisticasMedicoAdaptador --> ServicioEstadisticasMedico : delega calculo real
 GestionEstadisticasMedicoAdaptador --> ServicioSesiones : valida sesion (D-0014)
 GestionEstadisticasMedicoAdaptador --> ResolutorIdentidadProfesional : verifica identidad medico
-GestionEstadisticasMedicoAdaptador --> PoliticaAutorizacion : autoriza rol MEDICO
 
 ServicioEstadisticasMedico --> RepositorioSolicitudes : consulta solicitudes del medico
 ServicioEstadisticasMedico --> RepositorioCitas : consulta citas asignadas

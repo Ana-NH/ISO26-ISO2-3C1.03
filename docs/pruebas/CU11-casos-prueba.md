@@ -1,28 +1,78 @@
-# Casos de prueba - CU11: Estadísticas de servicio por médico
+# CU11 / RF11 · Casos de prueba del servidor
 
-## 1. Alcance y trazabilidad
-- **Caso de uso:** CU11 - Consultar estadísticas de servicio por médico.
-- **Requisitos funcionales asociados:** RF11.1, RF11.2, RF11.3, RF11.4, RF11.5.
-- **Componentes verificados (Servidor):**
-  - `es.uclm.esi.iso2.servicio.ServicioEstadisticasMedico`
-  - `es.uclm.esi.iso2.controlador.GestionEstadisticasMedicoAdaptador`
-  - `es.uclm.esi.iso2.protocolo.ComandoEstadisticasMedico` / `RespuestaEstadisticasMedico`
+## 1. Objetivo y alcance
 
----
+Verificar el cálculo agregado de estadísticas de las solicitudes del médico autenticado y la protección de la consulta mediante sesión e identidad profesional.
 
-## 2. Casos de prueba unitarios y de integración de servidor
+**Contrato:** `GestionEstadisticasMedico`.
 
-| ID | Clase de prueba | Método de prueba | Objetivo y escenario | Resultado esperado | Estado |
-|---|---|---|---|---|---|
-| CP-CU11-01 | `ServicioEstadisticasMedicoTest` | `calculaIndicadoresBasicosYDesglosePorEspecialidadYTipo` | Verificar el cálculo de totales (solicitudes, citas agendadas, realizadas, canceladas, pruebas con resultado/informe, listas de espera activas), tasa de cumplimiento y desgloses por especialidad y tipo de prueba en el rango indicado. | Los contadores globales, el porcentaje de cumplimiento y los desgloses coinciden exactamente con los registros del repositorio dentro del rango. | PASA |
-| CP-CU11-02 | `ServicioEstadisticasMedicoTest` | `filtraPorMedicoYSolicitaTodosCuandoIdentificadorVacio` | Comprobar el filtrado por identificador de médico concreto frente a la consulta global (`idMedico` vacío o en blanco). | Con identificador específico devuelve únicamente datos de ese médico; con cadena vacía/blancos agrega los datos de todos los médicos. | PASA |
-| CP-CU11-03 | `ServicioEstadisticasMedicoTest` | `retornaCerosCuandoNoHayDatosEnRango` | Verificar el comportamiento cuando no existen solicitudes ni citas en el intervalo consultado. | Devuelve métricas inicializadas a `0`, tasa de cumplimiento `0.0` y listas de desglose vacías sin lanzar excepciones. | PASA |
-| CP-CU11-04 | `ServicioEstadisticasMedicoTest` | `calculaTiemposMediosEnHoras` | Validar el cálculo de tiempo medio de espera hasta cita y tiempo medio de entrega de informe. | Los promedios en horas reflejan la diferencia temporal exacta entre creación/cita/realización e informe. | PASA |
-| CP-CU11-05 | `ServicioEstadisticasMedicoTest` | `rechazaParametrosNulosORangoInvertido` | Probar las validaciones de entrada ante consulta nula o fecha de inicio posterior a fecha de fin. | Lanza `IllegalArgumentException` con mensaje descriptivo. | PASA |
-| CP-CU11-06 | `ServicioEstadisticasMedicoTest` | `detectaCitasYSolicitudesSinMedicoAsignado` | Comprobar el tratamiento de registros cuya solicitud asociada no tiene médico asignado o no existe. | Contabiliza correctamente las métricas generales sin fallar por referencias ausentes. | PASA |
-| CP-CU11-07 | `GestionEstadisticasMedicoAdaptadorTest` | `rechazaComandoNuloOSesionInvalida` | Verificar el control de acceso y validación de protocolo en el adaptador ante comando nulo, sesión vacía o token inexistente. | Devuelve respuesta de error (`esExito() == false`) indicando sesión inválida o parámetro requerido. | PASA |
-| CP-CU11-08 | `GestionEstadisticasMedicoAdaptadorTest` | `deniegaAccesoARolesNoAutorizados` | Comprobar que usuarios con rol no autorizado (ej. `ADMINISTRADOR` o `PACIENTE`) no pueden consultar estadísticas médicas. | Devuelve respuesta denegada por falta de permisos (`esExito() == false`). | PASA |
-| CP-CU11-09 | `GestionEstadisticasMedicoAdaptadorTest` | `permiteConsultaAMedicoYResponsable` | Verificar que los roles autorizados (`MEDICO` y `RESPONSABLE`) ejecutan la consulta correctamente. | Devuelve `esExito() == true` con los datos estadísticos correspondientes. | PASA |
-| CP-CU11-10 | `GestionEstadisticasMedicoAdaptadorTest` | `medicoSoloConsultaSusPropiasEstadisticasSalvoFiltroVacio` | Verificar la restricción de privacidad para un médico autenticado que intenta consultar el identificador de otro facultativo. | Rechaza la consulta cuando `idMedico` pertenece a otro médico; permite consultar sus propios datos o su ámbito asignado. | PASA |
-| CP-CU11-11 | `GestionEstadisticasMedicoAdaptadorTest` | `propagaErrorDeRangoInvalidoDesdeServicio` | Comprobar que una excepción de validación (`fechaDesde > fechaHasta`) se traduce en una respuesta controlada de protocolo. | Devuelve `esExito() == false` informando del rango de fechas inválido. | PASA |
-| CP-CU11-12 | `GestionEstadisticasMedicoAdaptadorTest` | `despachaCorrectamenteDesdeDespachadorComandos` | Probar la integración de extremo a extremo a través del despachador de comandos del servidor (`DespachadorComandos`). | El despachador enruta `ComandoEstadisticasMedico` al adaptador y devuelve `RespuestaEstadisticasMedico` válida. | PASA |
+**Componentes de producción:**
+- `es.uclm.esi.iso2.servicio.ServicioEstadisticasMedico`
+- `es.uclm.esi.iso2.controlador.GestionEstadisticasMedicoAdaptador`
+- `es.uclm.esi.iso2.contratos.FiltroEstadisticasMedicoDto`
+- `es.uclm.esi.iso2.contratos.EstadisticasSolicitudesMedicoDto`
+
+El adaptador implementa directamente el contrato Java. No se ha localizado en la implementación CU11 un `ComandoEstadisticasMedico`, una `RespuestaEstadisticasMedico` ni un despachador de comandos específico; por tanto, no se documentan como componentes implementados.
+
+## 2. Pruebas unitarias del servicio
+
+Clase: `servidor/src/test/java/es/uclm/esi/iso2/servicio/ServicioEstadisticasMedicoTest.java`.
+
+| ID | Método JUnit real | Escenario y resultado esperado | Resultado CI |
+|---|---|---|---|
+| CP-SV-01 | `constructorRechazaDependenciasNulas` | Cada repositorio y el catálogo son obligatorios; el constructor rechaza dependencias nulas. | Superado · 6 pruebas de la clase |
+| CP-SV-02 | `calcularEstadisticasValidaParametros` | Rechaza filtro nulo, identificador médico nulo/vacío y rango de fechas invertido. | Superado · incluido en CP-SV |
+| CP-SV-03 | `calcularEstadisticasSinDatosDevuelveCeros` | Sin solicitudes devuelve contadores y medias a cero y desgloses vacíos. | Superado · incluido en CP-SV |
+| CP-SV-04 | `calcularEstadisticasCompletasTiemposRecursosYAdherencia` | Comprueba estados, medias en días, desglose por prioridad/modalidad y adherencia con datos controlados. | Superado · incluido en CP-SV |
+| CP-SV-05 | `filtrarPorModalidadPrioridadYFechasFuncionaCorrectamente` | Verifica filtros de modalidad, prioridad y extremos de fechas. | Superado · incluido en CP-SV |
+| CP-SV-06 | `dtoGarantizaInmutabilidadDeColecciones` | Comprueba listas no nulas e inmutabilidad de las colecciones del DTO. | Superado · incluido en CP-SV |
+
+## 3. Pruebas unitarias del adaptador y autorización
+
+Clase: `servidor/src/test/java/es/uclm/esi/iso2/controlador/GestionEstadisticasMedicoAdaptadorTest.java`.
+
+| ID | Método JUnit real | Escenario y resultado esperado | Resultado CI |
+|---|---|---|---|
+| CP-AD-01 | `constructorRechazaDependenciasNulas` | Rechaza servicio, sesiones o resolutor de identidad nulos. | Superado · 6 pruebas de la clase |
+| CP-AD-02 | `rechazaFiltroNulo` | Rechaza la petición sin filtro antes de consultar el servicio. | Superado · incluido en CP-AD |
+| CP-AD-03 | `rechazaSesionInvalidaORolNoMedico` | Rechaza una sesión no admitida o cuyo rol no sea médico. | Superado · incluido en CP-AD |
+| CP-AD-04 | `rechazaMedicoSinIdentidadProfesionalAutorizada` | Rechaza una sesión médica sin identificador profesional resoluble. | Superado · incluido en CP-AD |
+| CP-AD-05 | `rechazaConsultaDeOtroMedico` | Impide que el médico autenticado consulte el identificador de otro profesional. | Superado · incluido en CP-AD |
+| CP-AD-06 | `permiteConsultaAutorizadaConIdExplicitoOImplicito` | Acepta el filtro sin identificador o con el identificador propio y fuerza la identidad resuelta por servidor. | Superado · incluido en CP-AD |
+
+## 4. Técnicas, límites y cobertura del diseño
+
+- **Clases de equivalencia verificadas por los tests:** filtro válido/nulo; identificador profesional propio/ajeno/no resoluble; sesión admitida/no admitida; datos disponibles/sin datos.
+- **Valores límite:** fechas inicial y final iguales, rango invertido, identificador vacío y dependencias nulas.
+- **Seguridad:** sesión inválida y rol no médico, identidad no resoluble y consulta de otro médico.
+- **Sesión revocada:** se comprueba en la prueba de integración cliente-servidor `EstadisticasMedicoClienteIntegracionTest`, no en esta clase unitaria.
+- **Sesión expirada:** no se ha localizado un caso de prueba CU11 que fuerce explícitamente el vencimiento temporal de una sesión.
+- **Concurrencia del servicio/repositorios:** no se ha localizado una prueba CU11 específica de concurrencia del lado servidor.
+- **Each-Use / Pairwise:** los catálogos existentes no contienen matrices formales ni cálculo de pares factibles. No se asigna porcentaje de cobertura combinatoria.
+- **Restauración ante fallo:** se comprueban validaciones y denegaciones; no se ha localizado un escenario específico de fallo de repositorio que acredite restauración.
+- **Prueba manual:** no se ha localizado recorrido MAN-XX con captura asociada.
+
+## 5. Resultados automatizados y trazabilidad
+
+Evidencia de GitHub Actions:
+
+| Ejecución | Commit de la rama probada | Job | Resultado CU11 en Surefire |
+|---|---|---|---|
+| [PR servidor #171 · run #175](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/actions/runs/49194665885) | [`17985ad`](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/commit/17985adf3647878ee9b48085ff9305639db7dd7d) | [151337695082](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/actions/runs/49194665885/job/151337695082) | Servicio 6/6 y adaptador 6/6 |
+| [Último push a develop · run #182](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/actions/runs/49282016010) | [`042cf25`](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/commit/042cf25e11673054560580496e9703901cc6c02d) | [151627005835](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/actions/runs/49282016010/job/151627005835) | Servicio 6/6 y adaptador 6/6 |
+
+El job #182 terminó en `success`; el módulo servidor registró 3.047 pruebas, sin fallos, errores ni omitidas. Este total es del módulo completo, no de CU11.
+
+La ejecución de JaCoCo `check` terminó correctamente en CI. Los logs consultados no publican los contadores por clase ni el porcentaje específico de CU11. Los porcentajes de líneas y ramas deben extraerse del CSV JaCoCo de una ejecución local reproducible; no se infieren del estado verde del job.
+
+La workflow ejecuta `mvn -B verify`; no se ha localizado una ejecución PMD CPD en estos jobs. El porcentaje de duplicación de CU11 queda pendiente de medición.
+
+## 6. Fuentes
+
+- [Servicio de producción](../servidor/src/main/java/es/uclm/esi/iso2/servicio/ServicioEstadisticasMedico.java)
+- [Adaptador de producción](../servidor/src/main/java/es/uclm/esi/iso2/controlador/GestionEstadisticasMedicoAdaptador.java)
+- [Contrato compartido](../contratos/src/main/java/es/uclm/esi/iso2/contratos/GestionEstadisticasMedico.java)
+- [Prueba del servicio](../servidor/src/test/java/es/uclm/esi/iso2/servicio/ServicioEstadisticasMedicoTest.java)
+- [Prueba del adaptador](../servidor/src/test/java/es/uclm/esi/iso2/controlador/GestionEstadisticasMedicoAdaptadorTest.java)
+- [Secuencia del servidor](CU11-secuencias-servidor.puml)
+- [Diseño del servidor](CU11-diseno-servidor.puml)

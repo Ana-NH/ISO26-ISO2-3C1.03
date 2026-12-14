@@ -1,0 +1,83 @@
+' Reconstrucción retrospectiva de RF16 a partir de la Issue #164, el contrato y las pruebas.
+
+@startuml CU16-AS1
+title CU16 · servidor · Clases de análisis BCE
+skinparam shadowing false
+footer RF16 · Modelo retrospectivo pendiente de revisión por la responsable del CU16
+hide empty members
+
+class "Cliente del administrativo" as A <<actor>>
+class "Acceso a informes operativos" as B <<boundary>>
+class "Admisión de la consulta" as P <<control>>
+class "Generación del informe operativo" as C <<control>>
+class "Sesión administrativa" as S <<entity>>
+class "Permiso funcional" as F <<entity>>
+class "Hueco de agenda" as H <<entity>>
+class "Cita" as T <<entity>>
+class "Solicitud de prueba" as Q <<entity>>
+class "Realización de prueba" as R <<entity>>
+class "Informe operativo" as I <<entity>> {
+  Ocupación por médico y estado del hueco
+  Disponibilidad de fechas por prioridad
+  Cancelaciones por tipo de prueba
+}
+
+A --> B
+B --> P
+P --> S : comprueba vigencia y rol
+P --> F : comprueba autorización efectiva
+P --> C : permite la lectura
+C --> H : consulta estados
+C --> T : consulta fechas y cancelaciones
+C --> Q : consulta prioridades y fechas
+C --> R : consulta fechas de realización
+C ..> I : genera en cada consulta
+@enduml
+
+@startuml CU16-AS2
+title CU16 · servidor · Admisión y generación bajo demanda
+skinparam shadowing false
+footer RF16 · Modelo retrospectivo pendiente de revisión por la responsable del CU16
+autonumber
+
+actor "Cliente del administrativo" as A
+boundary "Acceso a informes operativos" as B
+control "Admisión de la consulta" as P
+entity "Sesión" as S
+entity "Permiso funcional" as F
+control "Generación del informe operativo" as C
+entity "Datos de citación" as D
+
+A -> B : Solicitar informe para el conjunto disponible
+alt Falta el parámetro de consulta
+  B --> A : Rechazar entrada
+else Parámetro presente
+  B -> P : Evaluar el acceso de la sesión vinculada
+  P -> S : Consultar estado y rol de la sesión vinculada
+  S --> P : Datos de sesión y rol
+  opt Sesión vigente y rol administrativo
+    P -> F : Consultar el permiso efectivo del perfil
+    F --> P : Permiso concedido o ausente
+  end
+  P -> P : Resolver la admisión según vigencia, rol y permiso
+  alt Acceso denegado
+    P --> B : Denegación
+    B --> A : Comunicar la denegación
+  else Acceso admitido
+    P -> C : Generar informe
+    C -> D : Leer conjuntamente huecos, citas, solicitudes y realizaciones
+    alt Lectura correcta
+      D --> C : Datos disponibles
+      C -> C : Agrupar ocupación, disponibilidad de fechas y cancelaciones
+      C --> P : Informe con tres secciones, cada una puede estar vacía
+      P --> B : Informe operativo
+      B --> A : Entregar el resultado de la consulta
+    else Fallo de lectura
+      D --> C : Fallo técnico
+      C --> P : Propagar fallo
+      P --> B : Fallo técnico
+      B --> A : Comunicar el fallo
+    end
+  end
+end
+@enduml

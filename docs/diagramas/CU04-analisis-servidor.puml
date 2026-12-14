@@ -1,0 +1,185 @@
+' Reconstrucción retrospectiva de RF04 a partir del requisito,
+' los contratos y los diagramas de diseño existentes.
+
+@startuml CU04-AS1
+title CU04 · servidor · Clases de análisis BCE
+skinparam shadowing false
+footer RF04 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Cliente del paciente" as A <<actor>>
+class "Acceso a incidencias y encuestas" as B <<boundary>>
+class "Admisión de la operación" as P <<control>>
+class "Gestión de incidencias y encuestas" as C <<control>>
+
+class "Sesión del paciente" as S <<entity>>
+
+class "Incidencia" as I <<entity>> {
+    Identificador
+    Paciente
+    Descripción
+    Fecha de registro
+    Estado
+}
+
+class "Encuesta de satisfacción" as E <<entity>> {
+    Identificador
+    Paciente
+    Puntuación
+    Comentario
+    Fecha de envío
+}
+
+A --> B : solicita operaciones
+B --> P : solicita autorización
+P --> S : comprueba sesión y rol
+P --> C : permite la operación
+C --> I : registra y consulta
+C --> E : registra y consulta
+
+note right of P
+    La identidad del paciente
+    se obtiene de la sesión.
+    El cliente no proporciona el DNI.
+end note
+
+note right of I
+    Estado inicial: ABIERTA.
+    Cada incidencia pertenece
+    a un paciente.
+end note
+
+note right of E
+    Puntuación entre 1 y 5.
+    Cada encuesta pertenece
+    a un paciente.
+end note
+
+@enduml
+
+
+@startuml CU04-AS2
+title CU04 · servidor · Registro de una incidencia
+skinparam shadowing false
+footer RF04 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del paciente" as A
+boundary "Acceso a incidencias y encuestas" as B
+control "Admisión de la operación" as P
+entity "Sesión del paciente" as S
+control "Gestión de incidencias" as C
+entity "Incidencia" as I
+
+A -> B : Solicitar registro de incidencia
+B -> P : Evaluar acceso de la sesión vinculada
+P -> S : Comprobar vigencia y rol
+S --> P : Identidad y estado de la sesión
+
+alt Acceso denegado
+    P --> B : Denegación
+    B --> A : Comunicar acceso denegado
+else Acceso admitido
+    P -> C : Registrar incidencia del paciente
+    C -> C : Validar descripción
+
+    alt Descripción no válida
+        C --> P : Error de validación
+        P --> B : Comunicar error
+        B --> A : Rechazar registro
+    else Descripción válida
+        C -> I : Crear incidencia con fecha y estado ABIERTA
+        C -> I : Registrar incidencia
+        I --> C : Incidencia registrada
+        C --> P : Resultado del registro
+        P --> B : Incidencia registrada
+        B --> A : Confirmar registro
+    end
+end
+
+@enduml
+
+
+@startuml CU04-AS3
+title CU04 · servidor · Registro de una encuesta
+skinparam shadowing false
+footer RF04 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del paciente" as A
+boundary "Acceso a incidencias y encuestas" as B
+control "Admisión de la operación" as P
+entity "Sesión del paciente" as S
+control "Gestión de encuestas" as C
+entity "Encuesta de satisfacción" as E
+
+A -> B : Enviar puntuación y comentario
+B -> P : Evaluar acceso de la sesión vinculada
+P -> S : Comprobar vigencia y rol
+S --> P : Identidad y estado de la sesión
+
+alt Acceso denegado
+    P --> B : Denegación
+    B --> A : Comunicar acceso denegado
+else Acceso admitido
+    P -> C : Registrar encuesta del paciente
+    C -> C : Validar puntuación y comentario
+
+    alt Datos no válidos
+        C --> P : Error de validación
+        P --> B : Comunicar error
+        B --> A : Rechazar registro
+    else Datos válidos
+        C -> E : Crear encuesta con fecha de envío
+        C -> E : Registrar encuesta
+        E --> C : Encuesta registrada
+        C --> P : Resultado del registro
+        P --> B : Encuesta registrada
+        B --> A : Confirmar registro
+    end
+end
+
+@enduml
+
+
+@startuml CU04-AS4
+title CU04 · servidor · Consulta de incidencias y encuestas
+skinparam shadowing false
+footer RF04 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del paciente" as A
+boundary "Acceso a incidencias y encuestas" as B
+control "Admisión de la operación" as P
+entity "Sesión del paciente" as S
+control "Gestión de incidencias y encuestas" as C
+entity "Incidencia" as I
+entity "Encuesta de satisfacción" as E
+
+loop Cada consulta solicitada
+    A -> B : Consultar incidencias o encuestas
+    B -> P : Evaluar acceso de la sesión vinculada
+    P -> S : Comprobar vigencia y rol
+    S --> P : Identidad y estado de la sesión
+
+    alt Acceso denegado
+        P --> B : Denegación
+        B --> A : Comunicar acceso denegado
+    else Acceso admitido
+        P -> C : Consultar registros del paciente
+
+        alt Consulta de incidencias
+            C -> I : Obtener incidencias del paciente
+            I --> C : Listado de incidencias
+        else Consulta de encuestas
+            C -> E : Obtener encuestas del paciente
+            E --> C : Listado de encuestas
+        end
+
+        C --> P : Listado obtenido
+        P --> B : Resultado de la consulta
+        B --> A : Entregar listado, que puede estar vacío
+    end
+end
+
+@enduml

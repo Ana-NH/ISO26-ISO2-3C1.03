@@ -1,0 +1,170 @@
+' Reconstrucción retrospectiva de RF08 a partir del requisito,
+' los contratos y la implementación existente.
+
+@startuml CU08-AS1
+title CU08 · servidor · Clases de análisis BCE
+skinparam shadowing false
+footer RF08 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Cliente del médico" as A <<actor>>
+class "Acceso a solicitudes y agendas" as B <<boundary>>
+class "Admisión de la consulta" as P <<control>>
+class "Resolución de identidad médica" as R <<control>>
+class "Consulta de solicitudes y agendas" as C <<control>>
+
+class "Sesión médica" as S <<entity>>
+class "Identidad autorizada del médico" as M <<entity>>
+
+class "Solicitud de prueba" as Q <<entity>> {
+    Identificador
+    Estado
+}
+
+class "Hueco de agenda" as H <<entity>> {
+    Identificador
+    Médico
+    Fecha
+    Hora de inicio
+    Hora de fin
+    Estado
+}
+
+A --> B : solicita consultas
+B --> P : solicita autorización
+P --> S : comprueba sesión y rol
+P --> R : solicita identidad autorizada
+R --> M : resuelve identidad según operación
+P --> C : permite la consulta
+C --> Q : consulta solicitudes propias
+C --> H : consulta huecos disponibles
+
+note right of P
+    Cada consulta requiere una
+    sesión médica válida.
+end note
+
+note right of R
+    La identidad se resuelve
+    según la operación solicitada.
+    No se recibe desde el cliente.
+end note
+
+note right of C
+    Operaciones de solo lectura.
+    No se modifican solicitudes
+    ni huecos de agenda.
+end note
+
+note bottom of H
+    Solo se devuelven huecos
+    en estado DISPONIBLE.
+end note
+
+@enduml
+
+
+@startuml CU08-AS2
+title CU08 · servidor · Consulta de solicitudes propias
+skinparam shadowing false
+footer RF08 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del médico" as A
+boundary "Acceso a solicitudes y agendas" as B
+control "Admisión de la consulta" as P
+entity "Sesión médica" as S
+control "Resolución de identidad médica" as R
+control "Consulta de solicitudes" as C
+entity "Solicitud de prueba" as Q
+
+A -> B : Solicitar consulta de solicitudes propias
+B -> P : Evaluar acceso de la sesión vinculada
+P -> S : Comprobar vigencia y rol médico
+S --> P : Identidad autenticada o sesión no válida
+
+alt Sesión no válida
+    P --> B : Denegación
+    B --> A : Comunicar error de acceso
+else Sesión válida
+    P -> R : Resolver identidad para consultar solicitudes
+    R --> P : Identificador autorizado o ausencia de identidad
+
+    alt Identidad no autorizada
+        P --> B : Denegación
+        B --> A : Comunicar error de autorización
+    else Identidad autorizada
+        P -> C : Consultar solicitudes del médico
+        C -> Q : Obtener solicitudes propias
+
+        alt Lectura correcta
+            Q --> C : Solicitudes y estados
+            C --> P : Resultado de la consulta
+            P --> B : Listado de solicitudes
+            B --> A : Entregar listado, que puede estar vacío
+        else Fallo de lectura
+            Q --> C : Fallo técnico
+            C --> P : Comunicar fallo
+            P --> B : Error de consulta
+            B --> A : Comunicar error
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU08-AS3
+title CU08 · servidor · Consulta de agenda disponible
+skinparam shadowing false
+footer RF08 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del médico" as A
+boundary "Acceso a solicitudes y agendas" as B
+control "Admisión de la consulta" as P
+entity "Sesión médica" as S
+control "Resolución de identidad médica" as R
+control "Consulta de agenda" as C
+entity "Hueco de agenda" as H
+
+A -> B : Solicitar agenda disponible para una fecha
+B -> P : Evaluar acceso de la sesión vinculada
+P -> S : Comprobar vigencia y rol médico
+S --> P : Identidad autenticada o sesión no válida
+
+alt Sesión no válida
+    P --> B : Denegación
+    B --> A : Comunicar error de acceso
+else Sesión válida
+    P -> R : Resolver identidad para consultar agenda
+    R --> P : Identificador autorizado o ausencia de identidad
+
+    alt Identidad no autorizada
+        P --> B : Denegación
+        B --> A : Comunicar error de autorización
+    else Identidad autorizada
+        P --> B : Confirmar identidad autorizada
+        B -> B : Comprobar que la fecha está presente
+
+        alt Fecha ausente
+            B --> A : Comunicar error de validación
+        else Fecha presente
+            B -> C : Consultar agenda del médico para la fecha
+            C -> H : Obtener huecos de la agenda diaria
+
+            alt Lectura correcta
+                H --> C : Huecos de la agenda
+                C -> C : Seleccionar huecos DISPONIBLES
+                C --> B : Listado de huecos disponibles
+                B --> A : Entregar listado, que puede estar vacío
+            else Fallo de lectura
+                H --> C : Fallo técnico
+                C --> B : Error de consulta
+                B --> A : Comunicar error
+            end
+        end
+    end
+end
+
+@enduml

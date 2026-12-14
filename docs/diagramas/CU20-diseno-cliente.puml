@@ -1,0 +1,143 @@
+@startuml CU20-DC1
+title CU20 · cliente · Diseño de clases Swing MVC
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+set separator none
+hide empty members
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+
+package "cliente.configuracion" {
+  class AplicacionCliente {
+    - gestionIntegraciones : GestionIntegraciones
+    {static} + conGestionIntegraciones(autenticacion : AutenticacionSSO, gestionIntegraciones : GestionIntegraciones) : AplicacionCliente
+    - crearInterfaz() : InterfazCliente
+  }
+}
+
+package "cliente.navegacion" {
+  class NavegadorAplicacion {
+    + registrarGestionIntegraciones(vista : JPanel, accesoAdministrador : BooleanSupplier, alEntrar : Runnable, alSalir : Runnable) : void
+    + mostrarVistaSegunRol(rol : Rol) : boolean
+    + mostrarInicioSesion() : void
+    - mostrarTarjeta(nombreTarjeta : String) : void
+  }
+}
+
+package "cliente.vista" {
+  class VistaGestionIntegraciones {
+    + leerFormulario() : EntradaFormulario
+    + obtenerIntegracionSeleccionada() : IntegracionDto
+    + actualizarListado(integraciones : List<IntegracionDto>) : void
+    + actualizarControles(estado : EstadoGestionIntegraciones, accesoDisponible : boolean) : void
+    + limpiarControles() : void
+    + mostrarMensaje(texto : String) : void
+    + mostrarError(texto : String) : void
+  }
+  class "VistaGestionIntegraciones.EntradaFormulario" as EntradaFormulario <<record>> {
+    idIntegracion : String
+    tipoSistema : TipoSistemaHospitalarioDto
+    estandar : EstandarInteroperabilidadDto
+    endpointUrl : String
+  }
+}
+
+package "cliente.controlador" {
+  class ControladorGestionIntegraciones {
+    - vista : VistaGestionIntegraciones
+    - servicio : GestionIntegraciones
+    - sesionActual : Supplier<Optional<SesionUsuario>>
+    - estado : EstadoGestionIntegraciones
+    - sesionDeLaVista : SesionUsuario
+    - tareaEnVuelo : SwingWorker<?, ?>
+    + ControladorGestionIntegraciones(vista : VistaGestionIntegraciones, servicio : GestionIntegraciones, sesionActual : Supplier<Optional<SesionUsuario>>)
+    + iniciar() : void
+    + activar() : void
+    + desactivar() : void
+    - consultar() : void
+    - registrar() : void
+    - activarYVerificar() : void
+    - deshabilitar() : void
+  }
+  class ControladorAutenticacion {
+    + getSesionActual() : Optional<SesionUsuario>
+  }
+}
+
+package "cliente.modelo" {
+  class EstadoGestionIntegraciones {
+    - integraciones : List<IntegracionDto>
+    - integracionSeleccionada : IntegracionDto
+    - operacionEnCurso : boolean
+    + actualizarIntegraciones(integraciones : List<IntegracionDto>) : void
+    + seleccionar(integracion : IntegracionDto) : void
+    + limpiarSeleccion() : void
+    + limpiar() : void
+    + establecerOperacionEnCurso(enCurso : boolean) : void
+  }
+  class SesionUsuario <<record>> {
+    rol : Rol
+  }
+}
+
+package "contratos" {
+  interface AutenticacionSSO
+  interface GestionIntegraciones {
+    + registrarIntegracion(rolActor : Rol, configuracion : ConfiguracionIntegracionDto) : IntegracionDto
+    + consultarIntegraciones(rolActor : Rol) : List<IntegracionDto>
+    + activarYVerificar(rolActor : Rol, idIntegracion : String) : ResultadoIntegracionDto
+    + deshabilitarIntegracion(rolActor : Rol, idIntegracion : String) : EstadoIntegracionDto
+  }
+  class ConfiguracionIntegracionDto <<record>>
+  class IntegracionDto <<record>>
+  class ResultadoIntegracionDto <<record>>
+  enum Rol
+  enum TipoSistemaHospitalarioDto
+  enum EstandarInteroperabilidadDto
+  enum EstadoIntegracionDto
+}
+
+class JPanel <<javax.swing>>
+class SwingWorker <<javax.swing>>
+
+AplicacionCliente ..> AutenticacionSSO : factoría CU20
+AplicacionCliente --> GestionIntegraciones : recibe el contrato
+AplicacionCliente ..> NavegadorAplicacion : crea y registra la pantalla
+AplicacionCliente ..> ControladorAutenticacion : obtiene el proveedor de sesión
+AplicacionCliente ..> VistaGestionIntegraciones : crea
+AplicacionCliente ..> ControladorGestionIntegraciones : crea e inicializa
+NavegadorAplicacion ..> JPanel : recibe el panel en el registro
+VistaGestionIntegraciones --|> JPanel
+ControladorAutenticacion ..> SesionUsuario : getSesionActual()
+ControladorGestionIntegraciones --> SesionUsuario : consulta vía Supplier y guarda la sesión activa
+ControladorGestionIntegraciones --> VistaGestionIntegraciones : inyectada por constructor
+ControladorGestionIntegraciones --> GestionIntegraciones : inyectado por constructor
+ControladorGestionIntegraciones *-- EstadoGestionIntegraciones : instancia propia
+ControladorGestionIntegraciones --> "0..1" SwingWorker : tarea en vuelo
+VistaGestionIntegraciones ..> EstadoGestionIntegraciones : actualiza controles
+VistaGestionIntegraciones ..> EntradaFormulario : crea al leer campos
+VistaGestionIntegraciones ..> IntegracionDto : presenta filas
+EstadoGestionIntegraciones --> "0..*" IntegracionDto : listado
+SesionUsuario --> Rol
+ControladorGestionIntegraciones ..> ConfiguracionIntegracionDto : crea al registrar
+GestionIntegraciones ..> Rol
+GestionIntegraciones ..> ConfiguracionIntegracionDto
+GestionIntegraciones ..> IntegracionDto
+GestionIntegraciones ..> ResultadoIntegracionDto
+GestionIntegraciones ..> EstadoIntegracionDto
+EntradaFormulario ..> TipoSistemaHospitalarioDto
+EntradaFormulario ..> EstandarInteroperabilidadDto
+ConfiguracionIntegracionDto ..> TipoSistemaHospitalarioDto
+ConfiguracionIntegracionDto ..> EstandarInteroperabilidadDto
+IntegracionDto ..> TipoSistemaHospitalarioDto
+IntegracionDto ..> EstandarInteroperabilidadDto
+IntegracionDto ..> EstadoIntegracionDto
+ResultadoIntegracionDto ..> EstadoIntegracionDto
+
+note right of AplicacionCliente
+  Si hay contrato de integraciones, crearInterfaz()
+  inyecta la vista, el contrato y controlador::getSesionActual.
+  Registra la vista como JPanel, el acceso por rol como
+  BooleanSupplier y activar() y desactivar() como Runnable.
+end note
+@enduml

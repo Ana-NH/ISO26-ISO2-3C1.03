@@ -1,0 +1,170 @@
+@startuml CU14-DS1
+title CU14 · servidor · Consultar agenda diaria
+skinparam shadowing false
+autonumber
+
+participant "Cliente" as Cliente
+participant "GestionAgendasAdaptador" as Adaptador
+participant "GestionAgendasMedicosImpl" as Servicio
+participant "RepositorioAgendasMedicos" as Repo
+
+Cliente -> Adaptador : consultarAgendaDiaria(idMedico, fecha)
+Adaptador -> Servicio : consultarAgendaDiaria(idMedico, fecha)
+Servicio -> Servicio : Validar médico y fecha
+
+alt Datos incorrectos
+    Servicio --> Adaptador : IllegalArgumentException
+    Adaptador --> Cliente : IllegalArgumentException
+else Datos correctos
+    critical Acceso sincronizado al repositorio
+        Servicio -> Repo : consultarPorMedicoYFecha(idMedico, fecha)
+        Repo --> Servicio : List<HuecoAgenda>
+        Servicio -> Servicio : Crear copias de los huecos
+    end
+
+    Servicio --> Adaptador : List<HuecoAgenda>
+    Adaptador -> Adaptador : Convertir huecos mediante aDto()
+    Adaptador --> Cliente : List<HuecoAgendaDto>
+end
+
+@enduml
+
+
+@startuml CU14-DS2
+title CU14 · servidor · Habilitar hueco de agenda
+skinparam shadowing false
+autonumber
+
+participant "Cliente" as Cliente
+participant "GestionAgendasAdaptador" as Adaptador
+participant "GestionAgendasMedicosImpl" as Servicio
+participant "RepositorioAgendasMedicos" as Repo
+participant "HuecoAgenda" as Hueco
+
+Cliente -> Adaptador : habilitarHuecoAgenda(médico, fecha, inicio, fin)
+Adaptador -> Servicio : habilitarHuecoAgenda(médico, fecha, inicio, fin)
+Servicio -> Servicio : Validar datos obligatorios e intervalo
+
+alt Datos o intervalo incorrectos
+    Servicio --> Adaptador : IllegalArgumentException
+    Adaptador --> Cliente : IllegalArgumentException
+else Datos correctos
+    critical Acceso sincronizado al repositorio
+        Servicio -> Repo : consultarPorMedicoYFecha(idMedico, fecha)
+        Repo --> Servicio : Huecos existentes
+        Servicio -> Servicio : Comprobar solapamientos
+
+        alt Existe solapamiento
+            Servicio --> Adaptador : IllegalArgumentException
+            Adaptador --> Cliente : IllegalArgumentException
+        else No existe solapamiento
+            loop Hasta obtener identificador libre
+                Servicio -> Servicio : generarIdHueco()
+                Servicio -> Repo : existePorId(idHueco)
+                Repo --> Servicio : boolean
+            end
+
+            Servicio -> Hueco : Crear hueco DISPONIBLE
+            Servicio -> Repo : guardar(copia del nuevo hueco)
+            Servicio --> Adaptador : HuecoAgenda
+            Adaptador -> Adaptador : aDto(hueco)
+            Adaptador --> Cliente : HuecoAgendaDto
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU14-DS3
+title CU14 · servidor · Bloquear hueco de agenda
+skinparam shadowing false
+autonumber
+
+participant "Cliente" as Cliente
+participant "GestionAgendasAdaptador" as Adaptador
+participant "GestionAgendasMedicosImpl" as Servicio
+participant "RepositorioAgendasMedicos" as Repo
+participant "HuecoAgenda" as Hueco
+
+Cliente -> Adaptador : bloquearHuecoAgenda(idHueco, motivo)
+Adaptador -> Servicio : bloquearHuecoAgenda(idHueco, motivo)
+Servicio -> Servicio : Validar identificador y motivo
+
+alt Datos incorrectos
+    Servicio --> Adaptador : IllegalArgumentException
+    Adaptador --> Cliente : IllegalArgumentException
+else Datos correctos
+    critical Acceso sincronizado al repositorio
+        Servicio -> Repo : buscarPorId(idHueco)
+        Repo --> Servicio : HuecoAgenda o null
+
+        alt Hueco inexistente
+            Servicio --> Adaptador : IllegalArgumentException
+            Adaptador --> Cliente : IllegalArgumentException
+        else Hueco existente
+            Servicio -> Hueco : Crear copia del hueco
+            Servicio -> Hueco : getEstado()
+            Hueco --> Servicio : EstadoHueco
+
+            alt Hueco OCUPADO
+                Servicio --> Adaptador : IllegalArgumentException
+                Adaptador --> Cliente : IllegalArgumentException
+            else Hueco DISPONIBLE o BLOQUEADO
+                Servicio -> Hueco : setEstado(BLOQUEADO)
+                Servicio -> Repo : guardar(hueco)
+                Servicio --> Adaptador : true
+                Adaptador --> Cliente : true
+            end
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU14-DS4
+title CU14 · servidor · Desbloquear hueco de agenda
+skinparam shadowing false
+autonumber
+
+participant "Cliente" as Cliente
+participant "GestionAgendasAdaptador" as Adaptador
+participant "GestionAgendasMedicosImpl" as Servicio
+participant "RepositorioAgendasMedicos" as Repo
+participant "HuecoAgenda" as Hueco
+
+Cliente -> Adaptador : desbloquearHuecoAgenda(idHueco)
+Adaptador -> Servicio : desbloquearHuecoAgenda(idHueco)
+Servicio -> Servicio : Validar identificador
+
+alt Identificador incorrecto
+    Servicio --> Adaptador : IllegalArgumentException
+    Adaptador --> Cliente : IllegalArgumentException
+else Identificador correcto
+    critical Acceso sincronizado al repositorio
+        Servicio -> Repo : buscarPorId(idHueco)
+        Repo --> Servicio : HuecoAgenda o null
+
+        alt Hueco inexistente
+            Servicio --> Adaptador : IllegalArgumentException
+            Adaptador --> Cliente : IllegalArgumentException
+        else Hueco existente
+            Servicio -> Hueco : Crear copia del hueco
+            Servicio -> Hueco : getEstado()
+            Hueco --> Servicio : EstadoHueco
+
+            alt Hueco no BLOQUEADO
+                Servicio --> Adaptador : IllegalArgumentException
+                Adaptador --> Cliente : IllegalArgumentException
+            else Hueco BLOQUEADO
+                Servicio -> Hueco : setEstado(DISPONIBLE)
+                Servicio -> Repo : guardar(hueco)
+                Servicio --> Adaptador : true
+                Adaptador --> Cliente : true
+            end
+        end
+    end
+end
+
+@enduml
