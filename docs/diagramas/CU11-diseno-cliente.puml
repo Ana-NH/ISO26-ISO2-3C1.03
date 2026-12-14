@@ -81,7 +81,7 @@ package cliente.navegacion {
 package cliente.controlador {
     class ControladorAutenticacion <<modificado>> {
         +getSesionActual() : Optional<SesionUsuario>
-        +estadisticasDe(sesion : SesionUsuario) : Optional<GestionEstadisticasMedico>
+        +estadisticasDe(sesion : SesionUsuario) : Optional<Function<FiltroEstadisticasMedicoDto, EstadisticasSolicitudesMedicoDto>>
         +accesoEstadisticasTerminado(usuario : SesionUsuario, operacionCompletada : boolean) : void
         +cerrarSesion() : void
     }
@@ -95,15 +95,15 @@ package cliente.controlador {
     class ControladorEstadisticasMedico <<nuevo>> {
         -vista : VistaEstadisticasMedico
         -sesionActual : Supplier<Optional<SesionUsuario>>
-        -estadisticasDe : Function<SesionUsuario, Optional<GestionEstadisticasMedico>>
+        -estadisticasDe : Function<SesionUsuario, Optional<Function<FiltroEstadisticasMedicoDto, EstadisticasSolicitudesMedicoDto>>>
         -accesoTerminado : BiConsumer<SesionUsuario, Boolean>
         -lanzarTrabajo : Consumer<SwingWorker<?, ?>>
         -activo : Contexto [0..1]
         -trabajoVisible : Trabajo [0..1]
         -ocupado : boolean
         -iniciado : boolean
-        +ControladorEstadisticasMedico(vista : VistaEstadisticasMedico, sesionActual : Supplier<Optional<SesionUsuario>>, estadisticasDe : Function<SesionUsuario, Optional<GestionEstadisticasMedico>>, accesoTerminado : BiConsumer<SesionUsuario, Boolean>)
-        +ControladorEstadisticasMedico(vista : VistaEstadisticasMedico, sesionActual : Supplier<Optional<SesionUsuario>>, estadisticasDe : Function<SesionUsuario, Optional<GestionEstadisticasMedico>>, accesoTerminado : BiConsumer<SesionUsuario, Boolean>, lanzarTrabajo : Consumer<SwingWorker<?, ?>>)
+        +ControladorEstadisticasMedico(vista : VistaEstadisticasMedico, sesionActual : Supplier<Optional<SesionUsuario>>, estadisticasDe : Function<SesionUsuario, Optional<Function<FiltroEstadisticasMedicoDto, EstadisticasSolicitudesMedicoDto>>>, accesoTerminado : BiConsumer<SesionUsuario, Boolean>)
+        +ControladorEstadisticasMedico(vista : VistaEstadisticasMedico, sesionActual : Supplier<Optional<SesionUsuario>>, estadisticasDe : Function<SesionUsuario, Optional<Function<FiltroEstadisticasMedicoDto, EstadisticasSolicitudesMedicoDto>>>, accesoTerminado : BiConsumer<SesionUsuario, Boolean>, lanzarTrabajo : Consumer<SwingWorker<?, ?>>)
         +iniciar() : void
         +activar() : void
         +desactivar() : void
@@ -114,7 +114,7 @@ package cliente.controlador {
 
     class Contexto <<nuevo>> {
         +sesion : SesionUsuario
-        +contrato : GestionEstadisticasMedico
+        +consulta : Function<FiltroEstadisticasMedicoDto, EstadisticasSolicitudesMedicoDto>
     }
 
     class Trabajo <<nuevo>> {
@@ -148,16 +148,16 @@ AplicacionCliente ..> VistaEstadisticasMedico : crea
 ControladorAutenticacion --> "1" NavegadorAplicacion
 ControladorAutenticacion *-- "0..1" Acceso
 Acceso --> "1" SesionUsuario
-Acceso --> "0..1" GestionEstadisticasMedico : contrato ligado a la sesión
+Acceso ..> GestionEstadisticasMedico : delega con referenciaSesion
+ControladorAutenticacion ..> FiltroEstadisticasMedicoDto
+ControladorAutenticacion ..> EstadisticasSolicitudesMedicoDto
 
 ControladorEstadisticasMedico ..> ControladorAutenticacion : callbacks inyectados
 ControladorEstadisticasMedico --> "1" VistaEstadisticasMedico
 ControladorEstadisticasMedico --> "0..1" Contexto : sesión activa
 ControladorEstadisticasMedico --> "0..1" Trabajo : consulta visible
-ControladorEstadisticasMedico --> "0..1" GestionEstadisticasMedico : contrato de la sesión
 ControladorEstadisticasMedico ..> Rol : exige MEDICO
 Contexto --> "1" SesionUsuario
-Contexto --> "1" GestionEstadisticasMedico
 Trabajo --> "1" Contexto
 Trabajo --> "1" FiltroEstadisticasMedicoDto
 
@@ -221,7 +221,9 @@ end note
 note left of ControladorAutenticacion
   La vinculación del contrato se realiza solo para una sesión
   cuyo rol autenticado sea MEDICO.
-  La referencia de sesión se conserva en el Acceso vigente.
+  estadisticasDe encapsula la referencia de sesión del Acceso vigente
+  y devuelve la función de consulta ya vinculada.
+  La referencia de sesión no se expone fuera de ControladorAutenticacion.
 end note
 
 note bottom of package cliente.configuracion
