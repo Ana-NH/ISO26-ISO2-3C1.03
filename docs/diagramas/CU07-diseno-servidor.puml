@@ -2,12 +2,16 @@
 ' Referencias: DECISIONS.md (D-002, D-004, D-005, D-0012, D-0013).
 ' Documentación provisional para revisión de la responsable antes de implementar.
 ' La actualización de Visual Paradigm se realizará posteriormente.
+' Nota retrospectiva (14/12/2026, 287148e, asistencia de IA, revisión humana pendiente):
+' se conserva el diseño original anterior a CU05 y a la instrumentación de CU19.
 
 @startuml CU07-Clases
 title CU07 - Prescribir pruebas de seguimiento periódico\nDiseño preliminar del servidor - RF07 - Issue #99
 
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
+
+note "Evolución en 287148e: CU05 consulta el seguimiento del paciente.\nEl montaje auditado de CU19 distingue fases del alta y observa la emisión.\nCU07 reutiliza ServicioSolicitudesMedico de CU06 y distingue\nemisión nueva de recuperación. Las secuencias conservan el montaje original." as EvolucionCU07
 
 package contratos {
     interface GestionSeguimientoPeriodico <<nuevo>>

@@ -1,0 +1,90 @@
+' Diagramas de secuencia del cliente de CU10 elaborados a partir
+' del código integrado en develop (ControladorRealizacionPruebas,
+' VistaRealizacionPruebas y EstadoRealizacionPruebas).
+
+@startuml CU10-cliente-consulta
+title CU10 · Consulta de citas de una fecha
+
+actor Medico
+participant VistaRealizacionPruebas as Vista
+participant ControladorRealizacionPruebas as Controlador
+participant EstadoRealizacionPruebas as Modelo
+participant SwingWorker as Worker
+participant GestionRealizacionPruebas as Contrato
+
+Medico -> Vista : Indicar fecha y pulsar Consultar
+Vista -> Controlador : consultar()
+Controlador -> Controlador : vigente(activo) && permiteConsultar()\n&& sin registro pendiente de la sesión
+Controlador -> Vista : leerFecha()
+
+alt formato no AAAA-MM-DD
+    Controlador -> Modelo : mostrar(ERROR_CONSULTA, mensaje)
+else fecha válida
+    Controlador -> Controlador : cargarCitas(contexto, fecha, false)
+    Controlador -> Modelo : invalidarListado()
+    Controlador -> Vista : limpiarIncidencias()
+    Controlador -> Modelo : mostrar(CONSULTANDO, "Consultando citas…")
+    Controlador -> Worker : execute()
+    Worker -> Contrato : consultarCitas(fecha)
+    Contrato --> Worker : List<CitaRealizacionDto>
+    Worker -> Worker : copiarCitas(...) valida cada cita
+    Worker -> Controlador : terminarConsulta(...) en EDT
+    alt trabajo obsoleto
+        Controlador -> Controlador : descartar
+    else SecurityException
+        Controlador -> Controlador : desactivar()
+        Controlador -> Controlador : accesoTerminado.accept(sesion, confirmada)
+    else otro fallo
+        Controlador -> Modelo : mostrar(ERROR_CONSULTA, "No se pudieron consultar las citas…")
+    else correcto
+        Controlador -> Modelo : instalarCitas(fecha, citas)
+        Controlador -> Vista : renderizar(estado)
+    end
+end
+
+@enduml
+
+
+@startuml CU10-cliente-registro
+title CU10 · Registro de realización con confirmación
+
+actor Medico
+participant VistaRealizacionPruebas as Vista
+participant ControladorRealizacionPruebas as Controlador
+participant EstadoRealizacionPruebas as Modelo
+participant SwingWorker as Worker
+participant GestionRealizacionPruebas as Contrato
+
+Medico -> Vista : Seleccionar cita, escribir incidencias, Registrar
+Vista -> Controlador : registrar()
+Controlador -> Controlador : vigente && permiteRegistrar()\n&& sin confirmación ni registro pendiente
+Controlador -> Modelo : seleccion()
+Controlador -> Controlador : new DatosRealizacionPruebaDto(idCita, idHueco,\nfechaProgramada, leerIncidencias())
+Controlador -> Modelo : mostrar(CONFIRMANDO)
+Controlador -> Vista : confirmarRegistro(cita)
+Vista --> Controlador : aceptada
+
+alt confirmación obsoleta
+    Controlador -> Controlador : descartar
+else rechazada
+    Controlador -> Modelo : mostrar(DISPONIBLE)
+else aceptada
+    Controlador -> Controlador : registrosPendientes.put(sesion, trabajo)
+    Controlador -> Modelo : mostrar(REGISTRANDO, "Registrando realización…")
+    Controlador -> Worker : execute()
+    Worker -> Contrato : registrarRealizacion(datos)
+    Contrato --> Worker : RegistroRealizacionDto
+    Worker -> Controlador : terminarRegistro(...) en EDT
+    Controlador -> Controlador : registrosPendientes.remove(sesion, trabajo)
+    alt registro válido
+        Controlador -> Modelo : confirmar(resultado)
+        Controlador -> Controlador : cargarCitas(contexto, fecha, true)
+        note right : Fase REFRESCANDO\n"Actualizando el listado…"
+    else SecurityException / IllegalArgumentException /\nIllegalStateException
+        Controlador -> Modelo : mostrar(RECHAZADA, "... Consulte el listado de nuevo.")
+    else fallo sin respuesta
+        Controlador -> Modelo : mostrar(INCIERTA, "No se pudo confirmar el resultado del registro…")
+    end
+end
+
+@enduml

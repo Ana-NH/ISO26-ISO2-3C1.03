@@ -1,0 +1,87 @@
+' Diagramas de secuencia del servidor de CU05 elaborados a partir
+' del código integrado en develop (ConsultaSeguimientoPacienteAdaptador
+' y ServicioConsultaSeguimientoPaciente).
+
+@startuml CU05_consultar_seguimientos
+title CU05 · Consulta de prescripciones propias
+
+actor "Cliente del paciente" as Cliente
+participant ConsultaSeguimientoPacienteAdaptador as A
+participant ServicioSesiones as SS
+participant ServicioConsultaSeguimientoPaciente as S
+participant RepositorioPrescripcionesSeguimiento as RP
+
+Cliente -> A : consultarSeguimientos()
+A -> A : dniPacienteActual()
+A -> SS : admitirPaciente(referenciaSesion)
+SS --> A : Optional<Principal>
+alt sin paciente admitido o DNI vacío
+    A --> Cliente : SecurityException
+else paciente admitido
+    A -> S : consultarSeguimientos(dni)
+    S -> RP : consultarPorPaciente(dni)
+    RP --> S : List<PrescripcionSeguimiento>
+    S -> S : ordenar por fechaInicio e idPrescripcion
+    S -> S : convertir a SeguimientoPacienteDto
+    S --> A : List<SeguimientoPacienteDto>
+    A --> Cliente : List<SeguimientoPacienteDto>
+end
+
+@enduml
+
+
+@startuml CU05_consultar_ocurrencias
+title CU05 · Consulta paginada de ocurrencias con relaciones verificadas
+
+actor "Cliente del paciente" as Cliente
+participant ConsultaSeguimientoPacienteAdaptador as A
+participant ServicioConsultaSeguimientoPaciente as S
+participant RepositorioPrescripcionesSeguimiento as RP
+participant PrescripcionSeguimiento as Plan
+participant OperacionesCitas as O
+participant RepositorioPruebasRealizadas as RR
+
+Cliente -> A : consultarOcurrencias(idPrescripcion, desdeOcurrencia)
+A -> A : dniPacienteActual() [SecurityException si no hay paciente]
+A -> S : consultarOcurrencias(dni, idPrescripcion, desdeOcurrencia)
+
+alt id vacío o ordinal <= 0
+    S --> A : IllegalArgumentException
+else datos válidos
+    S -> RP : buscarPorId(idPrescripcion)
+    RP --> S : plan o null
+    alt null o de otro paciente
+        S --> A : Optional.empty()
+    else ordinal > numeroPruebas
+        S --> A : IllegalArgumentException
+    else correcto
+        S -> S : hasta = min(desde + max - 1, numeroPruebas)
+        loop ordinal desde..hasta
+            S -> Plan : calcularFechaOcurrencia(ordinal)
+            S -> S : idSolicitudOcurrencia(plan, ordinal)
+        end
+        S -> O : coordinarRealizacion(realizaciones, capturar(...))
+        activate O
+        loop cada ocurrencia
+            S -> O : solicitudes().buscarPorId(idSolicitud)
+            S -> S : estadoVerificado(...)
+        end
+        S -> O : citas().consultarNoCanceladasPorSolicitudes(dni, ids)
+        loop cada solicitud verificada
+            S -> S : verificarRelacion(...)
+            opt solicitud REALIZADA con cita REALIZADA
+                S -> RR : buscarPorCita(idCita)
+            end
+        end
+        deactivate O
+        opt alguna relación incoherente
+            S -> S : LOGGER WARNING (se omite la relación)
+        end
+        S -> S : proyectar(...) cada ocurrencia
+        S -> S : siguiente = hasta + 1 si quedan
+        S --> A : Optional<PaginaOcurrenciasSeguimientoDto>
+    end
+end
+A --> Cliente : resultado
+
+@enduml

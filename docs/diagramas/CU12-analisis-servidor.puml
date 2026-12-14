@@ -1,0 +1,164 @@
+' Reconstrucción retrospectiva de RF12 a partir del requisito,
+' los contratos, el código integrado en develop y los diseños existentes.
+
+@startuml CU12-AS1
+title CU12 · servidor · Clases de análisis BCE
+skinparam shadowing false
+footer RF12 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Cliente del personal administrativo" as A <<actor>>
+class "Acceso a la gestión de pacientes" as B <<boundary>>
+class "Gestión de pacientes" as C <<control>>
+
+class "Paciente" as P <<entity>> {
+    DNI
+    Nombre
+    Apellidos
+    Fecha de nacimiento
+    Teléfono
+    Correo electrónico
+    Activo
+}
+
+class "Registro de pacientes" as R <<entity>>
+
+A --> B : solicita operaciones
+B --> C : delega alta, modificación,\nbaja y consulta
+C --> R : busca y guarda
+R "1" --> "0..*" P : contiene
+
+note right of C
+    Valida que todos los datos
+    obligatorios estén informados.
+    Rechaza DNI duplicados.
+    Solo modifica pacientes activos.
+    La baja es lógica y no se repite.
+end note
+
+note bottom of P
+    El DNI identifica al paciente
+    y no se puede modificar.
+    Alta con Activo = sí.
+    Baja con Activo = no.
+end note
+
+note right of B
+    Limitación detectada (14/12/2026):
+    el acceso del servidor no comprueba
+    la sesión ni el rol. El control de rol
+    se aplica solo en el cliente.
+end note
+
+@enduml
+
+
+@startuml CU12-AS2
+title CU12 · servidor · Alta de un paciente
+skinparam shadowing false
+footer RF12 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del personal administrativo" as A
+boundary "Acceso a la gestión de pacientes" as B
+control "Gestión de pacientes" as C
+entity "Registro de pacientes" as R
+entity "Paciente" as P
+
+A -> B : Solicitar alta con DNI y datos personales
+B -> C : Dar de alta paciente
+C -> C : Validar datos obligatorios
+
+alt Datos incompletos
+    C --> B : Error de validación
+    B --> A : Rechazar alta
+else Datos completos
+    C -> R : Comprobar si existe el DNI
+    R --> C : Resultado de la comprobación
+
+    alt DNI ya registrado
+        C --> B : Error de duplicado
+        B --> A : Rechazar alta
+    else DNI nuevo
+        C -> P : Crear paciente activo
+        C -> R : Guardar paciente
+        C --> B : Paciente registrado
+        B --> A : Confirmar alta con la ficha del paciente
+    end
+end
+
+@enduml
+
+
+@startuml CU12-AS3
+title CU12 · servidor · Modificación de un paciente
+skinparam shadowing false
+footer RF12 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del personal administrativo" as A
+boundary "Acceso a la gestión de pacientes" as B
+control "Gestión de pacientes" as C
+entity "Registro de pacientes" as R
+entity "Paciente" as P
+
+A -> B : Solicitar modificación de datos
+B -> C : Modificar paciente
+C -> C : Validar datos obligatorios
+
+alt Datos incompletos
+    C --> B : Error de validación
+    B --> A : Rechazar modificación
+else Datos completos
+    C -> R : Buscar paciente por DNI
+    R --> C : Paciente o ausencia
+
+    alt Paciente inexistente o dado de baja
+        C --> B : Error de estado
+        B --> A : Rechazar modificación
+    else Paciente activo
+        C -> P : Actualizar datos personales
+        C --> B : Paciente actualizado
+        B --> A : Confirmar cambios
+    end
+end
+
+@enduml
+
+
+@startuml CU12-AS4
+title CU12 · servidor · Baja y consulta de un paciente
+skinparam shadowing false
+footer RF12 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del personal administrativo" as A
+boundary "Acceso a la gestión de pacientes" as B
+control "Gestión de pacientes" as C
+entity "Registro de pacientes" as R
+entity "Paciente" as P
+
+alt Consulta
+    A -> B : Consultar paciente por DNI
+    B -> C : Consultar paciente
+    C -> R : Buscar paciente por DNI
+    R --> C : Paciente o ausencia
+    C --> B : Resultado
+    B --> A : Ficha del paciente o "no encontrado"
+else Baja
+    A -> B : Solicitar baja del paciente
+    B -> C : Dar de baja paciente
+    C -> R : Buscar paciente por DNI
+    R --> C : Paciente o ausencia
+
+    alt Paciente inexistente o ya dado de baja
+        C --> B : Error de estado
+        B --> A : Rechazar baja
+    else Paciente activo
+        C -> P : Marcar como inactivo (baja lógica)
+        C --> B : Paciente dado de baja
+        B --> A : Confirmar baja
+    end
+end
+
+@enduml

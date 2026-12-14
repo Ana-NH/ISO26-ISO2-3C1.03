@@ -1,0 +1,100 @@
+' Ampliación retrospectiva para la entrega final · 14/12/2026 · base 287148e.
+' Responsable del CU: María Ramos Campaya. Modelos nuevos elaborados con asistencia de IA.
+' Se conserva la autoría de los diseños históricos. Revisión humana de esta ampliación pendiente.
+
+@startuml CU07-AC1
+title CU07 · Cliente · Análisis BCE
+footer RF07 · Análisis retrospectivo · 14/12/2026 · 287148e · Revisión humana pendiente
+
+hide empty members
+class "Médico" as M <<actor>>
+class "Área médica" as A <<boundary>>
+class "Formulario de prescripción" as F <<boundary>>
+class "Acceso al registro remoto" as I <<boundary>>
+class "Coordinar acceso y navegación" as N <<control>>
+class "Tramitar prescripción" as C <<control>>
+class "Sesión médica" as S <<entity>>
+class "Datos del plan" as P <<entity>>
+class "Resultado del registro" as R <<entity>>
+M --> A
+M --> F
+A --> N
+N --> S
+N --> F
+F --> C
+C --> S
+C --> P
+C --> I
+C --> R
+note bottom of P
+  Paciente, tipo, indicación, justificación, prioridad,
+  fecha inicial, intervalo, unidad y número de pruebas.
+end note
+@enduml
+
+@startuml CU07-AC2
+title CU07 · Cliente · Acceso y envío del plan
+footer RF07 · Análisis retrospectivo · 14/12/2026 · 287148e · Revisión humana pendiente
+
+hide footbox
+actor Médico as M
+boundary "Área médica" as A
+control "Coordinar acceso y navegación" as N
+entity "Sesión médica" as S
+boundary "Formulario de prescripción" as F
+control "Tramitar prescripción" as C
+boundary "Acceso al registro remoto" as I
+M -> A : abrir seguimiento periódico
+A -> N : solicitar entrada
+N -> S : comprobar sesión y enlace disponible
+alt Acceso local disponible
+  N -> F : mostrar formulario
+  M -> F : indicar paciente, datos clínicos y periodicidad
+  F -> C : registrar
+  alt Sesión ocupada o datos locales inválidos
+    C --> F : mantener la entrada y mostrar aviso si corresponde
+  else Entrada válida y sin envío pendiente
+    C -> F : indicar operación en curso
+    C ->> I : enviar plan en segundo plano
+    I -->> C : resultado del servidor
+    ref over F,C : AC3 · Aplicación del resultado
+  end
+else Sin acceso local
+  N --> A : conservar pantalla
+end
+@enduml
+
+@startuml CU07-AC3
+title CU07 · Cliente · Resultados vigentes, tardíos y salida
+footer RF07 · Análisis retrospectivo · 14/12/2026 · 287148e · Revisión humana pendiente
+
+hide footbox
+actor Médico as M
+boundary "Formulario de prescripción" as F
+control "Tramitar prescripción" as C
+control "Coordinar acceso y navegación" as N
+entity "Sesión médica" as S
+boundary "Acceso al registro remoto" as I
+opt El médico abandona la pantalla mientras espera
+  M -> F : volver o cerrar sesión
+  F -> N : solicitar salida
+  N -> C : invalidar presentación y limpiar formulario
+  opt Cierre de sesión
+    N -> S : terminar acceso
+  end
+end
+I -->> C : finalización del envío
+C -> S : contrastar la sesión que originó el registro
+alt Otra sesión o sesión ausente
+  C -> C : descartar resultado
+else Denegación para la sesión todavía vigente
+  C -> N : terminar el acceso común
+else Misma sesión en otro contexto
+  C -> C : descartar resultado anterior y liberar ocupación
+else Contexto vigente y alta confirmada
+  C --> F : limpiar y mostrar identificador del plan
+else Contexto vigente y rechazo o resultado incierto
+  C --> F : mantener datos, rehabilitar edición y mostrar aviso
+end
+note over F : La confirmación corresponde al plan.\nUn reenvío explícito tras incertidumbre puede crear otro plan.
+@enduml

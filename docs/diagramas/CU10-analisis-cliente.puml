@@ -1,0 +1,98 @@
+' Reconstrucción retrospectiva de RF10 a partir del requisito,
+' los contratos, el código integrado en develop y los diseños existentes.
+
+@startuml CU10-AC1
+title CU10 · cliente · Clases de análisis BCE
+skinparam shadowing false
+footer RF10 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Médico" as A <<actor>>
+class "Área del médico" as N <<boundary>>
+class "Pantalla de realización de pruebas" as B <<boundary>>
+class "Coordinación del registro de realización" as C <<control>>
+class "Acceso al servicio de realización" as F <<boundary>>
+class "Servidor de realización" as V <<actor>>
+
+class "Sesión de trabajo" as S <<entity>>
+
+class "Cita visible" as CI <<entity>> {
+    Identificador
+    Hueco
+    Paciente
+    Tipo de prueba
+    Fecha programada
+    Estado
+}
+
+class "Estado de la interacción" as T <<entity>> {
+    Fecha consultada
+    Selección
+    Fase (consultando, disponible,\nconfirmando, registrando, rechazada,\nincierta, error...)
+    Último registro confirmado
+}
+
+A --> N : accede al registro
+A --> B : elige fecha, selecciona cita,\nescribe incidencias y registra
+N --> C : activa la pantalla
+B --> C : comunica acciones
+C --> S : comprueba vigencia
+C --> F : consulta y registra
+F --> V : comunica con el servidor
+C --> T : actualiza
+T --> CI : contiene
+C --> B : presenta listado y mensajes
+
+note right of C
+    Pide confirmación antes de registrar.
+    Solo un registro pendiente por sesión.
+    Tras registrar, vuelve a consultar el listado.
+    Si el resultado no se puede confirmar,
+    lo indica como "incierto" y pide consultar.
+end note
+
+@enduml
+
+
+@startuml CU10-AC2
+title CU10 · cliente · Consultar y registrar
+skinparam shadowing false
+footer RF10 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Médico" as A
+boundary "Pantalla de realización de pruebas" as B
+control "Coordinación del registro de realización" as C
+entity "Estado de la interacción" as T
+boundary "Acceso al servicio de realización" as F
+
+A -> B : Indicar fecha y consultar
+B -> C : Consultar
+C -> C : Validar formato AAAA-MM-DD
+C -> F : Consultar citas de la fecha
+F --> C : Citas o error
+C -> T : Instalar citas o fase de error
+C --> B : Mostrar listado
+
+A -> B : Seleccionar cita y escribir incidencias
+A -> B : Registrar
+B -> C : Registrar
+C -> B : Pedir confirmación
+B --> C : Respuesta
+
+alt Cancelada o contexto cambiado
+    C -> T : Volver a disponible
+else Confirmada
+    C -> F : Registrar realización
+    F --> C : Registro, rechazo o fallo
+    alt Registro confirmado
+        C -> T : Guardar registro confirmado
+        C -> F : Volver a consultar las citas
+        C --> B : Listado actualizado
+    else Acceso denegado, rechazo o fallo
+        C -> T : Fase rechazada o incierta
+        C --> B : Pedir que se consulte de nuevo
+    end
+end
+
+@enduml
