@@ -4,6 +4,8 @@ Proyecto ISO26-ISO2-3C1.03 · RF19 · Construcción · Iteración 6 · Release o
 
 La revisión humana acepta la arquitectura, el alcance de 22 operaciones, el permiso dedicado, el montaje optativo y la política general de fallos. Este documento incorpora H1–H5 al diseño revisado. La implementación requiere revisar estos documentos y registrar el commit de diseño. Se aplican D-002, D-003, D-004, D-005, D-0012 y D-0013. D-0014 sigue pendiente de ratificación. [#157](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/issues/157) · [#106](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/issues/106) · [PR #154](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/pull/154) · [PR #156](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/pull/156)
 
+**Nota retrospectiva del 14/12/2026, base `287148e` (ampliación con asistencia de IA, pendiente de revisión humana).** Se conserva el diseño histórico de D-02. El código actual distingue la inserción del informe y la recuperación equivalente, que se registra como `SIN_CAMBIO / SIN_EFECTO`. La implementación se documenta en el [catálogo de pruebas de CU19](../pruebas/CU19-casos-prueba.md#128-incidencias-límites-y-evidencias). Su ratificación formal figura pendiente.
+
 ## 1. Especificación funcional
 
 El servidor registra operaciones de CU00, CU01, CU18, CU07, CU09 y CU19 desde las fronteras de la matriz. El actor principal de CU19 es un Administrador. La precondición de consulta es disponer de una referencia vinculada a un montaje con CU19 y superar la comprobación de sesión vigente, rol y permiso. Cada llamada comprueba de nuevo la referencia.
