@@ -1,0 +1,323 @@
+@startuml CU20-SC1
+title CU20 · cliente · Acceder a la gestión de integraciones
+skinparam shadowing false
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+
+actor Administrador
+participant NavegadorAplicacion as Navegador
+participant ControladorAutenticacion as Autenticacion
+participant ControladorGestionIntegraciones as Controlador
+participant EstadoGestionIntegraciones as Modelo
+boundary VistaGestionIntegraciones as Vista
+
+note over Navegador, Autenticacion
+  La opción se registra en el área de administrador
+  cuando AplicacionCliente recibe GestionIntegraciones.
+end note
+
+group Evento de navegación en el EDT
+  Administrador -> Navegador : Pulsar «Gestionar integraciones»
+  opt Tarjeta del área de administrador visible
+    Navegador -> Autenticacion : getSesionActual() (callback de acceso)
+    Autenticacion --> Navegador : Optional<SesionUsuario>
+    opt Sesión con rol ADMINISTRADOR
+      Navegador -> Controlador : activar() (callback alEntrar)
+      Controlador -> Controlador : iniciar() (registro idempotente de listeners)
+      Controlador -> Autenticacion : getSesionActual() (proveedor inyectado)
+      Autenticacion --> Controlador : Optional<SesionUsuario>
+      opt Pantalla inactiva, sesión ausente o sesión distinta
+        Controlador -> Controlador : Invalidar contexto anterior y fijar sesión de la vista
+        Controlador -> Modelo : limpiar() y establecerOperacionEnCurso(false)
+        Controlador -> Vista : actualizarListado(lista vacía), limpiarControles() y actualizarControles(...)
+        alt Sesión de administrador disponible
+          alt Tarea anterior todavía en vuelo
+            Controlador -> Modelo : establecerOperacionEnCurso(true)
+            Controlador -> Vista : mostrarMensaje("Finalizando la operación anterior...") y actualizarControles(...)
+          else Sin tarea anterior
+            Controlador -> Controlador : consultar() (inicia SC2)
+          end
+        else Sesión de administrador ausente
+          Controlador -> Vista : mostrarError(aviso de acceso)
+        end
+      end
+      Controlador --> Navegador
+      Navegador -> Navegador : mostrarTarjeta(TARJETA_GESTION_INTEGRACIONES)
+    end
+  end
+end
+@enduml
+
+@startuml CU20-SC2
+title CU20 · cliente · Consultar integraciones
+skinparam shadowing false
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+
+actor Administrador
+boundary VistaGestionIntegraciones as Vista
+control ControladorGestionIntegraciones as Controlador
+entity EstadoGestionIntegraciones as Modelo
+participant SwingWorker as Worker
+participant GestionIntegraciones as Contrato <<interface>>
+
+group Inicio en el EDT
+  alt Consulta manual
+    Administrador -> Vista : Pulsar «Consultar»
+    Vista -> Controlador : consultar() (listener)
+  else Consulta automática al entrar o tras liberar una tarea anterior
+    Controlador -> Controlador : consultar()
+  end
+  Controlador -> Controlador : puedeActuar()
+end
+opt Pantalla activa, misma sesión de administrador y sin tarea pendiente
+  group Preparación en el EDT
+    Controlador -> Modelo : establecerOperacionEnCurso(true)
+    Controlador -> Vista : mostrarMensaje("Consultando integraciones...") y actualizarControles(...)
+    Controlador -> Worker : execute()
+  end
+
+  group doInBackground() · hilo de trabajo
+    Worker -> Contrato : consultarIntegraciones(rolActor)
+    Contrato --> Worker : List<IntegracionDto> o excepción
+    note right of Worker
+      Un listado nulo se trata como fallo de contrato.
+    end note
+  end
+
+  group done() · EDT
+    note over Worker
+      done() solo procesa la tarea si sigue siendo tareaEnVuelo.
+    end note
+    Worker -> Controlador : esOperacionVigente(contextoSolicitud, idOperacion)
+    alt Contexto u operación obsoletos
+      Worker -> Worker : Omitir get() y descartar la respuesta
+    else Operación vigente
+      Worker -> Controlador : tieneAcceso()
+      alt Acceso perdido
+        Worker -> Controlador : perderAcceso(aviso)
+        Controlador -> Controlador : desactivar()
+        Controlador -> Vista : mostrarError(aviso)
+      else Acceso vigente
+        Worker -> Worker : get()
+        alt Listado válido
+          Worker -> Controlador : mostrarIntegraciones(integraciones)
+          Controlador -> Modelo : actualizarIntegraciones(integraciones)
+          Controlador -> Vista : actualizarListado(...) y mostrarMensaje(listado actualizado o vacío)
+        else Interrupción o fallo de la consulta
+          Worker -> Controlador : falloConsulta(causa)
+          Controlador -> Modelo : limpiar()
+          Controlador -> Vista : actualizarListado(lista vacía)
+          alt SecurityException
+            Controlador -> Controlador : perderAcceso(aviso)
+          else Otro fallo
+            Controlador -> Vista : mostrarError(aviso de consulta rechazada o error técnico)
+          end
+        end
+      end
+    end
+    group finally · Si sigue siendo tareaEnVuelo
+      Worker -> Worker : Liberar tareaEnVuelo
+      Worker -> Modelo : establecerOperacionEnCurso(false)
+      alt Operación obsoleta y pantalla activa con acceso
+        Worker -> Controlador : consultar() (SC4)
+      else Resto de casos
+        Worker -> Controlador : actualizarControles()
+      end
+    end
+  end
+end
+@enduml
+
+@startuml CU20-SC3
+title CU20 · cliente · Registrar, activar y verificar, o deshabilitar
+skinparam shadowing false
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+
+actor Administrador
+boundary VistaGestionIntegraciones as Vista
+control ControladorGestionIntegraciones as Controlador
+entity EstadoGestionIntegraciones as Modelo
+participant SwingWorker as Worker
+participant GestionIntegraciones as Contrato <<interface>>
+
+group Eventos en el EDT
+  opt Cambia la fila seleccionada con la pantalla activa y disponible
+    Administrador -> Vista : Seleccionar o quitar selección
+    Vista -> Controlador : cambiarSeleccion(evento)
+    Controlador -> Vista : obtenerIntegracionSeleccionada()
+    Controlador -> Modelo : seleccionar(fila) o limpiarSeleccion()
+    Controlador -> Vista : actualizarControles(estado, accesoDisponible)
+  end
+
+  Administrador -> Vista : Pulsar «Registrar», «Activar / verificar» o «Deshabilitar»
+  Vista -> Controlador : registrar(), activarYVerificar() o deshabilitar() (listener)
+  Controlador -> Controlador : puedeActuar()
+  opt Pantalla activa, sesión vigente y sin tarea pendiente
+    alt Registrar
+      Controlador -> Vista : leerFormulario()
+      alt Identificador o endpoint nulo o en blanco, o tipo o estándar ausente
+        Controlador -> Vista : mostrarError(aviso de campos obligatorios)
+      else Campos presentes
+        Controlador -> Controlador : Crear ConfiguracionIntegracionDto
+      end
+    else Activar y verificar o deshabilitar
+      Controlador -> Vista : obtenerIntegracionSeleccionada()
+      alt Sin fila seleccionada
+        Controlador -> Modelo : limpiarSeleccion()
+        Controlador -> Vista : actualizarControles(estado, accesoDisponible)
+      else Fila seleccionada
+        Controlador -> Modelo : seleccionar(fila)
+        Controlador -> Modelo : integracionSeleccionada()
+      end
+    end
+  end
+end
+
+note over Controlador
+  puedeActuar() desactiva la gestión y muestra un aviso
+  si la pantalla está activa y se ha perdido el acceso.
+end note
+
+opt Acción admitida con los datos requeridos
+  group Preparación en el EDT
+    Controlador -> Controlador : ejecutar(llamada, alCompletar, alFallar, mensajeEnCurso)
+    Controlador -> Modelo : establecerOperacionEnCurso(true)
+    Controlador -> Vista : mostrarMensaje(...) y actualizarControles(...)
+    Controlador -> Worker : execute()
+  end
+
+  group doInBackground() · hilo de trabajo
+    Worker -> Controlador : escribirYConsultar(escritura, rolActor)
+    alt Registrar
+      Controlador -> Contrato : registrarIntegracion(rolActor, configuracion)
+      Contrato --> Controlador : IntegracionDto o excepción
+    else Activar y verificar
+      Controlador -> Contrato : activarYVerificar(rolActor, idIntegracion)
+      Contrato --> Controlador : ResultadoIntegracionDto o excepción
+    else Deshabilitar
+      Controlador -> Contrato : deshabilitarIntegracion(rolActor, idIntegracion)
+      Contrato --> Controlador : EstadoIntegracionDto o excepción
+    end
+    opt La escritura retorna normalmente
+      Controlador -> Contrato : consultarIntegraciones(rolActor)
+      Contrato --> Controlador : Listado o fallo de actualización
+    end
+    Controlador --> Worker : ResultadoEscritura o excepción de escritura
+  end
+
+  group done() · EDT
+    note over Worker
+      done() solo procesa la tarea si sigue siendo tareaEnVuelo.
+    end note
+    Worker -> Controlador : esOperacionVigente(contextoSolicitud, idOperacion)
+    alt Contexto u operación obsoletos
+      Worker -> Worker : Omitir get() y descartar la respuesta
+    else Operación vigente
+      Worker -> Controlador : tieneAcceso()
+      alt Acceso perdido
+        Worker -> Controlador : perderAcceso(aviso)
+      else Acceso vigente
+        Worker -> Worker : get()
+        alt Escritura rechazada, error técnico o interrupción
+          Worker -> Controlador : falloEscritura(causa, rechazo)
+          alt SecurityException
+            Controlador -> Controlador : perderAcceso(aviso)
+          else IllegalArgumentException
+            Controlador -> Vista : mostrarError(rechazo específico de la operación)
+          else Otro fallo
+            Controlador -> Vista : mostrarError(aviso de fallo técnico)
+          end
+        else Escritura completada
+          Worker -> Controlador : completarEscritura(resultado, alCompletar)
+          alt Falló la actualización del listado
+            alt SecurityException al consultar
+              Controlador -> Controlador : perderAcceso(aviso tras la escritura)
+            else Otro fallo o listado nulo
+              Controlador -> Modelo : limpiar()
+              Controlador -> Vista : actualizarListado(lista vacía)
+              Controlador -> Vista : mostrarError(aviso de listado desactualizado)
+            end
+          else Listado disponible
+            Controlador -> Controlador : mostrarIntegraciones(integraciones)
+            Controlador -> Modelo : actualizarIntegraciones(integraciones)
+            Controlador -> Vista : actualizarListado(integraciones)
+            alt Registro completado
+              Controlador -> Vista : limpiarControles() y mostrarMensaje(registro correcto)
+            else Verificación completada
+              Controlador -> Controlador : mostrarResultadoVerificacion(resultado)
+              Controlador -> Vista : Mostrar éxito, verificación fallida o resultado nulo
+            else Deshabilitación completada
+              Controlador -> Controlador : mostrarResultadoDeshabilitacion(estado)
+              Controlador -> Vista : Confirmar DESHABILITADA o avisar de estado inesperado
+            end
+          end
+        end
+      end
+    end
+    group finally · Si sigue siendo tareaEnVuelo
+      Worker -> Worker : Liberar tareaEnVuelo
+      Worker -> Modelo : establecerOperacionEnCurso(false)
+      alt Operación obsoleta y pantalla activa con acceso
+        Worker -> Controlador : consultar() (SC4)
+      else Resto de casos
+        Worker -> Controlador : actualizarControles()
+      end
+    end
+  end
+end
+@enduml
+
+@startuml CU20-SC4
+title CU20 · cliente · Volver, desactivar y descartar respuestas obsoletas
+skinparam shadowing false
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+
+actor Administrador
+participant NavegadorAplicacion as Navegador
+participant ControladorAutenticacion as Autenticacion
+control ControladorGestionIntegraciones as Controlador
+entity EstadoGestionIntegraciones as Modelo
+boundary VistaGestionIntegraciones as Vista
+participant SwingWorker as Worker
+
+group Cambio de tarjeta en el EDT
+  Administrador -> Navegador : Pulsar «Volver al área de administrador»
+  Navegador -> Autenticacion : getSesionActual() (callback de acceso)
+  Autenticacion --> Navegador : Optional<SesionUsuario>
+  alt Conserva acceso de administrador
+    Navegador -> Navegador : mostrarVistaSegunRol(ADMINISTRADOR)
+  else Perdió el acceso
+    Navegador -> Navegador : mostrarInicioSesion()
+  end
+  Navegador -> Navegador : mostrarTarjeta(destino)
+  Navegador -> Controlador : desactivar() (callback alSalir)
+  Controlador -> Controlador : Invalidar contexto y desvincular la sesión de la vista
+  Controlador -> Modelo : limpiar() y establecerOperacionEnCurso(false)
+  Controlador -> Vista : actualizarListado(lista vacía), limpiarControles() y actualizarControles(estado, false)
+  Navegador -> Navegador : Mostrar la tarjeta de destino
+end
+
+opt Había una tarea en vuelo
+  note over Controlador, Worker
+    La tarea conserva su ejecución.
+    El cambio de contexto invalida su respuesta.
+  end note
+  opt Reentrada autorizada antes de finalizar
+    Administrador -> Navegador : Volver a abrir «Gestionar integraciones»
+    Navegador -> Controlador : activar() (callback alEntrar, SC1)
+    Controlador -> Modelo : establecerOperacionEnCurso(true)
+    Controlador -> Vista : Mostrar espera y mantener controles bloqueados
+  end
+  group done() de la tarea anterior · EDT
+    Worker -> Controlador : esOperacionVigente(contextoSolicitud, idOperacion)
+    Controlador --> Worker : false
+    Worker -> Worker : Omitir get() y liberar tareaEnVuelo en finally
+    Worker -> Modelo : establecerOperacionEnCurso(false)
+    alt Pantalla activa con acceso
+      Worker -> Controlador : consultar() (SC2)
+    else Pantalla inactiva o sin acceso
+      Worker -> Controlador : actualizarControles()
+      Controlador -> Vista : actualizarControles(estado, false)
+    end
+  end
+end
+@enduml
