@@ -6,6 +6,7 @@ import static es.uclm.esi.iso2.contratos.PermisoFuncional.CU16_GENERAR_INFORMES;
 import static es.uclm.esi.iso2.contratos.PermisoFuncional.CU18_CONSULTAR;
 import static es.uclm.esi.iso2.contratos.PermisoFuncional.CU18_GESTIONAR;
 import static es.uclm.esi.iso2.contratos.PermisoFuncional.CU19_AUDITAR_ACCESOS;
+import static es.uclm.esi.iso2.contratos.PermisoFuncional.CU21_GENERAR_ESTADISTICAS_GLOBALES;
 
 import java.util.Set;
 
@@ -26,7 +27,9 @@ enum RutaProtegida {
     CONCEDER_PERMISO(Rol.ADMINISTRADOR, CU18_GESTIONAR),
     RETIRAR_PERMISO(Rol.ADMINISTRADOR, CU18_GESTIONAR),
     CONSULTAR_AUDITORIA(Rol.ADMINISTRADOR, CU19_AUDITAR_ACCESOS),
-    GENERAR_INFORMES_OPERATIVOS(Rol.ADMINISTRATIVO, CU16_GENERAR_INFORMES);
+    GENERAR_INFORMES_OPERATIVOS(Rol.ADMINISTRATIVO, CU16_GENERAR_INFORMES),
+    GENERAR_ESTADISTICAS_GLOBALES(
+            Rol.ADMINISTRADOR, CU21_GENERAR_ESTADISTICAS_GLOBALES);
 
     private final Rol rol;
     private final Set<PermisoFuncional> permisos;

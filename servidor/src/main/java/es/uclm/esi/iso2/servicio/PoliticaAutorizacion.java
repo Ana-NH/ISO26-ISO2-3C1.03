@@ -15,7 +15,9 @@ final class PoliticaAutorizacion {
 
     static Set<PermisoFuncional> permisosIniciales(Rol rol) {
         return Arrays.stream(PermisoFuncional.values())
-                .filter(permiso -> permiso != PermisoFuncional.CU16_GENERAR_INFORMES && esElegible(rol, permiso))
+                .filter(permiso -> permiso != PermisoFuncional.CU16_GENERAR_INFORMES
+                && permiso != PermisoFuncional.CU21_GENERAR_ESTADISTICAS_GLOBALES
+                && esElegible(rol, permiso))
                 .collect(Collectors.toUnmodifiableSet());
     }
 
@@ -37,7 +39,9 @@ final class PoliticaAutorizacion {
                     CU15_CONSULTAR_LISTA_ESPERA, CU15_GESTIONAR_LISTA_ESPERA,
                     CU16_GENERAR_INFORMES -> Rol.ADMINISTRATIVO;
             case CU17_CONSULTAR_PARAMETROS, CU17_GESTIONAR_PARAMETROS, CU18_CONSULTAR,
-                    CU18_GESTIONAR, CU19_AUDITAR_ACCESOS, CU20_CONSULTAR_INTEGRACIONES, CU20_GESTIONAR_INTEGRACIONES ->
+                    CU18_GESTIONAR, CU19_AUDITAR_ACCESOS,
+                    CU20_CONSULTAR_INTEGRACIONES, CU20_GESTIONAR_INTEGRACIONES,
+                    CU21_GENERAR_ESTADISTICAS_GLOBALES ->
                     Rol.ADMINISTRADOR;
         };
     }
@@ -55,6 +59,7 @@ final class PoliticaAutorizacion {
             case CU19_AUDITAR_ACCESOS -> Set.of(RutaProtegida.CONSULTAR_AUDITORIA);
             case CU16_GENERAR_INFORMES -> Set.of(RutaProtegida.GENERAR_INFORMES_OPERATIVOS);
             default -> Set.<RutaProtegida>of();
+            case CU21_GENERAR_ESTADISTICAS_GLOBALES -> Set.of(RutaProtegida.GENERAR_ESTADISTICAS_GLOBALES);
         };
         return !requeridas.isEmpty() && vinculadas.containsAll(requeridas)
                 && requeridas.stream().allMatch(ruta ->

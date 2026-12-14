@@ -55,12 +55,12 @@ class MontajeAuditadoCu19IntegracionTest {
             var ref = abrir(seguridad.sesiones(), "a01");
             var r = seguridad.rolesPermisos(ref);
             var catalogo = r.consultarCatalogoPermisos();
-            assertEquals(27, catalogo.size());
+            assertEquals(28, catalogo.size());
             var aplicados = catalogo.stream().filter(PermisoDto::aplicado).map(c -> c.permiso().name()).collect(Collectors.toSet());
             var esperados = new HashSet<>(Set.of("CU01_CONSULTAR_CITAS", "CU01_GESTIONAR_CITAS", "CU18_CONSULTAR", "CU18_GESTIONAR"));
             if (auditado) esperados.add("CU19_AUDITAR_ACCESOS");
             assertEquals(esperados, aplicados);
-            assertEquals(auditado ? 22 : 23, catalogo.stream().filter(c -> !c.aplicado()).count());
+            assertEquals(auditado ? 23 : 24, catalogo.stream().filter(c -> !c.aplicado()).count());
             assertFalse(r.consultarPermisosRol(Rol.ADMINISTRADOR).editable());
             assertTrue(r.consultarPermisosRol(Rol.ADMINISTRADOR).permisos().containsAll(Set.of(
                     PermisoFuncional.CU18_CONSULTAR, PermisoFuncional.CU18_GESTIONAR)));

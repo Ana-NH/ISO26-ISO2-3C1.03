@@ -100,7 +100,7 @@ class AuditoriaOperacionesProtegidasCu19Test {
     void operacion09() {
         consultaRoles(CU18_CONSULTAR_CATALOGO, CATALOGO_PERMISOS, null, r -> {
             var catalogo = r.consultarCatalogoPermisos();
-            assertEquals(27, catalogo.size());
+            assertEquals(28, catalogo.size());
             assertEquals(Set.of(PermisoFuncional.CU01_CONSULTAR_CITAS, GESTION, PermisoFuncional.CU18_CONSULTAR,
                     PermisoFuncional.CU18_GESTIONAR, PermisoFuncional.CU19_AUDITAR_ACCESOS),
                     Set.copyOf(catalogo.stream().filter(PermisoDto::aplicado).map(PermisoDto::permiso).toList()));

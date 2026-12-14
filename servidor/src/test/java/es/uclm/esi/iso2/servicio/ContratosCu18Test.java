@@ -41,7 +41,8 @@ class ContratosCu18Test {
         var esperados = FixtureCu18.PERMISOS.values().stream().flatMap(Set::stream).collect(Collectors.toSet());
         assertEquals(27, esperados.size());
         assertTrue(esperados.add(PermisoFuncional.CU16_GENERAR_INFORMES));
-        assertEquals(28, PermisoFuncional.values().length);
+        assertTrue(esperados.add(PermisoFuncional.CU21_GENERAR_ESTADISTICAS_GLOBALES));
+        assertEquals(29, PermisoFuncional.values().length);
         assertEquals(esperados, Set.of(PermisoFuncional.values()));
     }
 
