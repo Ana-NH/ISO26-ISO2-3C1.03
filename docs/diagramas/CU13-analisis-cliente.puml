@@ -1,0 +1,106 @@
+' Reconstrucción retrospectiva de RF13 a partir del requisito,
+' los contratos, el código integrado en develop y los diseños existentes.
+
+@startuml CU13-AC1
+title CU13 · cliente · Clases de análisis BCE
+skinparam shadowing false
+footer RF13 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Personal administrativo" as A <<actor>>
+class "Área del personal administrativo" as N <<boundary>>
+class "Pantalla de citación administrativa" as B <<boundary>>
+class "Coordinación de la citación" as C <<control>>
+class "Acceso al servicio de citación" as F <<boundary>>
+class "Servidor de citación" as V <<actor>>
+
+class "Sesión de trabajo" as S <<entity>>
+
+class "Paciente consultado" as PC <<entity>> {
+    DNI
+    Solicitudes pendientes
+    Citas
+}
+
+class "Agenda consultada" as AC <<entity>> {
+    Médico
+    Fecha
+    Huecos disponibles
+}
+
+class "Estado de la interacción" as T <<entity>> {
+    Operación en curso
+    Confirmación abierta
+}
+
+A --> N : accede a la citación
+A --> B : busca paciente y huecos,\nselecciona y actúa
+N --> C : activa la pantalla
+B --> C : comunica acciones
+C --> S : comprueba rol y vigencia
+C --> F : consulta y modifica
+F --> V : comunica con el servidor
+C --> T : actualiza
+T --> PC : contiene
+T --> AC : contiene
+C --> B : presenta listados y mensajes
+
+note right of C
+    Después de asignar, reprogramar o cancelar
+    vuelve a consultar paciente y agenda
+    para mostrar datos actualizados.
+    Si la recarga falla, avisa de que
+    hay que volver a consultar.
+end note
+
+@enduml
+
+
+@startuml CU13-AC2
+title CU13 · cliente · Asignar, reprogramar o cancelar
+skinparam shadowing false
+footer RF13 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Personal administrativo" as A
+boundary "Pantalla de citación administrativa" as B
+control "Coordinación de la citación" as C
+entity "Sesión de trabajo" as S
+boundary "Acceso al servicio de citación" as F
+
+A -> B : Buscar paciente por DNI
+B -> C : Buscar paciente
+C -> S : Comprobar acceso
+C -> F : Consultar solicitudes pendientes y citas
+F --> C : Paciente consultado
+C --> B : Mostrar listados
+
+A -> B : Buscar huecos (médico y fecha)
+B -> C : Buscar huecos
+C -> C : Validar fecha AAAA-MM-DD
+C -> F : Consultar huecos disponibles
+F --> C : Agenda consultada
+C --> B : Mostrar huecos
+
+alt Asignar (solicitud + hueco)
+    A -> B : Asignar
+    B -> C : Asignar
+    C -> F : Asignar cita
+else Reprogramar (cita + hueco)
+    A -> B : Reprogramar
+    B -> C : Reprogramar
+    C -> F : Reprogramar cita
+else Cancelar (cita)
+    A -> B : Cancelar
+    B -> C : Cancelar
+    C -> B : Pedir confirmación
+    B --> C : Confirmada
+    C -> F : Cancelar cita
+end
+
+F --> C : Cita resultante o rechazo
+C -> F : Volver a consultar paciente y agenda
+F --> C : Datos actualizados
+C --> B : Mensaje de resultado y listados actualizados
+
+@enduml

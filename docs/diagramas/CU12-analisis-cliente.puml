@@ -1,0 +1,145 @@
+' Reconstrucción retrospectiva de RF12 a partir del requisito,
+' los contratos, el código integrado en develop y los diseños existentes.
+
+@startuml CU12-AC1
+title CU12 · cliente · Clases de análisis BCE
+skinparam shadowing false
+footer RF12 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Personal administrativo" as A <<actor>>
+class "Área del personal administrativo" as N <<boundary>>
+class "Pantalla de gestión de pacientes" as B <<boundary>>
+class "Coordinación de la gestión de pacientes" as C <<control>>
+class "Acceso al servicio de pacientes" as F <<boundary>>
+class "Servidor de gestión de pacientes" as V <<actor>>
+
+class "Sesión de trabajo" as S <<entity>> {
+    Rol
+}
+
+class "Paciente visible" as P <<entity>> {
+    DNI
+    Datos personales
+    Activo
+}
+
+class "Estado de la interacción" as T <<entity>> {
+    Modo (vacío, alta, ficha)
+    Paciente seleccionado
+    Operación en curso
+}
+
+A --> N : accede a "Gestionar pacientes"
+A --> B : busca, rellena el formulario\ny confirma la baja
+N --> C : activa la pantalla
+B --> C : comunica acciones
+C --> S : comprueba rol administrativo\ny vigencia
+C --> F : solicita operaciones
+F --> V : comunica con el servidor
+C --> T : actualiza el estado
+T --> P : contiene
+C --> B : presenta ficha y mensajes
+
+note right of C
+    Valida en el cliente que no haya campos
+    vacíos y que la fecha tenga formato
+    AAAA-MM-DD antes de llamar al servidor.
+    Impide operaciones simultáneas.
+    Descarta resultados si la sesión cambió.
+    Pide confirmación antes de la baja.
+end note
+
+@enduml
+
+
+@startuml CU12-AC2
+title CU12 · cliente · Consulta y alta de un paciente
+skinparam shadowing false
+footer RF12 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Personal administrativo" as A
+boundary "Pantalla de gestión de pacientes" as B
+control "Coordinación de la gestión de pacientes" as C
+entity "Sesión de trabajo" as S
+entity "Estado de la interacción" as T
+boundary "Acceso al servicio de pacientes" as F
+
+A -> B : Introducir DNI y consultar
+B -> C : Consultar
+C -> S : Comprobar rol y vigencia
+
+alt Sesión no válida
+    C --> B : Acceso denegado
+else Sesión válida
+    alt DNI vacío
+        C --> B : Pedir el DNI
+    else DNI informado
+        C -> F : Consultar paciente
+        F --> C : Paciente o ausencia
+        alt Paciente encontrado
+            C -> T : Seleccionar paciente (modo ficha)
+            C --> B : Mostrar ficha
+        else No encontrado
+            C --> B : Informar "no encontrado"
+            A -> B : Preparar alta
+            B -> C : Preparar alta
+            C -> T : Cambiar a modo alta
+            C --> B : Formulario vacío con el DNI
+            A -> B : Rellenar datos y guardar
+            B -> C : Guardar
+            C -> C : Comprobar campos y fecha
+            alt Datos incompletos o fecha inválida
+                C --> B : Indicar el error
+            else Datos correctos
+                C -> F : Dar de alta paciente
+                F --> C : Paciente registrado o rechazo
+                C -> T : Seleccionar paciente
+                C --> B : Mostrar resultado
+            end
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU12-AC3
+title CU12 · cliente · Modificación y baja de un paciente
+skinparam shadowing false
+footer RF12 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Personal administrativo" as A
+boundary "Pantalla de gestión de pacientes" as B
+control "Coordinación de la gestión de pacientes" as C
+entity "Estado de la interacción" as T
+boundary "Acceso al servicio de pacientes" as F
+
+note over A, F : Requiere un paciente activo seleccionado (modo ficha)
+
+alt Modificación
+    A -> B : Cambiar datos y guardar
+    B -> C : Guardar
+    C -> C : Comprobar campos y fecha
+    C -> F : Modificar paciente
+    F --> C : Paciente actualizado o rechazo
+    C -> T : Actualizar paciente seleccionado
+    C --> B : "Cambios guardados" o motivo del rechazo
+else Baja
+    A -> B : Dar de baja
+    B -> C : Solicitar baja
+    C -> B : Pedir confirmación
+    B --> C : Respuesta del usuario
+    alt Cancelada o contexto cambiado
+        C -> C : No hacer nada
+    else Confirmada
+        C -> F : Dar de baja paciente
+        F --> C : Paciente inactivo o rechazo
+        C -> T : Actualizar paciente seleccionado
+        C --> B : "Paciente dado de baja" o motivo
+    end
+end
+
+@enduml

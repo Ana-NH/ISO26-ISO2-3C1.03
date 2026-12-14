@@ -1,0 +1,182 @@
+' Reconstrucción retrospectiva de RF13 a partir del requisito,
+' los contratos, el código integrado en develop y los diseños existentes.
+
+@startuml CU13-AS1
+title CU13 · servidor · Clases de análisis BCE
+skinparam shadowing false
+footer RF13 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Cliente del personal administrativo" as A <<actor>>
+class "Acceso a la citación administrativa" as B <<boundary>>
+class "Gestión de citas administrativas" as C <<control>>
+class "Coordinación de operaciones de citas" as O <<control>>
+
+class "Solicitud de prueba" as SP <<entity>> {
+    Identificador
+    Paciente
+    Médico
+    Tipo de prueba
+    Prioridad
+    Estado (pendiente de citación,\ncitada, realizada)
+}
+
+class "Cita" as CI <<entity>> {
+    Identificador
+    Paciente
+    Solicitud
+    Hueco
+    Fecha y hora
+    Estado
+}
+
+class "Hueco de agenda" as H <<entity>> {
+    Identificador
+    Médico
+    Fecha y hora de inicio
+    Estado (disponible, ocupado)
+    Cita asociada
+}
+
+class "Paciente" as P <<entity>> {
+    DNI
+    Activo
+}
+
+A --> B : solicita consultas y cambios
+B --> C : delega
+C --> O : coordina cambios atómicos
+C --> P : exige paciente activo
+O --> SP : cambia estado
+O --> CI : crea, reprograma, cancela
+O --> H : ocupa y libera
+CI --> SP : se origina en
+CI --> H : ocupa
+
+note right of O
+    Los cambios de cita, solicitud
+    y hueco se guardan juntos
+    o no se guarda ninguno.
+end note
+
+note right of B
+    Limitación detectada (14/12/2026):
+    el acceso del servidor no comprueba
+    la sesión ni el rol administrativo.
+end note
+
+@enduml
+
+
+@startuml CU13-AS2
+title CU13 · servidor · Consultas previas a la citación
+skinparam shadowing false
+footer RF13 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del personal administrativo" as A
+boundary "Acceso a la citación administrativa" as B
+control "Gestión de citas administrativas" as C
+entity "Solicitud de prueba" as SP
+entity "Cita" as CI
+entity "Hueco de agenda" as H
+
+A -> B : Consultar situación del paciente (DNI)
+B -> C : Consultar solicitudes pendientes y citas
+C -> SP : Obtener solicitudes pendientes de citación
+C -> CI : Obtener citas del paciente
+C --> B : Solicitudes y citas
+B --> A : Listados
+
+A -> B : Consultar huecos (médico y fecha)
+B -> C : Consultar huecos disponibles
+C -> H : Obtener huecos del médico en la fecha
+C -> C : Filtrar disponibles sin cita
+C --> B : Huecos disponibles
+B --> A : Listado de huecos
+
+@enduml
+
+
+@startuml CU13-AS3
+title CU13 · servidor · Asignación de una cita
+skinparam shadowing false
+footer RF13 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del personal administrativo" as A
+boundary "Acceso a la citación administrativa" as B
+control "Gestión de citas administrativas" as C
+control "Coordinación de operaciones de citas" as O
+entity "Solicitud de prueba" as SP
+entity "Paciente" as P
+entity "Hueco de agenda" as H
+entity "Cita" as CI
+
+A -> B : Asignar solicitud a hueco
+B -> C : Asignar cita
+C -> O : Ejecutar en exclusión mutua
+O -> SP : Comprobar que está pendiente de citación
+O -> CI : Comprobar que no tiene cita activa
+O -> P : Comprobar paciente activo
+O -> H : Comprobar hueco disponible
+
+alt Alguna comprobación falla
+    O --> C : Rechazo
+    C --> B : Error de negocio
+    B --> A : Rechazar asignación
+else Todo correcto
+    O -> CI : Crear cita en la fecha del hueco
+    O -> SP : Marcar como citada
+    O -> H : Marcar como ocupado por la cita
+    O --> C : Cita creada
+    C --> B : Cita
+    B --> A : Confirmar asignación
+end
+
+@enduml
+
+
+@startuml CU13-AS4
+title CU13 · servidor · Reprogramación y cancelación
+skinparam shadowing false
+footer RF13 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del personal administrativo" as A
+boundary "Acceso a la citación administrativa" as B
+control "Gestión de citas administrativas" as C
+control "Coordinación de operaciones de citas" as O
+entity "Cita" as CI
+entity "Solicitud de prueba" as SP
+entity "Hueco de agenda" as H
+
+alt Reprogramación
+    A -> B : Mover cita a otro hueco
+    B -> C : Reprogramar cita
+    C -> O : Ejecutar en exclusión mutua
+    O -> CI : Comprobar que es modificable y\nel hueco destino es distinto
+    O -> H : Comprobar hueco destino disponible
+    alt Rechazo
+        O --> B : Error de negocio
+        B --> A : Rechazar reprogramación
+    else Correcto
+        O -> H : Liberar hueco origen
+        O -> H : Ocupar hueco destino
+        O -> CI : Actualizar fecha y hueco
+        B --> A : Confirmar reprogramación
+    end
+else Cancelación
+    A -> B : Cancelar cita
+    B -> C : Cancelar cita
+    C -> O : Cancelación administrativa
+    O -> CI : Comprobar que es modificable
+    O -> CI : Marcar como cancelada
+    opt La cita procede de una solicitud
+        O -> SP : Volver a pendiente de citación
+        O -> H : Liberar hueco
+    end
+    B --> A : Confirmar cancelación
+end
+
+@enduml

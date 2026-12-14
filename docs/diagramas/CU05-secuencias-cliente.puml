@@ -1,0 +1,108 @@
+' Diagramas de secuencia del cliente de CU05 elaborados a partir
+' del código integrado en develop (ControladorConsultaSeguimientoPaciente,
+' VistaConsultaSeguimientoPaciente y EstadoConsultaSeguimientoPaciente).
+
+@startuml CU05-cliente-activacion
+title CU05 · Activación y consulta del listado
+
+actor Paciente
+participant NavegadorAplicacion as Navegador
+participant ControladorConsultaSeguimientoPaciente as Controlador
+participant EstadoConsultaSeguimientoPaciente as Modelo
+participant VistaConsultaSeguimientoPaciente as Vista
+participant SwingWorker as Worker
+participant ConsultaSeguimientoPaciente as Contrato
+
+Paciente -> Navegador : Abrir "Mis seguimientos"
+Navegador -> Controlador : activar()
+Controlador -> Controlador : desactivar()
+Controlador -> Modelo : limpiar()
+Controlador -> Vista : limpiar()
+Controlador -> Controlador : sesión con rol PACIENTE\ny consultaDe.apply(sesion)
+
+alt sin sesión de paciente o sin contrato
+    Controlador -> Controlador : activacion = null (no consulta)
+else activación creada
+    Controlador -> Controlador : solicitar(Intencion.listado())
+    Controlador -> Modelo : cambiarFase(CARGANDO_LISTADO)
+    Controlador -> Worker : execute()
+    Worker -> Contrato : consultarSeguimientos()
+    Contrato --> Worker : List<SeguimientoPacienteDto>
+    Worker -> Controlador : completar(...) en EDT
+    alt SecurityException
+        Controlador -> Controlador : desactivar()
+        Controlador -> Controlador : accesoTerminado.accept(sesion, false)
+    else sesión no vigente o petición antigua
+        Controlador -> Controlador : descartar
+    else correcto
+        Controlador -> Modelo : cambiarFase(LISTO)
+        Controlador -> Modelo : establecerListado(planes)
+        Controlador -> Vista : presentarPrescripciones(planes, seleccionado)
+    else error
+        Controlador -> Modelo : cambiarFase(ERROR_LISTADO)
+    end
+end
+
+@enduml
+
+
+@startuml CU05-cliente-paginas
+title CU05 · Selección de plan y navegación por páginas
+
+actor Paciente
+participant VistaConsultaSeguimientoPaciente as Vista
+participant ControladorConsultaSeguimientoPaciente as Controlador
+participant EstadoConsultaSeguimientoPaciente as Modelo
+participant SwingWorker as Worker
+participant ConsultaSeguimientoPaciente as Contrato
+
+alt seleccionar plan
+    Paciente -> Vista : Seleccionar prescripción
+    Vista -> Controlador : seleccionarPrescripcion(Optional<id>)
+    Controlador -> Modelo : seleccionar(id)
+    Controlador -> Controlador : solicitar(pagina(id, 1, PRIMERA))
+else anterior / siguiente
+    Paciente -> Vista : Pulsar Anterior o Siguiente
+    Vista -> Controlador : anterior() / siguiente()
+    Controlador -> Modelo : ordinalAnterior() / ordinalSiguiente()
+    Controlador -> Controlador : solicitar(pagina(id, ordinal, movimiento))
+else ir a ordinal
+    Paciente -> Vista : Escribir ordinal y pulsar Ir
+    Vista -> Controlador : irAOrdinal()
+    Controlador -> Vista : textoOrdinal()
+    alt no numérico o fuera de 1..numeroPruebas
+        Controlador -> Modelo : cambiarFase(ENTRADA_INVALIDA)
+        Controlador -> Vista : mostrarEstado(intervalo válido, true)
+    else válido y distinto del actual
+        Controlador -> Controlador : solicitar(pagina(id, destino, SALTO))
+    end
+end
+
+Controlador -> Modelo : cambiarFase(CARGANDO_PAGINA)
+alt no hay trabajo en curso
+    Controlador -> Worker : execute()
+else ya hay un trabajo
+    Controlador -> Controlador : activacion.pendiente = petición
+end
+Worker -> Contrato : consultarOcurrencias(id, ordinal)
+Contrato --> Worker : Optional<PaginaOcurrenciasSeguimientoDto>
+Worker -> Controlador : completar(...) en EDT
+
+alt petición vigente y correcta
+    alt página presente
+        Controlador -> Modelo : confirmarPagina(pagina, movimiento)
+    else vacía (plan no disponible)
+        Controlador -> Modelo : limpiarSeleccion()
+        Controlador -> Modelo : cambiarFase(NO_DISPONIBLE)
+    end
+else IllegalArgumentException
+    Controlador -> Modelo : cambiarFase(ENTRADA_INVALIDA)
+else otro error
+    Controlador -> Modelo : cambiarFase(ERROR_PAGINA)
+end
+Controlador -> Vista : presentarPagina(...) y habilitarControles(...)
+opt había una petición pendiente
+    Controlador -> Worker : iniciarTrabajo(pendiente)
+end
+
+@enduml

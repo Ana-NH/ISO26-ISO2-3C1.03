@@ -1,0 +1,110 @@
+' Reconstrucción retrospectiva de RF05 a partir del requisito,
+' los contratos, el código integrado en develop y los diseños existentes.
+
+@startuml CU05-AC1
+title CU05 · cliente · Clases de análisis BCE
+skinparam shadowing false
+footer RF05 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Paciente" as A <<actor>>
+class "Área del paciente" as N <<boundary>>
+class "Pantalla de seguimientos" as B <<boundary>>
+class "Coordinación de la consulta de seguimientos" as C <<control>>
+class "Acceso al servicio de seguimientos" as F <<boundary>>
+class "Servidor de seguimientos" as V <<actor>>
+
+class "Sesión de trabajo" as S <<entity>>
+
+class "Plan visible" as PV <<entity>> {
+    Tipo de prueba
+    Fecha de inicio
+    Periodicidad
+    Número de pruebas
+}
+
+class "Página de ocurrencias" as PO <<entity>> {
+    Ordinal y fecha teórica
+    Solicitud, cita y realización
+    Siguiente ordinal
+}
+
+class "Estado de la interacción" as T <<entity>> {
+    Plan seleccionado
+    Ordinal actual
+    Fase (cargando, listo, error,\nno disponible, entrada inválida)
+}
+
+A --> N : accede a sus seguimientos
+A --> B : selecciona plan, navega,\nsalta a un ordinal, actualiza
+N --> C : activa la pantalla
+B --> C : comunica acciones
+C --> S : comprueba rol paciente y vigencia
+C --> F : consulta
+F --> V : comunica con el servidor
+C --> T : actualiza
+T --> PV : contiene
+T --> PO : contiene
+C --> B : presenta planes, página y mensajes
+
+note right of C
+    Solo hay una consulta en curso;
+    si llega otra, se guarda la última
+    y se lanza al terminar.
+    Descarta respuestas antiguas.
+    Valida el ordinal antes de pedirlo.
+end note
+
+@enduml
+
+
+@startuml CU05-AC2
+title CU05 · cliente · Consultar planes y navegar por ocurrencias
+skinparam shadowing false
+footer RF05 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Paciente" as A
+boundary "Pantalla de seguimientos" as B
+control "Coordinación de la consulta de seguimientos" as C
+entity "Estado de la interacción" as T
+boundary "Acceso al servicio de seguimientos" as F
+
+A -> B : Abrir "Mis seguimientos"
+B -> C : Activar
+C -> F : Consultar seguimientos
+F --> C : Planes
+C -> T : Guardar listado
+C --> B : Mostrar planes
+
+A -> B : Seleccionar plan
+B -> C : Seleccionar
+C -> F : Consultar ocurrencias desde 1
+F --> C : Primera página
+C -> T : Guardar página
+C --> B : Mostrar ocurrencias
+
+alt Anterior / siguiente
+    A -> B : Navegar
+    B -> C : Pedir página contigua
+    C -> F : Consultar ocurrencias
+else Ir a un ordinal
+    A -> B : Escribir ordinal e ir
+    B -> C : Ir
+    C -> C : Validar 1 ≤ ordinal ≤ número de pruebas
+    alt Fuera de rango
+        C --> B : Indicar intervalo válido
+    else Válido
+        C -> F : Consultar ocurrencias
+    end
+else Actualizar
+    A -> B : Actualizar
+    B -> C : Actualizar
+    C -> F : Volver a consultar planes y página actual
+end
+
+F --> C : Página, ausencia o error
+C -> T : Aplicar resultado o fase de error
+C --> B : Mostrar resultado
+
+@enduml
