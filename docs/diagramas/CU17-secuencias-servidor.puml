@@ -1,0 +1,17 @@
+@startuml CU17-secuencias-servidor
+title CU17 - Configurar parámetros del sistema (servidor)
+
+actor Administrador
+participant "GestionParametrosSistemaAdaptador" as Adaptador
+participant "IGestionParametrosSistema" as Servicio
+participant "ParametroSistema" as Modelo
+participant "RepositorioParametrosSistema" as Repositorio
+
+Administrador -> Adaptador : establecer/obtener/eliminar
+Adaptador -> Servicio : delegar operación
+Servicio -> Modelo : validar y normalizar
+Servicio -> Repositorio : guardar/buscar/obtener/eliminar
+Repositorio --> Servicio : resultado
+Servicio --> Adaptador : boolean / ParametroSistema / lista
+Adaptador --> Administrador : resultado o DTO
+@enduml

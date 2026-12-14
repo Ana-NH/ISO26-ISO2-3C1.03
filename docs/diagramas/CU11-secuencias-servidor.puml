@@ -1,0 +1,61 @@
+@startuml CU11-secuencias-servidor
+title CU11 / RF11 - Secuencia de consulta protegida de estadísticas (servidor)
+autonumber
+actor "Cliente autenticado" as Cliente
+participant "GestionEstadisticasMedico (contrato)" as Contrato
+participant "GestionEstadisticasMedicoAdaptador" as Adaptador
+participant "ServicioSesiones" as Sesiones
+participant "ResolutorIdentidadProfesional" as Identidad
+participant "ServicioEstadisticasMedico" as Servicio
+participant "RepositorioSolicitudes" as Solicitudes
+participant "RepositorioCitas" as Citas
+participant "RepositorioPruebasRealizadas" as Realizadas
+participant "RepositorioPrescripcionesSeguimiento" as Prescripciones
+participant "CatalogoTiposPrueba" as Catalogo
+Cliente -> Contrato : consultarEstadisticasMedico(referenciaSesion, filtro)
+Contrato -> Adaptador : invocación de la implementación
+activate Adaptador
+Adaptador -> Adaptador : comprobar filtro != null
+alt filtro nulo
+  Adaptador --> Cliente : IllegalArgumentException
+else filtro válido
+  Adaptador -> Sesiones : admitirMedico(referenciaSesion)
+  Sesiones --> Adaptador : DNI autenticado / vacío
+  alt sesión inválida o rol distinto de MEDICO
+    Adaptador --> Cliente : SecurityException
+  else sesión médica admitida
+    Adaptador -> Identidad : resolverIdMedicoAutorizado(DNI)
+    Identidad --> Adaptador : idMedico / Optional.empty
+    alt identidad profesional no autorizada
+      Adaptador --> Cliente : SecurityException
+    else identidad resuelta
+      Adaptador -> Adaptador : comprobar filtro.idMedico no ajeno
+      Adaptador -> Adaptador : construir filtro efectivo ligado al médico autenticado
+      Adaptador -> Servicio : calcularEstadisticas(filtroEfectivo)
+      activate Servicio
+      Servicio -> Solicitudes : consultarPorMedico(idMedico)
+      Solicitudes --> Servicio : solicitudes del médico
+      Servicio -> Citas : listarCitas()
+      Citas --> Servicio : citas
+      Servicio -> Realizadas : listarRealizaciones()
+      Realizadas --> Servicio : pruebas realizadas
+      Servicio -> Prescripciones : consultarTodas()
+      Prescripciones --> Servicio : prescripciones de seguimiento
+      loop solicitudes filtradas
+        Servicio -> Catalogo : buscarPorCodigo(codigoTipoPrueba)
+        Catalogo --> Servicio : tipo/modalidad o ausencia
+      end
+      Servicio -> Servicio : calcular estados, medias, desglose y adherencia
+      Servicio --> Adaptador : EstadisticasSolicitudesMedicoDto
+      deactivate Servicio
+      Adaptador --> Cliente : DTO agregado
+    end
+  end
+end
+deactivate Adaptador
+note over Contrato,Adaptador
+El contrato compartido es una interfaz Java.
+La integración actual invoca el adaptador directamente;
+este diagrama no presupone un transporte de red.
+end note
+@enduml

@@ -1,0 +1,210 @@
+@startuml CU16-DC1
+title CU16 · cliente · Composición y navegación de CU16
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+hide empty members
+footer RF16 · Diseño retrospectivo pendiente de revisión por la responsable del CU16
+
+package "cliente.configuracion" {
+  class AplicacionCliente {
+    + {static} conInformesOperativos(sesiones, vincularInformesOperativos) : AplicacionCliente
+    ~ crearNavegador() : NavegadorAplicacion
+    ~ crearNavegadorConVistaRoles(crearVistaRoles) : NavegadorAplicacion
+  }
+}
+package "cliente.navegacion" {
+  class NavegadorAplicacion {
+    + registrarInformesOperativos(vista, disponible, alEntrar, alSalir)
+    + volverDeInformesOperativos()
+    - mostrarTarjeta(nombreTarjeta)
+  }
+}
+package "cliente.controlador" {
+  class ControladorAutenticacion {
+    + getSesionActual() : Optional<SesionUsuario>
+    + informesOperativosDe(usuario) : Optional<GestionInformesOperativos>
+    + cerrarSesion()
+    - autenticar(dni, contrasena)
+  }
+  class ControladorInformesOperativos
+}
+package "cliente.modelo" {
+  class SesionUsuario <<record>> {
+    + rol() : Rol
+  }
+}
+package "cliente.vista" {
+  class VistaInformesOperativos
+}
+package "contratos" {
+  interface GestionSesiones {
+    + abrirSesion(dni, contrasena) : Optional<SesionAutenticadaDto>
+    + cerrarSesion(referencia)
+  }
+  class SesionAutenticadaDto <<record>>
+  enum Rol <<vista parcial de CU16>> {
+    ADMINISTRATIVO
+  }
+  interface GestionInformesOperativos
+}
+
+AplicacionCliente ..> NavegadorAplicacion : compone
+AplicacionCliente ..> ControladorAutenticacion : crea con sesiones y vinculador
+AplicacionCliente ..> ControladorInformesOperativos : crea si se configura CU16
+AplicacionCliente ..> VistaInformesOperativos : crea
+NavegadorAplicacion --> VistaInformesOperativos : registra la tarjeta
+NavegadorAplicacion ..> ControladorInformesOperativos : callbacks de tarjeta
+ControladorInformesOperativos --> VistaInformesOperativos : registra acciones y presenta
+ControladorAutenticacion ..> SesionUsuario : crea y publica
+ControladorAutenticacion --> GestionSesiones
+ControladorAutenticacion ..> GestionInformesOperativos : obtiene la fachada vinculada
+GestionSesiones ..> SesionAutenticadaDto
+SesionAutenticadaDto --> Rol
+SesionUsuario --> Rol
+
+note as CableadoCU16
+  AplicacionCliente crea la vista y pasa al controlador:
+  controlador::getSesionActual como Supplier,
+  controlador::informesOperativosDe como Function,
+  navegador::volverDeInformesOperativos y
+  controlador::cerrarSesion como Runnable.
+end note
+@enduml
+
+@startuml CU16-DC2
+title CU16 · cliente · Vista, modelos de tabla y contratos del informe
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+hide empty members
+footer RF16 · Diseño retrospectivo pendiente de revisión por la responsable del CU16
+
+package "cliente.vista" {
+  class VistaInformesOperativos {
+    + alActualizar(accion)
+    + alVolver(accion)
+    + alCerrarSesion(accion)
+    + mostrarCarga()
+    + mostrarInforme(informe)
+    + mostrarError()
+    + mostrarAccesoDenegado()
+    + limpiar()
+  }
+}
+package "cliente.modelo" {
+  class ModeloTablaOcupacionAgendas {
+    + reemplazar(filas : List<DetalleOcupacionMedicoDto>)
+  }
+  class ModeloTablaDisponibilidadEspera {
+    + reemplazar(filas : List<DetalleEsperaPrioridadDto>)
+  }
+  class ModeloTablaCancelaciones {
+    + reemplazar(filas : List<DetalleCancelacionTipoPruebaDto>)
+  }
+}
+class JPanel <<javax.swing>>
+abstract class AbstractTableModel <<javax.swing.table>> {
+  + fireTableDataChanged()
+}
+package "contratos" {
+  interface GestionInformesOperativos {
+    + generarInforme(filtro : FiltroInformeOperativoDto) : InformeOperativoDto
+  }
+  class FiltroInformeOperativoDto <<record sin componentes>>
+  class InformeOperativoDto <<record>>
+  class ResumenOcupacionAgendaDto <<record>>
+  class ResumenTiemposEsperaDto <<record>>
+  class ResumenCancelacionesDto <<record>>
+  class DetalleOcupacionMedicoDto <<record>>
+  class DetalleEsperaPrioridadDto <<record>>
+  class DetalleCancelacionTipoPruebaDto <<record>>
+  enum PrioridadDto
+}
+
+VistaInformesOperativos --|> JPanel
+VistaInformesOperativos *-- ModeloTablaOcupacionAgendas
+VistaInformesOperativos *-- ModeloTablaDisponibilidadEspera
+VistaInformesOperativos *-- ModeloTablaCancelaciones
+ModeloTablaOcupacionAgendas --|> AbstractTableModel
+ModeloTablaDisponibilidadEspera --|> AbstractTableModel
+ModeloTablaCancelaciones --|> AbstractTableModel
+
+VistaInformesOperativos ..> InformeOperativoDto : muestra en el EDT
+GestionInformesOperativos ..> FiltroInformeOperativoDto
+GestionInformesOperativos ..> InformeOperativoDto
+InformeOperativoDto --> ResumenOcupacionAgendaDto : ocupacion()
+InformeOperativoDto --> ResumenTiemposEsperaDto : tiemposEspera()
+InformeOperativoDto --> ResumenCancelacionesDto : cancelaciones()
+ResumenOcupacionAgendaDto --> "0..*" DetalleOcupacionMedicoDto : porMedico()
+ResumenTiemposEsperaDto --> "0..*" DetalleEsperaPrioridadDto : porPrioridad()
+ResumenCancelacionesDto --> "0..*" DetalleCancelacionTipoPruebaDto : porTipoPrueba()
+DetalleEsperaPrioridadDto --> PrioridadDto
+
+note bottom of AbstractTableModel
+  Cada modelo guarda las filas del tipo de
+  detalle indicado en reemplazar(filas)
+  y emite fireTableDataChanged() en el EDT.
+end note
+@enduml
+
+@startuml CU16-DC3
+title CU16 · cliente · Control de acceso local y ciclo asíncrono
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+hide empty members
+footer RF16 · Diseño retrospectivo pendiente de revisión por la responsable del CU16
+
+package "cliente.controlador" {
+  class ControladorInformesOperativos {
+    - sesionActual : Supplier<Optional<SesionUsuario>>
+    - informesDe : Function<SesionUsuario, Optional<GestionInformesOperativos>>
+    - acceso : Acceso
+    - bloqueadoPorDenegacion : boolean
+    - enCurso : SwingWorker<InformeOperativoDto, Void>
+    + disponible() : boolean
+    + activar()
+    + desactivar()
+    - obtenerAcceso() : Optional<Acceso>
+    - sigueVigente(esperado) : boolean
+    - actualizar()
+    - consultar(consultado)
+    - salir(accion)
+  }
+  class "ControladorInformesOperativos.Acceso" as AccesoCu16 <<record privado>>
+  class "SwingWorker anónimo de consultar()" as Consulta <<clase anónima>> {
+    # doInBackground() : InformeOperativoDto
+    # done()
+  }
+}
+package "cliente.modelo" {
+  class SesionUsuario <<record>>
+}
+package "cliente.vista" {
+  class VistaInformesOperativos
+}
+package "contratos" {
+  interface GestionInformesOperativos
+  class FiltroInformeOperativoDto <<record sin componentes>>
+}
+abstract class "SwingWorker<InformeOperativoDto, Void>" as SwingWorker {
+  + execute()
+  + get() : InformeOperativoDto
+  + cancel(mayInterruptIfRunning : boolean) : boolean
+}
+
+ControladorInformesOperativos --> VistaInformesOperativos : registra acciones y presenta
+ControladorInformesOperativos --> "0..1" AccesoCu16
+ControladorInformesOperativos --> "0..1" Consulta : enCurso
+AccesoCu16 --> SesionUsuario
+AccesoCu16 --> GestionInformesOperativos
+Consulta --|> SwingWorker
+Consulta ..> GestionInformesOperativos : consulta fuera del EDT
+Consulta ..> FiltroInformeOperativoDto : crea
+
+note bottom of Consulta
+  done() publica en el EDT si coinciden
+  el worker, la sesión y la fachada.
+end note
+@enduml

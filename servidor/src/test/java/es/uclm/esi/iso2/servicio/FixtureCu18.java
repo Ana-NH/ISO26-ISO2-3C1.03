@@ -45,10 +45,22 @@ final class FixtureCu18 {
     private static final Set<PermisoFuncional> ESENCIALES = Set.of(CU18_CONSULTAR, CU18_GESTIONAR);
     private static final Set<PermisoFuncional> APLICADOS = Set.of(CU01_CONSULTAR_CITAS,
             CU01_GESTIONAR_CITAS, CU18_CONSULTAR, CU18_GESTIONAR);
-    static final List<PermisoDto> CATALOGO = PERMISOS.entrySet().stream()
-            .flatMap(e -> e.getValue().stream().map(p -> new PermisoDto(p, Set.of(e.getKey()),
-                    ESENCIALES.contains(p), APLICADOS.contains(p))))
-            .sorted(Comparator.comparing(p -> p.permiso().name())).toList();
+    static final List<PermisoDto> CATALOGO = java.util.stream.Stream.concat(
+        PERMISOS.entrySet().stream()
+                .flatMap(e -> e.getValue().stream()
+                        .map(p -> new PermisoDto(
+                                p,
+                                Set.of(e.getKey()),
+                                ESENCIALES.contains(p),
+                                APLICADOS.contains(p)))),
+        java.util.stream.Stream.of(
+                new PermisoDto(
+                        CU21_GENERAR_ESTADISTICAS_GLOBALES,
+                        Set.of(ADMINISTRADOR),
+                        false,
+                        false)))
+        .sorted(Comparator.comparing(p -> p.permiso().name()))
+        .toList();
     static final List<UsuarioAutenticableDto> USUARIOS = List.of(
             fila(1, "A01", ADMINISTRADOR, true), fila(2, "A02", ADMINISTRADOR, true),
             fila(11, "P01", PACIENTE, true), fila(12, "P02", PACIENTE, true),

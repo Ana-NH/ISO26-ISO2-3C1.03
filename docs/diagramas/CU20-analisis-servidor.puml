@@ -1,0 +1,123 @@
+' Reconstrucción retrospectiva basada en RF20, D-0012, la implementación y las pruebas.
+
+@startuml CU20-AS1
+title CU20 · servidor · Clases de análisis BCE
+skinparam shadowing false
+hide empty members
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+
+class "Administrador" as Admin <<actor>>
+class "Acceso a la gestión de integraciones" as Acceso <<boundary>> {
+  Recibir solicitudes y devolver resultados
+}
+class "Gestión de integraciones" as Gestion <<control>> {
+  Autorizar y validar solicitudes
+  Registrar, consultar, verificar, deshabilitar y sincronizar
+}
+class "Configuración hospitalaria" as Configuracion <<entity>> {
+  Identificador, tipo de sistema, estándar y endpoint
+  Estado de la integración
+}
+class "Enlace con sistemas hospitalarios" as Enlace <<boundary>> {
+  Solicitar una verificación o una sincronización
+}
+class "Sistema hospitalario externo" as Externo <<actor>>
+
+Admin --> Acceso
+Acceso --> Gestion
+Gestion --> Configuracion
+Gestion --> Enlace
+Enlace --> Externo
+note right of Enlace
+  Dependencia externa conceptual.
+  Las pruebas y la demostración simulan sus respuestas.
+end note
+@enduml
+
+@startuml CU20-AS2
+title CU20 · servidor · Gestión de las configuraciones
+skinparam shadowing false
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+autonumber
+
+actor Administrador
+boundary "Acceso a la gestión" as Acceso
+control "Gestión de integraciones" as Gestion
+entity "Configuración hospitalaria" as Configuracion
+boundary "Enlace con sistemas hospitalarios" as Enlace
+
+Administrador -> Acceso : Solicitar una operación de gestión
+Acceso -> Gestion : Admitir la solicitud
+alt Rol distinto de administrador o ausente
+  Gestion --> Acceso : Acceso denegado
+else Rol de administrador
+  alt Registrar
+    Gestion -> Gestion : Validar datos e identificador único
+    opt Datos válidos e identificador nuevo
+      Gestion -> Configuracion : Incorporar con estado PENDIENTE
+    end
+  else Consultar
+    Gestion -> Configuracion : Leer configuraciones y estados
+  else Activar y verificar
+    Gestion -> Configuracion : Localizar por identificador
+    opt Integración localizada
+      Gestion -> Enlace : Solicitar verificación
+      Enlace --> Gestion : Resultado de verificación
+      opt Resultado disponible
+        Gestion -> Configuracion : Actualizar a ACTIVA o ERROR_CONEXION
+      end
+    end
+  else Deshabilitar
+    Gestion -> Configuracion : Localizar por identificador
+    opt Integración localizada
+      Gestion -> Configuracion : Marcar DESHABILITADA
+    end
+  end
+  Gestion --> Acceso : Configuración, listado, resultado o error
+end
+Acceso --> Administrador : Comunicar la respuesta
+@enduml
+
+@startuml CU20-AS3
+title CU20 · servidor · Sincronización de una integración activa
+skinparam shadowing false
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+autonumber
+
+control "Gestión de integraciones" as Gestion
+entity "Configuración hospitalaria" as Configuracion
+boundary "Enlace con sistemas hospitalarios" as Enlace
+
+note over Gestion
+  Operación del servicio de servidor.
+  Las cuatro operaciones del acceso administrativo se muestran en AS2.
+end note
+Gestion -> Gestion : Comprobar el rol de administrador
+alt Rol de administrador
+  Gestion -> Configuracion : Localizar por identificador
+  alt Identificador válido e integración localizada
+    Gestion -> Gestion : Validar la referencia de datos
+    alt Referencia válida
+      Gestion -> Configuracion : Consultar estado
+      alt Estado ACTIVA
+        Gestion -> Enlace : Solicitar sincronización de la referencia
+        alt Resultado externo válido
+          Enlace --> Gestion : Resultado con éxito o fallo
+          Gestion -> Configuracion : Mantener ACTIVA si hay éxito o pasar a ERROR_CONEXION si falla
+        else Resultado nulo o excepción
+          Enlace --> Gestion : Resultado ausente o excepción
+          Gestion -> Gestion : Comunicar el error y conservar el estado
+        end
+      else Estado distinto de ACTIVA
+        Gestion -> Gestion : Informar del estado actual sin invocar el enlace
+      end
+    else Referencia nula o en blanco
+      Gestion -> Gestion : Rechazar la referencia
+    end
+  else Identificador nulo, en blanco o inexistente
+    Gestion -> Gestion : Rechazar el identificador
+  end
+else Rol distinto de administrador o ausente
+  Gestion -> Gestion : Denegar acceso
+end
+@enduml

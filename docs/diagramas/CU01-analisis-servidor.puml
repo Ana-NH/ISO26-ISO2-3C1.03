@@ -1,0 +1,133 @@
+' Reconstrucción retrospectiva de RF01 basada en requisitos, contrato, implementación y pruebas.
+
+@startuml CU01-AS1
+title CU01 · servidor · Clases de análisis BCE
+skinparam shadowing false
+footer RF01 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+hide empty members
+class "Paciente" as A <<actor>>
+class "Acceso a citas" as B <<boundary>> {
+  Recibir peticiones de sesión
+  Exponer citas propias
+}
+class "Gestión de citas" as C <<control>> {
+  Resolver titularidad
+  Aplicar transiciones
+}
+class "Sesión" as E <<entity>> {
+  Referencia y principal
+  Vigencia y permisos
+}
+class "Cita" as F <<entity>> {
+  Titular y estado
+  Motivo de cambio
+}
+A --> B
+B --> C
+C --> E : valida
+C --> "0..*" F : filtra por titular
+class "Solicitud" as S <<entity>>
+class "Hueco" as H <<entity>>
+F --> "0..1" S : procede de
+F --> "0..1" H : ocupa
+@enduml
+
+@startuml CU01-AS2
+title CU01 · servidor · Sesión y consulta
+skinparam shadowing false
+footer RF01 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Paciente" as A
+boundary "Acceso a citas" as B
+control "Gestión de citas" as C
+entity "Sesión" as E
+entity "Cita" as F
+A -> B : Abrir sesión con DNI y contraseña
+B -> C : Autenticar
+C -> E : Comprobar identidad y vincular sesión si procede
+alt Credenciales rechazadas
+ B --> A : Sin sesión
+else Sesión abierta
+ B --> A : Referencia
+ A -> B : Consultar citas
+ B -> C : Resolver identidad del paciente
+ C -> E : Comprobar sesión y acceso de lectura
+ alt Inválida, expirada o revocada
+  C --> B : Sesión inválida
+ else Rol o permiso insuficiente
+  C --> B : Acceso denegado
+ else Autorizada
+  C -> F : Buscar por DNI del principal
+  F --> C : Citas propias o lista vacía
+  C --> B : Datos de las citas
+ end
+ B --> A : Resultado de consulta
+end
+@enduml
+
+@startuml CU01-AS3
+title CU01 · servidor · Confirmación y solicitud de cambio
+skinparam shadowing false
+footer RF01 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Paciente" as A
+boundary "Acceso a citas" as B
+control "Gestión de citas" as C
+entity "Sesión" as E
+entity "Cita" as F
+A -> B : Confirmar o solicitar cambio
+B -> C : Identificador y motivo si procede
+C -> E : Validar sesión de paciente y permisos CU18
+alt Sesión inválida o acceso denegado
+ C --> B : Error de acceso
+else Identificador vacío o motivo requerido en blanco
+ C --> B : Entrada inválida
+else Entrada válida
+ C -> F : Comprobar titular y estado
+ alt Cita ajena o inexistente
+  C --> B : false
+ else Confirmar PROGRAMADA
+  C -> F : Pasar a CONFIRMADA
+  C --> B : true
+ else Cambio sobre PROGRAMADA o CONFIRMADA
+  C -> F : Registrar motivo y pasar a CAMBIO_SOLICITADO
+  C --> B : true
+ else Transición prohibida
+  C --> B : false
+ end
+end
+B --> A : Resultado
+@enduml
+
+@startuml CU01-AS4
+title CU01 · servidor · Cancelación y vínculos de citación
+skinparam shadowing false
+footer RF01 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Paciente" as A
+boundary "Acceso a citas" as B
+control "Gestión de citas" as C
+entity "Sesión" as E
+entity "Cita" as F
+entity Solicitud as S
+entity Hueco as H
+A -> B : Cancelar cita
+B -> C : Identificador
+C -> E : Validar acceso de gestión del paciente
+alt Acceso o entrada inválidos
+ C --> B : Error
+else Petición admitida
+ C -> F : Verificar titularidad y estado
+ alt Ajena, ausente, CANCELADA o REALIZADA
+  C --> B : false
+ else PROGRAMADA, CONFIRMADA o CAMBIO_SOLICITADO
+  C -> F : CANCELADA y sin motivo
+  opt Con vínculos de CU13
+   C -> S : Restituir PENDIENTE_CITACION
+   C -> H : Liberar como DISPONIBLE
+  end
+  C --> B : true
+ end
+end
+B --> A : Resultado
+@enduml

@@ -1,0 +1,149 @@
+@startuml CU21-DS1
+title CU21 · servidor · Consulta protegida de estadísticas
+skinparam shadowing false
+autonumber
+
+participant "Cliente" as Cliente
+participant GestionEstadisticasGlobalesAdaptador as Adaptador
+participant "Supplier de consulta protegida" as Supplier
+participant "DespachoProtegido.Enlace" as Enlace
+participant "Operación protegida de CU21" as Protegida
+participant ServicioSesiones as Sesiones
+participant ServicioEstadisticasGlobales as Servicio
+
+Cliente -> Adaptador : generarEstadisticas()
+Adaptador -> Supplier : get()
+Supplier -> Enlace : ejecutar(referenciaSesion, null)
+Enlace -> Protegida : ejecutar(referenciaSesion, ruta, null)
+
+Protegida -> Sesiones : admitir(referenciaSesion, ruta)
+
+note right of Sesiones
+    Ruta:
+    GENERAR_ESTADISTICAS_GLOBALES.
+
+    Rol: ADMINISTRADOR.
+    Permiso:
+    CU21_GENERAR_ESTADISTICAS_GLOBALES.
+end note
+
+Sesiones --> Protegida : Resultado de admisión
+
+alt Sesión inválida, rol incorrecto o permiso denegado
+    Protegida --> Enlace : SecurityException
+    Enlace --> Supplier : SecurityException
+    Supplier --> Adaptador : SecurityException
+    Adaptador --> Cliente : SecurityException
+else Acceso autorizado
+    Protegida -> Servicio : generarEstadisticas()
+
+    ref over Servicio
+        CU21-DS2 · Generación de estadísticas
+    end ref
+
+    alt Generación correcta
+        Servicio --> Protegida : EstadisticasGlobalesDto
+        Protegida --> Enlace : EstadisticasGlobalesDto
+        Enlace --> Supplier : EstadisticasGlobalesDto
+        Supplier --> Adaptador : EstadisticasGlobalesDto
+        Adaptador --> Cliente : EstadisticasGlobalesDto
+    else Fallo técnico
+        Servicio --> Protegida : Excepción
+        Protegida --> Enlace : Excepción
+        Enlace --> Supplier : Excepción
+        Supplier --> Adaptador : Excepción
+        Adaptador --> Cliente : Excepción
+    end
+end
+
+@enduml
+
+
+@startuml CU21-DS2
+title CU21 · servidor · Generación de estadísticas globales
+skinparam shadowing false
+autonumber
+
+participant ServicioEstadisticasGlobales as Servicio
+participant OperacionesCitas as Operaciones
+participant RepositorioSolicitudesEnMemoria as Solicitudes
+participant RepositorioCitas as Citas
+participant RepositorioAgendasMedicos as Agendas
+participant RepositorioPruebasRealizadas as Pruebas
+participant EstadisticasGlobalesDto as DTO
+
+Servicio -> Operaciones : coordinarRealizacion(realizaciones, operación)
+
+group Lectura coordinada de los repositorios
+    Operaciones -> Servicio : Ejecutar operación de lectura
+
+    Servicio -> Operaciones : solicitudes()
+    Operaciones --> Servicio : Repositorio de solicitudes
+    Servicio -> Solicitudes : listarSolicitudes()
+    Solicitudes --> Servicio : List<SolicitudPrueba>
+
+    Servicio -> Operaciones : citas()
+    Operaciones --> Servicio : Repositorio de citas
+    Servicio -> Citas : listarCitas()
+    Citas --> Servicio : List<Cita>
+
+    Servicio -> Operaciones : agendas()
+    Operaciones --> Servicio : Repositorio de agendas
+    Servicio -> Agendas : listarHuecos()
+    Agendas --> Servicio : List<HuecoAgenda>
+
+    Servicio -> Pruebas : listarRealizaciones()
+    Pruebas --> Servicio : List<PruebaRealizada>
+
+    Servicio -> Servicio : Construir Datos
+    Servicio --> Operaciones : Datos
+end
+
+Operaciones --> Servicio : Datos
+
+Servicio -> Servicio : Obtener totalSolicitudes
+Servicio -> Servicio : contarSolicitudes(PENDIENTE_CITACION)
+Servicio -> Servicio : contarSolicitudes(CITADA)
+Servicio -> Servicio : contarSolicitudes(REALIZADA)
+
+Servicio -> Servicio : Obtener totalCitas
+Servicio -> Servicio : Contar citas CANCELADA
+Servicio -> Servicio : Obtener totalPruebasRealizadas
+
+Servicio -> Servicio : contarHuecos(DISPONIBLE)
+Servicio -> Servicio : contarHuecos(OCUPADO)
+Servicio -> Servicio : contarHuecos(BLOQUEADO)
+
+Servicio -> Servicio : calcularPorcentaje(ocupados, disponibles + ocupados)
+Servicio -> Servicio : calcularPorcentaje(canceladas, totalCitas)
+
+note right of Servicio
+    calcularPorcentaje devuelve 0.0
+    cuando el denominador es cero.
+end note
+
+Servicio -> Servicio : Agrupar solicitudes por prioridad
+
+loop Para cada prueba realizada
+    Servicio -> Servicio : resolverTipoPrueba(prueba)
+
+    alt Código de tipo válido
+        Servicio -> Servicio : Utilizar código de tipo
+    else Código nulo o vacío
+        Servicio -> Servicio : Utilizar MODALIDAD + nombre
+    end
+end
+
+Servicio -> Servicio : Agrupar pruebas por tipo
+
+create DTO
+Servicio -> DTO : new EstadisticasGlobalesDto(...)
+DTO --> Servicio : Resultado agregado
+
+note over Servicio,DTO
+    El resultado contiene únicamente
+    indicadores y agrupaciones.
+    No devuelve datos personales.
+end note
+
+@enduml

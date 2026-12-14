@@ -83,6 +83,10 @@ public class RepositorioSolicitudesEnMemoria implements RepositorioSolicitudes {
                 .toList();
     }
 
+    public synchronized List<SolicitudPrueba> listarSolicitudes() {
+        return solicitudes.values().stream().map(SolicitudPrueba::new).toList();
+    }
+
     /** Restaura una solicitud existente si falla una escritura coordinada. */
     public final synchronized void restaurar(SolicitudPrueba original) {
         solicitudes.put(original.getIdSolicitud(), new SolicitudPrueba(original));

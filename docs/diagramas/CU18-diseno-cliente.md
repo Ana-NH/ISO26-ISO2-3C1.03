@@ -96,3 +96,5 @@ La fuente PlantUML reúne D1–D9 (clases, entrada y usuarios, cambio de rol, co
 La PR #154 sigue abierta. La rama local feature/CU18-cliente se basa en el servidor publicado en 76864b3ec9d32913a4ce990f6467e03d9fdde3e4. Es una rama dependiente y deberá sincronizarse con develop después de integrar la PR #154.
 
 La revisión humana considera aceptable el diseño con la precisión de identificación de cuentas descrita arriba. La implementación requiere el commit manual del diseño y la autorización posterior.
+
+[Análisis BCE y secuencias de RF18 · reconstrucción retrospectiva pendiente de revisión y aprobación](CU18-analisis-cliente.puml) · [Pruebas](../pruebas/CU18-casos-prueba-cliente.md) · [Matrices](../pruebas/CU18-matrices-cliente/Indice-trazabilidad.md)

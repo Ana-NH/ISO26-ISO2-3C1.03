@@ -1,0 +1,151 @@
+' Reconstrucción retrospectiva de RF09 basada en requisitos, contrato, implementación y pruebas.
+
+@startuml CU09-AC1
+title CU09 · cliente · Clases de análisis BCE
+skinparam shadowing false
+footer RF09 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+hide empty members
+class "Médico" as A <<actor>>
+class "Panel clínico" as B <<boundary>> {
+  Mostrar prueba e informe
+  Recoger entradas
+}
+class "Coordinación clínica" as C <<control>> {
+  Verificar contexto y permisos
+  Reconciliar lecturas
+}
+class "Ficha visible" as E <<entity>> {
+  Selección y permisos
+  Informe e imágenes
+}
+class "Acceso clínico" as F <<boundary>> {
+  Invocar operaciones autorizadas
+}
+A --> B
+B --> C
+C --> E
+C --> F
+class "Visor DICOM" as V <<boundary>>
+C --> V : presentar imagen decodificada
+A --> V : ajustar y ampliar
+E o-- "0..*" D
+class "Imagen seleccionable" as D <<entity>>
+@enduml
+
+@startuml CU09-AC2
+title CU09 · cliente · Pruebas y ficha
+skinparam shadowing false
+footer RF09 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Médico" as A
+boundary "Panel clínico" as B
+control "Coordinación clínica" as C
+entity "Ficha visible" as E
+boundary "Acceso clínico" as F
+A -> B : Entrar o actualizar
+B -> C : Solicitar pruebas
+C -> F : Consultar pruebas accesibles
+alt Lectura válida
+ F --> C : Lista y permisos
+ C -> E : Conservar solo selección aún autorizada
+ C -> B : Mostrar lista o ausencia de pruebas
+ opt Seleccionar prueba con lectura
+  A -> B : Elegir prueba
+  B -> C : Comunicar selección
+  C -> E : Limpiar detalle y borradores anteriores
+  C -> F : Consultar informe y listar imágenes
+  F --> C : Informe opcional y metadatos o fallos parciales
+  C -> B : Presentar datos vigentes y errores por recurso
+ end
+else Fallo técnico
+ C -> B : Indicar fallo de carga
+end
+@enduml
+
+@startuml CU09-AC3
+title CU09 · cliente · Creación e incorporación
+skinparam shadowing false
+footer RF09 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Médico" as A
+boundary "Panel clínico" as B
+control "Coordinación clínica" as C
+entity "Ficha visible" as E
+boundary "Acceso clínico" as F
+A -> B : Crear informe o incorporar imagen
+B -> C : Confirmar datos
+C -> E : Verificar selección, permiso de creación y reserva
+alt Cancelación, falta de permiso o entrada inválida
+ C -> C : Omitir envío
+else Realizador autorizado
+ alt Informe
+  C -> F : Crear con hallazgos y conclusiones normalizados
+ else Imagen
+  C -> F : Incorporar por referencia ASCII validada
+ end
+ alt Confirmación vigente
+  F --> C : Informe o identificador
+  C -> B : Mostrar éxito
+  C -> F : Refrescar disponibilidad o imágenes
+ else Conflicto de informe
+  C -> F : Releer antes de permitir otro envío
+ else Fallo técnico
+  C -> B : Avisar sin repetir escritura
+ end
+end
+@enduml
+
+@startuml CU09-AC4
+title CU09 · cliente · Visor y vigencia
+skinparam shadowing false
+footer RF09 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Médico" as A
+boundary "Panel clínico" as B
+control "Coordinación clínica" as C
+entity "Ficha visible" as E
+boundary "Acceso clínico" as F
+boundary "Visor DICOM" as V
+A -> B : Ver imagen
+B -> C : Solicitar visualización
+C -> E : Capturar prueba e imagen seleccionadas
+C -> F : Obtener imagen por ambos identificadores
+F --> C : Contenido y metadatos o error
+alt Datos incoherentes, fallo de lectura o de decodificación
+ C -> B : Informar si el contexto sigue activo
+else Imagen decodificada
+ C -> E : Contrastar sesión, activación y selecciones
+ alt Vigentes
+  C -> V : Presentar imagen
+  A -> V : Ajustar o ampliar
+ else Respuesta obsoleta
+  C -> C : Descartar
+ end
+end
+@enduml
+
+@startuml CU09-AC5
+title CU09 · cliente · Acceso denegado
+skinparam shadowing false
+footer RF09 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Médico" as A
+boundary "Panel clínico" as B
+control "Coordinación clínica" as C
+entity "Ficha visible" as E
+boundary "Acceso clínico" as F
+A -> B : Consultar detalle o escribir
+B -> C : Solicitud
+C -> F : Operación clínica
+F --> C : Acceso denegado en contexto vigente
+C -> E : Limpiar detalle
+C -> F : Consultar pruebas una vez
+alt Consulta autorizada
+ C -> B : Reconstruir listado
+else Denegación global
+ C -> E : Limpiar datos
+ C -> B : Terminar acceso y solicitar nueva sesión
+else Fallo técnico
+ C -> B : Mantener datos en blanco y permitir reintento
+end
+@enduml

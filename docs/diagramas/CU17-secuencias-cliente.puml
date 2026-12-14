@@ -1,0 +1,27 @@
+@startuml CU17-secuencias-cliente
+title CU17 - Configurar parámetros del sistema (cliente Swing)
+
+actor Administrador
+participant "VistaConfiguracionParametros" as Vista
+participant "ControladorConfiguracionParametros" as Controlador
+participant "SwingWorker" as Worker
+participant "IGestionParametrosSistema" as Contrato
+participant "GestionParametrosSistemaAdaptador" as Adaptador
+participant "GestionParametrosSistemaImpl" as Servicio
+participant "RepositorioParametrosSistema" as Repositorio
+
+Administrador -> Vista : guardar/consultar/eliminar
+Vista -> Controlador : listener
+Controlador -> Vista : establecerCargando(true)
+Controlador -> Worker : execute()
+Worker -> Contrato : operación
+Contrato -> Adaptador : delega
+Adaptador -> Servicio : operación real
+Servicio -> Repositorio : CRUD
+Repositorio --> Servicio : resultado
+Servicio --> Adaptador : resultado
+Adaptador --> Contrato : resultado
+Contrato --> Worker : resultado
+Worker --> Vista : actualizar tabla/formulario
+Vista --> Administrador : presenta resultado
+@enduml

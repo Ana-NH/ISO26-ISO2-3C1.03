@@ -1,0 +1,120 @@
+' Reconstrucción retrospectiva basada en RF20, D-0013, la implementación y las pruebas.
+
+@startuml CU20-AC1
+title CU20 · cliente · Clases de análisis BCE
+skinparam shadowing false
+hide empty members
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+
+class "Administrador" as Admin <<actor>>
+class "Área de administrador" as Area <<boundary>>
+class "Pantalla de integraciones" as Pantalla <<boundary>> {
+  Recoger los datos de registro y la selección
+  Mostrar el listado, los estados y los avisos
+}
+class "Coordinación de la gestión" as Gestion <<control>> {
+  Comprobar acceso, datos y selección
+  Coordinar consultas y cambios
+  Aplicar respuestas vigentes
+}
+class "Sesión local" as Sesion <<entity>> {
+  Rol del usuario autenticado
+}
+class "Listado visible" as Listado <<entity>> {
+  Configuraciones, estados y selección
+}
+class "Acceso a la gestión del servidor" as Acceso <<boundary>>
+class "Servidor lógico" as Servidor <<actor>>
+
+Admin --> Area
+Admin --> Pantalla
+Area --> Gestion : entrar o volver
+Pantalla --> Gestion : consultar, registrar, activar y verificar, o deshabilitar
+Gestion --> Sesion
+Gestion --> Listado
+Gestion --> Acceso
+Acceso --> Servidor
+@enduml
+
+@startuml CU20-AC2
+title CU20 · cliente · Acceso y consulta
+skinparam shadowing false
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+autonumber
+
+actor Administrador
+boundary "Área de administrador" as Area
+boundary "Pantalla de integraciones" as Pantalla
+control "Coordinación de la gestión" as Gestion
+entity "Sesión local" as Sesion
+entity "Listado visible" as Listado
+boundary "Acceso a la gestión del servidor" as Acceso
+
+alt Entrada en la pantalla
+  Administrador -> Area : Abrir la gestión de integraciones
+  Area -> Gestion : Comprobar acceso
+  Gestion -> Sesion : Comprobar el perfil de administrador
+  Gestion --> Area : Indicar si hay acceso
+  opt Acceso disponible
+    Area -> Gestion : Preparar pantalla y solicitar listado inicial
+  end
+else Consulta manual
+  Administrador -> Pantalla : Consultar
+  Pantalla -> Gestion : Solicitar el listado actualizado
+end
+opt Acceso vigente y consulta disponible
+  Gestion -> Acceso : Consultar integraciones
+  Acceso --> Gestion : Listado o error
+  alt Pantalla y sesión vigentes, con listado disponible
+    Gestion -> Listado : Sustituir filas y conservar la selección si sigue disponible
+    Gestion -> Pantalla : Presentar integraciones o listado vacío
+  else Error de consulta vigente
+    Gestion -> Listado : Vaciar filas y selección
+    Gestion -> Pantalla : Mostrar aviso
+  else Contexto anterior
+    Gestion -> Gestion : Descartar respuesta tardía
+  end
+end
+@enduml
+
+@startuml CU20-AC3
+title CU20 · cliente · Registro y cambios sobre una integración
+skinparam shadowing false
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+autonumber
+
+actor Administrador
+boundary "Pantalla de integraciones" as Pantalla
+control "Coordinación de la gestión" as Gestion
+entity "Listado visible" as Listado
+boundary "Acceso a la gestión del servidor" as Acceso
+
+Administrador -> Pantalla : Registrar, activar y verificar o deshabilitar
+Pantalla -> Gestion : Comunicar acción y datos
+alt Acceso vigente y acción disponible
+  alt Faltan datos de registro
+    Gestion -> Pantalla : Solicitar los campos obligatorios
+  else Falta selección para verificar o deshabilitar
+    Gestion -> Pantalla : Deshabilitar acciones sobre la selección
+  else Entrada válida
+    Gestion -> Pantalla : Indicar operación en curso y bloquear controles
+    Gestion -> Acceso : Solicitar el cambio indicado
+    Acceso --> Gestion : Resultado o rechazo
+    opt El cambio devuelve un resultado
+      Gestion -> Acceso : Consultar el listado tras el cambio
+      Acceso --> Gestion : Listado o fallo de actualización
+    end
+    alt Respuesta vigente con listado
+      Gestion -> Listado : Incorporar el estado actualizado
+      Gestion -> Pantalla : Mostrar el resultado de la operación
+    else Escritura completada con fallo de actualización vigente
+      Gestion -> Listado : Vaciar filas y selección
+      Gestion -> Pantalla : Informar del fallo de actualización o de la pérdida de acceso
+    else Escritura rechazada o fallida con respuesta vigente
+      Gestion -> Pantalla : Comunicar rechazo, pérdida de acceso o fallo técnico
+    else Contexto anterior
+      Gestion -> Gestion : Descartar respuesta tardía
+    end
+  end
+end
+@enduml

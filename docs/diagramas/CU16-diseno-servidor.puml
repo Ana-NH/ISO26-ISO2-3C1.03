@@ -1,0 +1,134 @@
+@startuml CU16_Diseno_Servidor
+
+title CU16 / RF16 - Diseño del servidor
+
+legend
+  <<propuesto>> Elemento de CU16 pendiente de implementación
+  <<existente>> Elemento presente en el código
+endlegend
+
+package "es.uclm.esi.iso2.contratos" {
+    interface GestionInformesOperativos <<propuesto>>
+    class FiltroInformeOperativoDto <<propuesto>>
+    class InformeOperativoDto <<propuesto>>
+    class ResumenOcupacionAgendaDto <<propuesto>>
+    class DetalleOcupacionMedicoDto <<propuesto>>
+    class ResumenTiemposEsperaDto <<propuesto>>
+    class DetalleEsperaPrioridadDto <<propuesto>>
+    class ResumenCancelacionesDto <<propuesto>>
+    class DetalleCancelacionTipoPruebaDto <<propuesto>>
+    enum PermisoFuncional <<existente>>
+    enum Rol <<existente>>
+}
+
+package "es.uclm.esi.iso2.controlador" {
+    class GestionInformesOperativosAdaptador <<propuesto>>
+}
+
+package "es.uclm.esi.iso2.servicio" {
+    class ServicioInformesOperativos <<propuesto>>
+    class OperacionesCitas <<existente>>
+    class ComposicionSeguridad <<existente>>
+    class ServicioSesiones <<existente>>
+    class DespachoProtegido <<existente>> <<de paquete>>
+    class PoliticaAutorizacion <<existente>> <<de paquete>>
+    enum RutaProtegida <<existente>> <<de paquete>>
+    class PerfilPermisosRol <<existente>> <<record de paquete>>
+}
+
+package "es.uclm.esi.iso2.persistencia" {
+    class RepositorioAgendasMedicos <<existente>>
+    class RepositorioCitas <<existente>>
+    class RepositorioSolicitudesEnMemoria <<existente>>
+    class RepositorioPruebasRealizadas <<existente>>
+}
+
+package "es.uclm.esi.iso2.configuracion" {
+    class ComposicionCitasAdministrativas <<existente>>
+}
+
+GestionInformesOperativos ..> FiltroInformeOperativoDto : entrada
+GestionInformesOperativos ..> InformeOperativoDto : salida
+GestionInformesOperativosAdaptador ..|> GestionInformesOperativos
+GestionInformesOperativosAdaptador ..> FiltroInformeOperativoDto : traduce la entrada
+GestionInformesOperativosAdaptador ..> InformeOperativoDto : proyecta la salida
+GestionInformesOperativosAdaptador ..> ServicioInformesOperativos : delegación tras la admisión
+
+InformeOperativoDto -- ResumenOcupacionAgendaDto
+ResumenOcupacionAgendaDto -- DetalleOcupacionMedicoDto
+InformeOperativoDto -- ResumenTiemposEsperaDto
+ResumenTiemposEsperaDto -- DetalleEsperaPrioridadDto
+InformeOperativoDto -- ResumenCancelacionesDto
+ResumenCancelacionesDto -- DetalleCancelacionTipoPruebaDto
+
+note right of GestionInformesOperativos
+  Pendiente de aprobación (D-005):
+  firma pública, campos, cardinalidades de los DTO,
+  tratamiento de resultados vacíos y errores.
+end note
+
+ComposicionCitasAdministrativas ..> OperacionesCitas : crea en el flujo compartido
+ComposicionCitasAdministrativas ..> RepositorioPruebasRealizadas : crea en el mismo flujo
+ComposicionCitasAdministrativas ..> ComposicionSeguridad : usa la fábrica pública en el montaje auditado
+ComposicionCitasAdministrativas ..> ServicioInformesOperativos : inyección propuesta desde ese flujo
+OperacionesCitas --> RepositorioAgendasMedicos
+OperacionesCitas --> RepositorioCitas
+OperacionesCitas --> RepositorioSolicitudesEnMemoria
+OperacionesCitas ..> RepositorioPruebasRealizadas : coordinación cuando interviene CU10
+ServicioInformesOperativos ..> OperacionesCitas : lectura coherente propuesta
+ServicioInformesOperativos ..> RepositorioPruebasRealizadas : solo si se acuerda usar la fecha de registro
+
+note bottom of OperacionesCitas
+  Coordinación existente de paquete. Orden de monitores:
+  agendas, solicitudes, citas y, cuando interviene, realizaciones.
+  CU16 reutilizaría las mismas instancias del flujo.
+end note
+
+note bottom of ServicioInformesOperativos
+  Calcula los tres informes con los datos del flujo.
+  Pendiente: entradas internas, población, fechas de corte,
+  fórmulas y tratamiento de datos históricos o incompletos.
+end note
+
+note as LimitesDeLectura
+  Agendas: lectura por médico y día, con el estado registrado del hueco.
+  Citas: lectura por paciente, incluidas las canceladas.
+  Solicitudes: lecturas por médico, por paciente y estado, o de pendientes.
+  Realizaciones: listado completo sin filtro temporal.
+
+  Pendiente: concretar lecturas transversales por periodo según los filtros.
+  La fecha de cita es programada. El registro de realización tiene fecha propia.
+  Faltan los instantes de asignación y cancelación y el histórico de ocupación
+  necesario si se requiere reconstruir el estado de la agenda en otro momento.
+end note
+LimitesDeLectura .. ServicioInformesOperativos
+
+ComposicionSeguridad ..> DespachoProtegido : crea, vincula operaciones y cierra
+ComposicionSeguridad ..> ServicioSesiones : crea la autoridad compartida
+DespachoProtegido ..> RutaProtegida : vincula la operación a su ruta
+ServicioSesiones ..> PoliticaAutorizacion : evalúa la admisión
+PoliticaAutorizacion ..> RutaProtegida : comprueba cobertura y requisitos de las rutas
+PoliticaAutorizacion ..> PerfilPermisosRol : comprueba permisos efectivos del perfil vigente
+RutaProtegida ..> Rol : rol requerido
+RutaProtegida ..> PermisoFuncional : permisos requeridos
+PerfilPermisosRol ..> PermisoFuncional : conjunto efectivo
+
+note right of RutaProtegida
+  Ruta pendiente para CU16.
+  Rol requerido: ADMINISTRATIVO.
+  Permiso propuesto en #164: CU16_GENERAR_INFORMES.
+  Pendiente conciliar el nombre con el candidato de CU18
+  y registrar la elegibilidad y cobertura en PoliticaAutorizacion.
+end note
+
+note bottom of DespachoProtegido
+  La operación vinculada pasa la referencia de sesión,
+  el rol y los permisos de la ruta a ServicioSesiones.
+  CU16 debe vincularse en servicio antes del cierre del despacho
+  y quedar admitido antes de leer los almacenes.
+  Pendiente definir cómo recibe el adaptador la operación protegida.
+  El adaptador usa la frontera pública del ensamblaje;
+  el despacho, la ruta y la admisión con permisos son de paquete.
+end note
+
+@enduml

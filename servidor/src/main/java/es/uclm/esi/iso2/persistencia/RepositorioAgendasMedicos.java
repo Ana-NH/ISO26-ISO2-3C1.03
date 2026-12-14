@@ -50,6 +50,10 @@ public class RepositorioAgendasMedicos {
         return resultado;
     }
 
+    public synchronized List<HuecoAgenda> listarHuecos() {
+        return huecos.values().stream().map(HuecoAgenda::new).toList();
+    }
+
     public synchronized boolean existePorId(String idHueco) {
         if (idHueco == null) {
             return false;

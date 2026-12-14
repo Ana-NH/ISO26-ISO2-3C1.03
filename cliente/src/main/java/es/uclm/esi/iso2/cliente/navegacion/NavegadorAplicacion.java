@@ -15,6 +15,8 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
 import es.uclm.esi.iso2.cliente.vista.VistaGestionListasEspera;
+import es.uclm.esi.iso2.cliente.vista.VistaInformesOperativos;
+import es.uclm.esi.iso2.cliente.vista.VistaEstadisticasGlobales;
 import es.uclm.esi.iso2.cliente.vista.VistaInicioSesion;
 import es.uclm.esi.iso2.cliente.vista.VistaSeguimientoPeriodico;
 import es.uclm.esi.iso2.contratos.Rol;
@@ -28,6 +30,8 @@ public class NavegadorAplicacion {
     private static final String TARJETA_GESTION_AGENDAS = "gestion-agendas";
     private static final String TARJETA_GESTION_CITAS = "gestion-citas";
     private static final String TARJETA_GESTION_LISTAS_ESPERA = "gestion-listas-espera";
+    private static final String TARJETA_INFORMES_OPERATIVOS = "informes-operativos";
+    private static final String TARJETA_ESTADISTICAS_GLOBALES = "estadisticas-globales";
     private static final String TARJETA_CITAS_PACIENTE = "citas-paciente";
     private static final String TARJETA_NOTIFICACIONES_PACIENTE = "notificaciones-paciente";
     private static final String TARJETA_SEGUIMIENTOS_PACIENTE = "seguimientos-paciente";
@@ -42,6 +46,7 @@ public class NavegadorAplicacion {
     private static final String TARJETA_REALIZACION_PRUEBAS = "realizacion-pruebas";
     private static final String TARJETA_INFORMES_IMAGENES = "informes-imagenes";
     private static final String TARJETA_CONSULTA_SOLICITUDES_AGENDAS = "consulta-solicitudes-agendas";
+    private static final String TARJETA_ESTADISTICAS_MEDICO = "estadisticas-medico";
 
     private final CardLayout gestorTarjetas;
     private final JPanel panelPrincipal;
@@ -60,6 +65,10 @@ public class NavegadorAplicacion {
     private Runnable alSalirGestionCitas;
     private Runnable alSalirGestionListasEspera;
     private Runnable actualizarOpcionListasEspera;
+    private Runnable alSalirInformesOperativos;
+    private Runnable actualizarOpcionInformesOperativos;
+    private Runnable alSalirEstadisticasGlobales;
+    private Runnable actualizarOpcionEstadisticasGlobales;
     private Runnable alSalirCitasPaciente;
     private Runnable alSalirNotificacionesPaciente;
     private Runnable actualizarOpcionNotificaciones;
@@ -81,6 +90,8 @@ public class NavegadorAplicacion {
     private Runnable actualizarOpcionInformes;
     private Runnable alSalirConsulta;
     private Runnable actualizarOpcionConsulta;
+    private Runnable alSalirEstadisticasMedico;
+    private Runnable actualizarOpcionEstadisticasMedico;
 
     public NavegadorAplicacion(VistaInicioSesion vistaInicioSesion) {
         gestorTarjetas = new CardLayout();
@@ -477,6 +488,106 @@ public class NavegadorAplicacion {
         panelPrincipal.add(vista, TARJETA_GESTION_LISTAS_ESPERA);
     }
 
+    /** Registra en el EDT la pantalla CU16 y sus acciones de entrada y salida. */
+    public void registrarInformesOperativos(VistaInformesOperativos vista, BooleanSupplier disponible,
+            Runnable alEntrar, Runnable alSalir) {
+        if (alSalirInformesOperativos != null) {
+            throw new IllegalStateException("Los informes operativos ya están registrados");
+        }
+        Objects.requireNonNull(vista);
+        Objects.requireNonNull(disponible);
+        Objects.requireNonNull(alEntrar);
+        alSalirInformesOperativos = Objects.requireNonNull(alSalir);
+
+        String tarjetaAdministrativa = tarjetasPorRol.get(Rol.ADMINISTRATIVO);
+        BooleanSupplier entradaDisponible = () -> tarjetaAdministrativa.equals(tarjetaActual)
+                && disponible.getAsBoolean();
+        JButton informes = new JButton("Generar informes operativos");
+        informes.addActionListener(evento -> {
+            if (entradaDisponible.getAsBoolean()) {
+                mostrarTarjeta(TARJETA_INFORMES_OPERATIVOS);
+                alEntrar.run();
+            }
+        });
+        JPanel filaInformes = new JPanel();
+        filaInformes.setOpaque(false);
+        filaInformes.add(informes);
+        JPanel accionesConInformes = new JPanel(new BorderLayout());
+        accionesConInformes.setOpaque(false);
+        accionesConInformes.add(accionesAdministrativo, BorderLayout.NORTH);
+        accionesConInformes.add(filaInformes, BorderLayout.SOUTH);
+        areaAdministrativa.add(accionesConInformes, BorderLayout.SOUTH);
+        panelPrincipal.add(vista, TARJETA_INFORMES_OPERATIVOS);
+        actualizarOpcionInformesOperativos = () -> filaInformes.setVisible(entradaDisponible.getAsBoolean());
+        actualizarOpcionInformesOperativos.run();
+    }
+
+    public void volverDeInformesOperativos() {
+        if (TARJETA_INFORMES_OPERATIVOS.equals(tarjetaActual)) {
+            mostrarVistaSegunRol(Rol.ADMINISTRATIVO);
+        }
+    }
+
+    /** Registra en el EDT la pantalla CU21 y sus acciones de entrada y salida. */
+public void registrarEstadisticasGlobales(
+        VistaEstadisticasGlobales vista,
+        BooleanSupplier disponible,
+        Runnable alEntrar,
+        Runnable alSalir) {
+
+    if (alSalirEstadisticasGlobales != null) {
+        throw new IllegalStateException(
+                "Las estadísticas globales ya están registradas");
+    }
+
+    Objects.requireNonNull(vista);
+    Objects.requireNonNull(disponible);
+    Objects.requireNonNull(alEntrar);
+
+    alSalirEstadisticasGlobales =
+            Objects.requireNonNull(alSalir);
+
+    String tarjetaAdministrador =
+            tarjetasPorRol.get(Rol.ADMINISTRADOR);
+
+    BooleanSupplier entradaDisponible =
+            () -> tarjetaAdministrador.equals(tarjetaActual)
+                    && disponible.getAsBoolean();
+
+    JButton estadisticas =
+            new JButton("Estadísticas globales");
+
+    estadisticas.addActionListener(evento -> {
+
+        if (entradaDisponible.getAsBoolean()) {
+
+            mostrarTarjeta(TARJETA_ESTADISTICAS_GLOBALES);
+
+            alEntrar.run();
+        }
+    });
+
+    accionesAdministrador.add(estadisticas);
+
+    panelPrincipal.add(
+            vista,
+            TARJETA_ESTADISTICAS_GLOBALES);
+
+    actualizarOpcionEstadisticasGlobales =
+            () -> estadisticas.setVisible(
+                    entradaDisponible.getAsBoolean());
+
+    actualizarOpcionEstadisticasGlobales.run();
+}
+
+public void volverDeEstadisticasGlobales() {
+
+    if (TARJETA_ESTADISTICAS_GLOBALES.equals(tarjetaActual)) {
+
+        mostrarVistaSegunRol(Rol.ADMINISTRADOR);
+    }
+}
+
     /** Registra en el EDT la pantalla CU17 y sus acciones de entrada y salida. */
     public void registrarConfiguracionParametros(JPanel vista, BooleanSupplier accesoAdministrador,
             Runnable alEntrar, Runnable alSalir) {
@@ -645,6 +756,23 @@ public class NavegadorAplicacion {
         actualizarOpcionConsulta = registrarTarjetaMedica(TARJETA_CONSULTA_SOLICITUDES_AGENDAS,
                 "Consultar solicitudes y agendas", vista, accesoMedico, alEntrar, cerrarSesion);
         alSalirConsulta = alSalir;
+    }
+
+    /** Registra en el EDT la pantalla CU11 y sus acciones de entrada y salida. */
+    public void registrarEstadisticasMedico(JPanel vista, BooleanSupplier accesoMedico,
+            Runnable alEntrar, Runnable alSalir, Runnable cerrarSesion) {
+        if (alSalirEstadisticasMedico != null) {
+            throw new IllegalStateException("Las estadísticas médicas ya están registradas");
+        }
+        Objects.requireNonNull(alSalir);
+        actualizarOpcionEstadisticasMedico = registrarTarjetaMedica(
+                TARJETA_ESTADISTICAS_MEDICO,
+                "Consultar estadísticas",
+                vista,
+                accesoMedico,
+                alEntrar,
+                cerrarSesion);
+        alSalirEstadisticasMedico = alSalir;
     }
 
     private Runnable registrarTarjetaMedica(String nombreTarjeta, String etiqueta, JPanel vista,
@@ -834,6 +962,10 @@ public class NavegadorAplicacion {
                 && !TARJETA_CONSULTA_SOLICITUDES_AGENDAS.equals(nombreTarjeta)) {
             alSalirConsulta.run();
         }
+        if (TARJETA_ESTADISTICAS_MEDICO.equals(tarjetaActual)
+                && !TARJETA_ESTADISTICAS_MEDICO.equals(nombreTarjeta)) {
+            alSalirEstadisticasMedico.run();
+        }
         if (TARJETA_GESTION_PACIENTES.equals(tarjetaActual) && !TARJETA_GESTION_PACIENTES.equals(nombreTarjeta)) {
             alSalirGestionPacientes.run();
         }
@@ -847,6 +979,14 @@ public class NavegadorAplicacion {
         if (TARJETA_GESTION_LISTAS_ESPERA.equals(tarjetaActual)
                 && !TARJETA_GESTION_LISTAS_ESPERA.equals(nombreTarjeta)) {
             alSalirGestionListasEspera.run();
+        }
+        if (TARJETA_INFORMES_OPERATIVOS.equals(tarjetaActual)
+                && !TARJETA_INFORMES_OPERATIVOS.equals(nombreTarjeta)) {
+            alSalirInformesOperativos.run();
+        }
+        if (TARJETA_ESTADISTICAS_GLOBALES.equals(tarjetaActual)
+                && !TARJETA_ESTADISTICAS_GLOBALES.equals(nombreTarjeta)) {
+            alSalirEstadisticasGlobales.run();
         }
         if (TARJETA_CONFIGURACION_PARAMETROS.equals(tarjetaActual)
                 && !TARJETA_CONFIGURACION_PARAMETROS.equals(nombreTarjeta)) {
@@ -873,6 +1013,12 @@ public class NavegadorAplicacion {
         if (actualizarOpcionListasEspera != null) {
             actualizarOpcionListasEspera.run();
         }
+        if (actualizarOpcionInformesOperativos != null) {
+            actualizarOpcionInformesOperativos.run();
+        }
+        if (actualizarOpcionEstadisticasGlobales != null) {
+            actualizarOpcionEstadisticasGlobales.run();
+        }
         if (actualizarOpcionSeguimiento != null) {
             actualizarOpcionSeguimiento.run();
         }
@@ -884,6 +1030,9 @@ public class NavegadorAplicacion {
         }
         if (actualizarOpcionConsulta != null) {
             actualizarOpcionConsulta.run();
+        }
+        if (actualizarOpcionEstadisticasMedico != null) {
+            actualizarOpcionEstadisticasMedico.run();
         }
     }
 

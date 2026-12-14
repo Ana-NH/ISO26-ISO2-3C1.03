@@ -1,0 +1,179 @@
+' Reconstrucción retrospectiva de RF09 basada en requisitos, contrato, implementación y pruebas.
+
+@startuml CU09-AS1
+title CU09 · servidor · Clases de análisis BCE
+skinparam shadowing false
+footer RF09 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+hide empty members
+class "Médico" as A <<actor>>
+class "Acceso clínico" as B <<boundary>> {
+  Recibir solicitudes acreditadas
+}
+class "Gestión clínica" as C <<control>> {
+  Autorizar por relación
+  Validar y publicar
+}
+class "Prueba realizada" as E <<entity>> {
+  Solicitud y realización
+  Médicos vinculados
+}
+class "Archivo clínico" as F <<entity>> {
+  Informe único
+  Imágenes confirmadas
+}
+A --> B
+B --> C
+C --> E : verifica
+C --> F : consulta y publica
+E --> "0..1" I
+E --> "0..*" D
+class "Informe" as I <<entity>>
+class "Imagen DICOM" as D <<entity>>
+F o-- I
+F o-- D
+class "Origen sintético" as O <<boundary>>
+C --> O : resolver referencia
+@enduml
+
+@startuml CU09-AS2
+title CU09 · servidor · Pruebas accesibles
+skinparam shadowing false
+footer RF09 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Médico" as A
+boundary "Acceso clínico" as B
+control "Gestión clínica" as C
+entity "Prueba realizada" as E
+entity "Archivo clínico" as F
+A -> B : Consultar pruebas
+B -> C : Identidad de sesión
+alt Identidad no acreditada
+ C --> B : Acceso denegado
+else Médico admitido
+ loop Por realización
+  C -> E : Verificar cita, solicitud REALIZADA, DNI y tipo
+  alt Vínculo incoherente o médico ajeno
+   C -> C : Excluir
+  else Realizador, incluso si también solicitó
+   C -> C : Habilitar creación y lectura
+  else Solo solicitante
+   C -> C : Habilitar lectura
+  end
+ end
+ C -> F : Consultar disponibilidad para las pruebas visibles
+ C --> B : Lista autorizada, posiblemente vacía
+end
+B --> A : Resultado
+@enduml
+
+@startuml CU09-AS3
+title CU09 · servidor · Crear y consultar informe
+skinparam shadowing false
+footer RF09 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Médico" as A
+boundary "Acceso clínico" as B
+control "Gestión clínica" as C
+entity "Prueba realizada" as E
+entity "Archivo clínico" as F
+A -> B : Leer o crear para una prueba
+B -> C : Petición acreditada
+C -> E : Comprobar vínculo del médico
+alt Sin acceso o creación por mero solicitante
+ C --> B : Acceso denegado
+else Consulta autorizada
+ C -> F : Buscar informe
+ F --> C : Informe o ausencia
+ C --> B : Resultado opcional
+else Creación por realizador
+ C -> C : Normalizar hallazgos y conclusiones
+ alt Campo inválido
+  C --> B : Rechazar entrada
+ else Campos válidos
+  C -> F : Insertar condicionalmente con autor, ID y fecha
+  alt Nuevo o repetición equivalente del mismo autor
+   F --> C : Informe confirmado con identidad estable
+  else Contenido incompatible o fallo de escritura
+   F --> C : Conflicto o fallo sin publicación nueva
+  end
+  C --> B : Resultado de creación
+ end
+end
+B --> A : Respuesta
+@enduml
+
+@startuml CU09-AS4
+title CU09 · servidor · Incorporación de imagen
+skinparam shadowing false
+footer RF09 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Médico" as A
+boundary "Acceso clínico" as B
+control "Gestión clínica" as C
+entity "Prueba realizada" as E
+entity "Archivo clínico" as F
+boundary "Origen sintético" as O
+A -> B : Incorporar referencia
+B -> C : Prueba y referencia
+C -> E : Exigir realizador acreditado
+alt Acceso denegado o referencia inválida
+ C --> B : Rechazar
+else Entrada admitida
+ C -> F : Buscar referencia de la prueba
+ alt Ya confirmada
+  F --> C : Identificador previo
+ else Nueva
+  C -> O : Obtener contenido acotado fuera del bloqueo
+  O --> C : Bytes o fallo
+  C -> C : Validar perfil DICOM admitido
+ note right of C
+  dcm4che · Secondary Capture
+  Explicit VR Little Endian
+  MONOCHROME2, 8 bits sin signo
+  Un fotograma, 1..2048 por eje
+ end note
+  alt Origen fallido o formato no admitido
+   C -> C : No publicar
+  else Contenido válido
+   C -> E : Revalidar sesión y vínculo
+   opt Sigue autorizado
+    C -> F : Publicar metadatos y bytes atómicamente
+    F --> C : ID nuevo o equivalente, conflicto o fallo
+   end
+  end
+ end
+ C --> B : Identificador confirmado o error
+end
+B --> A : Resultado
+@enduml
+
+@startuml CU09-AS5
+title CU09 · servidor · Listado y recuperación de imágenes
+skinparam shadowing false
+footer RF09 · Modelo retrospectivo pendiente de revisión y aprobación por la responsable del CU
+autonumber
+actor "Médico" as A
+boundary "Acceso clínico" as B
+control "Gestión clínica" as C
+entity "Prueba realizada" as E
+entity "Archivo clínico" as F
+A -> B : Listar u obtener imagen
+B -> C : Prueba y, para obtener, imagen
+C -> E : Comprobar realizador o solicitante
+alt Sin vínculo válido
+ C --> B : Acceso denegado
+else Listado
+ C -> F : Buscar metadatos confirmados
+ F --> C : Colección, incluso vacía
+ C --> B : Metadatos
+else Obtención
+ C -> F : Resolver el par prueba e imagen
+ alt Correspondencia válida
+  F --> C : Copia del contenido almacenado y metadatos
+  C --> B : Imagen sin recurrir al origen
+ else Ausente o ajena
+  C --> B : Acceso denegado
+ end
+end
+B --> A : Resultado
+@enduml

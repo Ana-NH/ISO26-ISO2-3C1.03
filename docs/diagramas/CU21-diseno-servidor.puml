@@ -1,0 +1,197 @@
+@startuml CU21_Diseno_Servidor
+
+title CU21 / RF21 - Diseño del servidor
+
+legend
+  <<nuevo>> Elemento implementado para CU21
+  <<modificado>> Elemento existente ampliado para CU21
+  <<existente>> Elemento reutilizado del sistema
+endlegend
+
+package "es.uclm.esi.iso2.contratos" {
+
+    interface GestionEstadisticasGlobales <<nuevo>> {
+        +generarEstadisticas(): EstadisticasGlobalesDto
+    }
+
+    class EstadisticasGlobalesDto <<nuevo>> {
+        +totalSolicitudes: long
+        +solicitudesPendientes: long
+        +solicitudesCitadas: long
+        +solicitudesRealizadas: long
+        +totalCitas: long
+        +citasCanceladas: long
+        +totalPruebasRealizadas: long
+        +huecosDisponibles: long
+        +huecosOcupados: long
+        +huecosBloqueados: long
+        +porcentajeOcupacion: double
+        +tasaCancelacion: double
+        +solicitudesPorPrioridad: Map
+        +pruebasPorTipo: Map
+    }
+
+    enum PermisoFuncional <<modificado>> {
+        CU21_GENERAR_ESTADISTICAS_GLOBALES
+    }
+
+    enum Rol <<existente>> {
+        ADMINISTRADOR
+    }
+}
+
+package "es.uclm.esi.iso2.controlador" {
+
+    class GestionEstadisticasGlobalesAdaptador <<nuevo>> {
+        -consultaProtegida: Supplier
+        +generarEstadisticas(): EstadisticasGlobalesDto
+    }
+}
+
+package "es.uclm.esi.iso2.servicio" {
+
+    class ServicioEstadisticasGlobales <<nuevo>> {
+        -operaciones: OperacionesCitas
+        -realizaciones: RepositorioPruebasRealizadas
+        +generarEstadisticas(): EstadisticasGlobalesDto
+        -contarSolicitudes(): long
+        -contarHuecos(): long
+        -calcularPorcentaje(): double
+        -resolverTipoPrueba(): String
+    }
+
+    class OperacionesCitas <<existente>>
+    class ServicioInformesOperativos <<existente>>
+    class ComposicionSeguridad <<modificado>>
+    class ServicioSesiones <<existente>>
+    class DespachoProtegido <<existente>>
+    class PoliticaAutorizacion <<modificado>>
+    class PerfilPermisosRol <<existente>>
+
+    enum RutaProtegida <<modificado>> {
+        GENERAR_ESTADISTICAS_GLOBALES
+    }
+}
+
+package "es.uclm.esi.iso2.persistencia" {
+
+    class RepositorioAgendasMedicos <<existente>>
+    class RepositorioCitas <<existente>>
+    class RepositorioSolicitudesEnMemoria <<existente>>
+    class RepositorioPruebasRealizadas <<existente>>
+}
+
+package "es.uclm.esi.iso2.configuracion" {
+
+    class ComposicionCitasAdministrativas <<modificado>>
+    class ConEstadisticasGlobales <<nuevo>>
+}
+
+GestionEstadisticasGlobales ..> EstadisticasGlobalesDto : salida
+
+GestionEstadisticasGlobalesAdaptador ..|> GestionEstadisticasGlobales
+
+GestionEstadisticasGlobalesAdaptador ..> EstadisticasGlobalesDto
+
+GestionEstadisticasGlobalesAdaptador ..> DespachoProtegido : consulta protegida
+
+DespachoProtegido ..> ServicioEstadisticasGlobales : delegacion tras admision
+
+ServicioEstadisticasGlobales ..> EstadisticasGlobalesDto : genera
+
+ServicioEstadisticasGlobales --> OperacionesCitas
+
+ServicioEstadisticasGlobales --> RepositorioPruebasRealizadas
+
+OperacionesCitas --> RepositorioAgendasMedicos
+
+OperacionesCitas --> RepositorioCitas
+
+OperacionesCitas --> RepositorioSolicitudesEnMemoria
+
+OperacionesCitas ..> RepositorioPruebasRealizadas : lectura coordinada
+
+ComposicionCitasAdministrativas +-- ConEstadisticasGlobales
+
+ComposicionCitasAdministrativas ..> OperacionesCitas : flujo compartido
+
+ComposicionCitasAdministrativas ..> ServicioEstadisticasGlobales : crea
+
+ComposicionCitasAdministrativas ..> ServicioInformesOperativos : reutiliza montaje CU16
+
+ComposicionCitasAdministrativas ..> ComposicionSeguridad : ensamblaje
+
+ConEstadisticasGlobales --> ComposicionSeguridad
+
+ConEstadisticasGlobales ..> GestionEstadisticasGlobales : expone contrato
+
+ComposicionSeguridad ..> GestionEstadisticasGlobalesAdaptador : crea
+
+ComposicionSeguridad ..> DespachoProtegido : vincula operacion
+
+ComposicionSeguridad ..> ServicioSesiones : autoridad compartida
+
+DespachoProtegido ..> RutaProtegida
+
+DespachoProtegido ..> ServicioSesiones : comprueba admision
+
+ServicioSesiones ..> PoliticaAutorizacion
+
+PoliticaAutorizacion ..> RutaProtegida
+
+PoliticaAutorizacion ..> PerfilPermisosRol
+
+RutaProtegida ..> Rol
+
+RutaProtegida ..> PermisoFuncional
+
+PerfilPermisosRol ..> PermisoFuncional
+
+note right of GestionEstadisticasGlobales
+    Contrato compartido entre cliente y servidor.
+    Devuelve exclusivamente datos agregados.
+    No requiere parametros de entrada.
+end note
+
+note bottom of ServicioEstadisticasGlobales
+    Calcula estadisticas globales de:
+    - Solicitudes y prioridades.
+    - Citas y cancelaciones.
+    - Pruebas realizadas por tipo.
+    - Disponibilidad y ocupacion de agendas.
+
+    Ocupacion:
+    ocupados / (disponibles + ocupados) * 100
+
+    Tasa de cancelacion:
+    canceladas / total de citas * 100
+
+    Si el denominador es cero,
+    el porcentaje devuelto es 0.
+end note
+
+note bottom of OperacionesCitas
+    Reutiliza los repositorios del flujo existente.
+    Lectura coordinada de agendas, solicitudes,
+    citas y pruebas realizadas.
+end note
+
+note right of RutaProtegida
+    Rol requerido: ADMINISTRADOR.
+
+    Permiso requerido:
+    CU21_GENERAR_ESTADISTICAS_GLOBALES.
+
+    Se comprueba la sesion y el permiso
+    antes de consultar los datos.
+end note
+
+note bottom of ComposicionSeguridad
+    Conserva los montajes anteriores.
+    CU21 se habilita mediante su
+    composicion especifica.
+    Las sesiones invalidas o cerradas
+    no pueden consultar estadisticas.
+end note
+
+@enduml

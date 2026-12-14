@@ -1,0 +1,149 @@
+' RF06 · Reconstrucción retrospectiva del 14/12/2026 sobre 9a78501.
+' Fuentes: DECISIONS.md, contratos, código y catálogos de pruebas de CU06.
+
+@startuml CU06-SS1
+title CU06 · Servidor · Identidad inyectada y variante ligada a sesión
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+participant "Composición / consumidor" as M
+participant "ConInformesImagenes" as C
+participant "SolicitudPruebaDiagnosticaAdaptador" as A
+participant IdentidadMedico as I
+participant ServicioSesiones as S
+participant DirectorioMedicoCu09 as D
+alt Montaje base
+  M -> A : crear(servicio, identidadMedico inyectada)
+else Montaje ConInformesImagenes
+  M -> C : solicitudes(referencia)
+  C -> A : crear(servicio, función de identidad)
+end
+M -> A : solicitarPruebaDiagnostica(datos)
+alt DTO nulo
+  A --> M : IllegalArgumentException
+else DTO presente
+  A -> I : obtenerIdMedicoAutenticado()
+  opt Función ligada a referencia
+    I -> S : admitirMedico(referencia)
+    opt Sesión admitida
+      I -> D : resolverIdMedicoAutorizado(dni)
+    end
+  end
+  alt Ausente o en blanco
+    A --> M : IllegalStateException
+  else La identidad arroja una excepción
+    A --> M : propaga la excepción
+  else Identificador profesional disponible
+    ref over A : SS2 · Adaptación y registro
+  end
+end
+@enduml
+
+@startuml CU06-SS2
+title CU06 · Servidor · Validación, registro y respuesta
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+participant "Consumidor de SolicitudPruebaDiagnostica" as M
+participant SolicitudPruebaDiagnosticaAdaptador as A
+participant ServicioSolicitudesMedico as S
+participant RepositorioSolicitudesEnMemoria as R
+participant RepositorioPacientes as P
+participant "Predicado de catálogo" as K
+participant SolicitudPrueba as E
+note over M,A : Continuación de solicitarPruebaDiagnostica(datos) tras comprobar DTO e identidad en SS1
+A -> A : convertir prioridad por nombre si está presente
+A -> S : solicitarPruebaDiagnostica(dni, medico, tipo, indicacion, justificacion, prioridad)
+S -> S : validarDatosSolicitud(...)
+break Campos nulos o en blanco, o prioridad nula
+  S --> A : IllegalArgumentException
+  A --> M : propaga IllegalArgumentException
+end
+group Consultas y escritura protegidas por el tratamiento de excepciones del servicio
+  S -> R : existePaciente(dni)
+  R -> P : existePorDni(dni)
+  break Paciente inexistente
+    S --> A : IllegalArgumentException
+    A --> M : propaga IllegalArgumentException
+  end
+  S -> R : existeTipoPrueba(tipo)
+  R -> K : test(tipo)
+  break Tipo inexistente
+    S --> A : IllegalArgumentException
+    A --> M : propaga IllegalArgumentException
+  end
+  loop Generar y comprobar, repetir si el identificador ya existe
+    S -> S : generar SOL- + UUID
+    S -> R : existeSolicitud(id)
+  end
+  create E
+  S -> E : new SolicitudPrueba(...)
+  S -> R : guardar(solicitud)
+  note right of R : Rechaza ID inválido o repetido.\nGuarda y devuelve copias.
+  note over S,R
+    Un fallo durante una consulta, la construcción o la escritura
+    interrumpe el flujo en ese punto y pasa al tratamiento inferior.
+  end note
+end
+alt Registro correcto
+  R --> S : solicitud guardada
+  S --> A : SolicitudPrueba
+  A -> A : new SolicitudPruebaDto(idSolicitud, estado)
+  A --> M : SolicitudPruebaDto
+else IllegalArgumentException
+  S --> A : propaga el rechazo
+  A --> M : propaga IllegalArgumentException
+else guardar devuelve null, u otra RuntimeException en el grupo
+  S --> A : IllegalStateException con causa\n«No fue posible registrar la solicitud de prueba.»
+  A --> M : propaga IllegalStateException
+end
+note over E : Estado inicial PENDIENTE_CITACION
+@enduml
+
+@startuml CU06-SS3
+title CU06 · Servidor · Consulta interna reutilizada por CU08
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+participant ConsultaSolicitudesAgendasAdaptador as A
+participant ServicioConsultaSolicitudesAgendas as C
+participant ServicioSolicitudesMedico as S
+participant RepositorioSolicitudesEnMemoria as R
+note over A,C : CU08 resuelve la identidad antes de entrar al try del adaptador
+A -> C : consultarSolicitudes(idMedico)
+break Identificador inválido en la validación previa de CU08
+  C --> A : IllegalArgumentException\nfuera del try del servicio CU08
+  A -> A : envuelve en IllegalStateException
+end
+group Consulta interna de CU06
+C -> S : consultarSolicitudesPorMedico(idMedico)
+S -> S : validarObligatorio(idMedico, ...)
+alt Identificador inválido
+  S --> C : IllegalArgumentException
+else Identificador válido
+  S -> R : consultarPorMedico(idMedico)
+  alt Lista disponible
+    R --> S : copias filtradas, o lista vacía
+    S --> C : List<SolicitudPrueba>
+  else IllegalArgumentException
+    S --> C : propaga el rechazo
+  else Lista nula u otro fallo RuntimeException
+    S --> C : IllegalStateException con causa
+  end
+end
+end
+group Tratamiento posterior de CU08
+alt Lista recibida
+  C -> C : List.copyOf(resultado)
+  C --> A : List<SolicitudPrueba>
+  A -> A : convertir cada solicitud a DTO
+else RuntimeException recibida dentro del try de CU08\no fallo en List.copyOf
+  C --> A : IllegalStateException con causa
+  A -> A : envuelve en IllegalStateException
+end
+end
+note over C,S
+  Esta consulta pertenece a la interfaz interna.
+  El contrato cliente CU06 expone solamente el alta.
+end note
+@enduml

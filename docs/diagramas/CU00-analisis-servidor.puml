@@ -1,0 +1,89 @@
+@startuml CU00-AS1
+title RF00 · AS1 · Análisis BCE del servidor
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+footer CU00 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación humana
+top to bottom direction
+class "Cliente" as CLI <<actor>>
+class "Acceso al sistema" as Entrada <<boundary>> {
+  Recibir la solicitud
+  Devolver el resultado
+}
+class "Validación de acceso" as Control <<control>> {
+  Comprobar presencia de los datos
+  Distinguir rechazo de entrada inválida
+}
+class "Enlace con SSO" as Enlace <<boundary>> {
+  Consultar al proveedor
+  Transmitir su respuesta
+}
+class "Rol reconocido" as Rol <<entity>> {
+  Perfil devuelto por el SSO
+}
+class "SSO corporativo" as SSO <<actor>>
+CLI --> Entrada
+Entrada --> Control
+Control --> Enlace
+Enlace --> SSO
+Control ..> Rol : comunica si hay coincidencia
+note bottom of Rol
+  Valor conceptual, sin persistencia.
+  No se crea una cuenta ni una sesión remota.
+end note
+@enduml
+
+@startuml CU00-AS2
+title RF00 · AS2 · Validación y respuesta del SSO
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+footer CU00 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación humana
+actor Cliente
+boundary "Acceso al sistema" as B
+control "Validación de acceso" as C
+boundary "Enlace con SSO" as E
+actor "SSO corporativo" as S
+Cliente -> B : Solicitar acceso con DNI y contraseña
+B -> C : Evaluar solicitud
+alt Falta algún dato o solo contiene espacios
+  C --> B : Entrada inválida
+  B --> Cliente : Solicitar corrección
+else Ambos datos presentes
+  C -> E : Consultar las credenciales sin alterarlas
+  E -> S : Comprobar identidad
+  alt Coincidencia
+    S --> E : Rol reconocido
+    E --> C : Perfil
+    C --> B : Acceso autenticado con rol
+    B --> Cliente : Rol para seleccionar el área
+  else No hay coincidencia
+    S --> E : Credenciales no reconocidas
+    E --> C : Rechazo
+    C --> B : Sin rol
+    B --> Cliente : Acceso rechazado
+  end
+end
+@enduml
+
+@startuml CU00-AS3
+title RF00 · AS3 · Fallo técnico del proveedor
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+footer CU00 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación humana
+actor Cliente
+boundary "Acceso al sistema" as B
+control "Validación de acceso" as C
+boundary "Enlace con SSO" as E
+actor "SSO corporativo" as S
+Cliente -> B : Solicitar acceso
+B -> C : Evaluar datos presentes
+C -> E : Consultar identidad
+E -> S : Verificar credenciales
+S --> E : Fallo técnico
+E --> C : Trasladar fallo
+C --> B : No se obtuvo un resultado de autenticación
+B --> Cliente : Fallo de la operación
+note over Cliente, S
+  Escenario deducido de la delegación y del manejo del cliente.
+  CPC22 simula el fallo en la interfaz, no en un SSO real.
+end note
+@enduml
