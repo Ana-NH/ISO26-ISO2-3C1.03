@@ -4,6 +4,7 @@ caption Construcción, iteración 5 | v0.5.0 | Issues #135 y #139
 
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
+scale max 4000 width
 
 ' Guía práctica de casos de uso, apartado 3.2. Referencia: CU00-diseno-servidor.puml.
 ' DECISIONS.md: D-007, D-0011, D-0012 y D-0013.

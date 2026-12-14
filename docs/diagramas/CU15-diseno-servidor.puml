@@ -114,9 +114,9 @@ note right of ServicioListasEspera
 end note
 
 note right of ServicioSesiones
-    Reutilizar sesiones de CU01.
-    Ampliacion propuesta para
-    verificar el rol ADMINISTRATIVO.
+    Reutiliza el servicio común de CU00.
+    Comprueba vigencia y rol ADMINISTRATIVO
+    en cada operación de CU15.
 end note
 
 legend bottom
@@ -184,4 +184,54 @@ else Sesion no autorizada
     Adaptador --> Cliente : SecurityException
 end
 
+@enduml
+
+' Ampliación retrospectiva con asistencia de IA a partir de la implementación de la PR #97.
+' Responsable del caso de uso: Adriana Rodríguez Delgado. Revisión y aprobación humana pendientes.
+@startuml CU15-DS-cambio-prioridad
+title CU15 - Diseño del servidor · Cambiar prioridad
+skinparam shadowing false
+autonumber
+
+actor "Aplicación cliente" as Cliente
+participant GestionListasEsperaAdaptador as Adaptador
+participant ServicioSesiones as Sesiones
+participant ServicioListasEspera as Servicio
+participant RepositorioSolicitudes as Repositorio
+participant SolicitudPrueba as Solicitud
+
+Cliente -> Adaptador : cambiarPrioridad(idSolicitud, prioridadDto)
+Adaptador -> Sesiones : admitirAdministrativo(referenciaSesion)
+Sesiones --> Adaptador : admisión
+alt Sesión no admitida
+  Adaptador --> Cliente : SecurityException
+else Sesión administrativa vigente
+  Adaptador -> Adaptador : Convertir PrioridadDto a Prioridad si está presente
+  Adaptador -> Servicio : cambiarPrioridad(idSolicitud, prioridad)
+  alt Identificador nulo o en blanco, o prioridad nula
+    Servicio --> Adaptador : IllegalArgumentException
+  else Datos válidos
+    critical synchronized (repositorio)
+      Servicio -> Repositorio : buscarPorId(idSolicitud)
+      alt Fallo del repositorio al buscar
+        Repositorio --> Servicio : Excepción de infraestructura
+      else Búsqueda completada
+        Repositorio --> Servicio : Solicitud o null
+        opt Existe la solicitud
+          Servicio -> Solicitud : getEstado()
+          Solicitud --> Servicio : Estado actual
+        end
+        alt Solicitud inexistente o con estado distinto de PENDIENTE_CITACION
+          Servicio -> Servicio : Generar IllegalArgumentException
+        else Solicitud pendiente
+          Servicio -> Solicitud : cambiarPrioridad(prioridad)
+          Servicio -> Repositorio : actualizar(solicitud)
+          Repositorio --> Servicio : Escritura completada o excepción
+        end
+      end
+    end
+    Servicio --> Adaptador : Fin del cambio o excepción
+  end
+  Adaptador --> Cliente : Retorno void o excepción
+end
 @enduml
