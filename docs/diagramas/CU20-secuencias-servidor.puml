@@ -1,0 +1,168 @@
+@startuml CU20-SS1
+title CU20 · servidor · Registrar integración
+skinparam shadowing false
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+
+actor Cliente
+participant GestionIntegracionesAdaptador as Adaptador
+participant ServicioIntegracionHospitalaria as Servicio
+entity ConfiguracionIntegracion as Configuracion
+
+Cliente -> Adaptador : registrarIntegracion(rolActor, configuracionDto)
+Adaptador -> Servicio : consultarIntegraciones(rolActor)
+Servicio -> Servicio : validarAdministrador(rolActor)
+alt Rol ausente o distinto de ADMINISTRADOR
+  Servicio --> Adaptador : SecurityException
+  Adaptador --> Cliente : Propaga SecurityException
+else ADMINISTRADOR
+  Servicio --> Adaptador : Instantánea de configuraciones
+  note right of Adaptador
+    Esta consulta antepone la autorización
+    a la conversión del DTO.
+  end note
+  Adaptador -> Adaptador : aModelo(configuracionDto)
+  alt DTO nulo
+    Adaptador --> Cliente : NullPointerException
+  else DTO presente
+    Adaptador -> Configuracion : new ConfiguracionIntegracion(idIntegracion, tipoSistema, estandar, endpointUrl)
+    alt Identificador nulo o en blanco
+      Configuracion --> Adaptador : IllegalArgumentException
+      Adaptador --> Cliente : Propaga IllegalArgumentException
+    else Tipo o estándar nulo
+      Configuracion --> Adaptador : NullPointerException
+      Adaptador --> Cliente : Propaga NullPointerException
+    else Endpoint nulo o en blanco
+      Configuracion --> Adaptador : IllegalArgumentException
+      Adaptador --> Cliente : Propaga IllegalArgumentException
+    else Configuración válida
+      Configuracion --> Adaptador : Configuración inicial PENDIENTE
+      Adaptador -> Servicio : registrarIntegracion(rolActor, config)
+      Servicio -> Servicio : validarAdministrador(rolActor)
+      alt Identificador duplicado
+        Servicio --> Adaptador : IllegalArgumentException
+        Adaptador --> Cliente : Propaga IllegalArgumentException
+      else Identificador nuevo
+        Servicio -> Servicio : copiar(config)
+        Servicio -> Configuracion : setEstado(PENDIENTE) sobre la copia registrada
+        Servicio -> Servicio : Guardar la copia en memoria
+        Servicio -> Servicio : copiar(registrada)
+        Servicio --> Adaptador : Copia defensiva de la integración registrada
+        Adaptador -> Adaptador : aDto(configuración registrada)
+        Adaptador --> Cliente : IntegracionDto en PENDIENTE
+      end
+    end
+  end
+end
+@enduml
+
+@startuml CU20-SS2
+title CU20 · servidor · Consultar integraciones
+skinparam shadowing false
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+
+actor Cliente
+participant GestionIntegracionesAdaptador as Adaptador
+participant ServicioIntegracionHospitalaria as Servicio
+
+Cliente -> Adaptador : consultarIntegraciones(rolActor)
+Adaptador -> Servicio : consultarIntegraciones(rolActor)
+Servicio -> Servicio : validarAdministrador(rolActor)
+alt Rol ausente o distinto de ADMINISTRADOR
+  Servicio --> Adaptador : SecurityException
+  Adaptador --> Cliente : Propaga SecurityException
+else ADMINISTRADOR
+  loop Por cada configuración registrada
+    Servicio -> Servicio : copiar(config)
+  end
+  Servicio --> Adaptador : Lista inmutable de copias, posiblemente vacía
+  Adaptador -> Adaptador : aDto(config) por cada configuración
+  Adaptador --> Cliente : List<IntegracionDto> inmutable
+end
+@enduml
+
+@startuml CU20-SS3
+title CU20 · servidor · Activar y verificar
+skinparam shadowing false
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+
+actor Cliente
+participant GestionIntegracionesAdaptador as Adaptador
+participant ServicioIntegracionHospitalaria as Servicio
+entity ConfiguracionIntegracion as Configuracion
+participant IntegracionHospitalaria as Externa <<interface>>
+
+note over Externa
+  Puerto externo inyectado en el servicio.
+  En pruebas y demo responde IntegracionHospitalariaDoble.
+end note
+
+Cliente -> Adaptador : activarYVerificar(rolActor, idIntegracion)
+Adaptador -> Servicio : activarYVerificar(rolActor, idIntegracion)
+Servicio -> Servicio : validarAdministrador(rolActor)
+alt Rol ausente o distinto de ADMINISTRADOR
+  Servicio --> Adaptador : SecurityException
+  Adaptador --> Cliente : Propaga SecurityException
+else ADMINISTRADOR
+  Servicio -> Servicio : buscarConfiguracion(idIntegracion)
+  alt Identificador nulo, en blanco o inexistente
+    Servicio --> Adaptador : IllegalArgumentException
+    Adaptador --> Cliente : Propaga IllegalArgumentException
+  else Configuración encontrada
+    critical Bloque sincronizado sobre la configuración
+      Servicio -> Servicio : copiar(config)
+      Servicio -> Externa : verificarConexion(copia)
+      Externa --> Servicio : ResultadoIntegracion, null o excepción
+      opt Resultado externo válido
+        alt resultado.isExito()
+          Servicio -> Configuracion : setEstado(ACTIVA)
+        else Verificación fallida
+          Servicio -> Configuracion : setEstado(ERROR_CONEXION)
+        end
+        Servicio -> Servicio : Crear ResultadoIntegracion con éxito, estado calculado y mensaje
+      end
+    end
+    alt Resultado externo válido
+      Servicio --> Adaptador : ResultadoIntegracion
+      Adaptador -> Adaptador : aDto(resultado)
+      Adaptador --> Cliente : ResultadoIntegracionDto
+    else Resultado externo nulo o excepción
+      Servicio --> Adaptador : NullPointerException si null, o excepción propagada
+      Adaptador --> Cliente : Propaga excepción
+    end
+  end
+end
+@enduml
+
+@startuml CU20-SS4
+title CU20 · servidor · Deshabilitar integración
+skinparam shadowing false
+footer RF20 · Reconstrucción retrospectiva · Pendiente de revisión y aprobación por la responsable del CU20
+
+actor Cliente
+participant GestionIntegracionesAdaptador as Adaptador
+participant ServicioIntegracionHospitalaria as Servicio
+entity ConfiguracionIntegracion as Configuracion
+
+Cliente -> Adaptador : deshabilitarIntegracion(rolActor, idIntegracion)
+Adaptador -> Servicio : deshabilitarIntegracion(rolActor, idIntegracion)
+Servicio -> Servicio : validarAdministrador(rolActor)
+alt Rol ausente o distinto de ADMINISTRADOR
+  Servicio --> Adaptador : SecurityException
+  Adaptador --> Cliente : Propaga SecurityException
+else ADMINISTRADOR
+  Servicio -> Servicio : buscarConfiguracion(idIntegracion)
+  alt Identificador nulo, en blanco o inexistente
+    Servicio --> Adaptador : IllegalArgumentException
+    Adaptador --> Cliente : Propaga IllegalArgumentException
+  else Configuración encontrada
+    group Bloque sincronizado sobre la configuración
+      Servicio -> Configuracion : setEstado(DESHABILITADA)
+      Servicio -> Configuracion : getEstado()
+      Configuracion --> Servicio : DESHABILITADA
+    end
+    Servicio --> Adaptador : EstadoIntegracion.DESHABILITADA
+    Adaptador -> Adaptador : aDto(estado)
+    Adaptador --> Cliente : EstadoIntegracionDto.DESHABILITADA
+  end
+end
+@enduml
