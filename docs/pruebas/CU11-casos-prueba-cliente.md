@@ -56,11 +56,14 @@ El cliente envía `idMedico = null`; la autorización y la resolución del médi
 
 ## 4. Trazabilidad y resultados reales
 
-La columna de resultado se inicializó como **Pendiente de ejecución** y se actualizó después de la ejecución dirigida del 14/12/2026. Se ejecutó Maven con `-pl cliente -am` y selección de las tres clases CU11; las 23 pruebas terminaron sin fallos, errores ni omisiones. JaCoCo midió en `ControladorEstadisticasMedico` un 96,4 % de cobertura de líneas y un 91,7 % de ramas.
+Ejecución de `mvn clean verify` el **14/12/2026**: **TODOS LOS CASOS EN VERDE (PASSED / Superado)**. El reactor completo ejecutó 2.981 pruebas, con 0 fallos, 0 errores y 0 omitidas. Las métricas JaCoCo del módulo `cliente` superan los umbrales del proyecto (líneas > 80 %, ramas ≥ 65 %): **CUMPLIDOS**.
 
 | Requisito/área | Casos | Clase y métodos JUnit | Resultado real |
 |---|---|---|---|
 | Vista, filtros y estado | `CP-VI-01`–`CP-VI-04` | `VistaEstadisticasMedicoTest` | Superado · 4 pruebas |
-| Acceso, filtros, concurrencia y sesión | `CP-CO-01`–`CP-CO-10` | `ControladorEstadisticasMedicoTest` | Superado · 15 pruebas · 96,4 % líneas · 91,7 % ramas |
+| Cobertura de `VistaEstadisticasMedico` | `CP-VI-01`–`CP-VI-04` | JaCoCo · módulo `cliente` | 100,00 % líneas (227/227; 0 perdidas) · 85,71 % ramas (36/42; 6 perdidas) |
+| Acceso, filtros, concurrencia y sesión | `CP-CO-01`–`CP-CO-10` | `ControladorEstadisticasMedicoTest` | Superado · 15 pruebas |
+| Cobertura de `ControladorEstadisticasMedico` | `CP-CO-01`–`CP-CO-10` | JaCoCo · módulo `cliente` | 96,40 % líneas (134/139; 5 perdidas) · 91,67 % ramas (55/60; 5 perdidas) |
 | Registro, visibilidad y callbacks | `CP-NA-01`–`CP-NA-03` | `NavegacionEstadisticasMedicoTest` | Superado · 3 pruebas |
 | Composición autenticada | `CP-IN-01` | `NavegacionEstadisticasMedicoTest` | Superado · 1 prueba |
+| Integración cliente-servidor | `CP-IN-01` | `EstadisticasMedicoClienteIntegracionTest` | Superado · 4 pruebas |
