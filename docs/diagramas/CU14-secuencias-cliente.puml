@@ -1,0 +1,341 @@
+@startuml CU14-DC1
+title CU14 · cliente · Activación y desactivación
+skinparam shadowing false
+autonumber
+
+actor Administrativo as A
+participant NavegadorAplicacion as N
+participant ControladorGestionAgendas as C
+participant VistaGestionAgendas as V
+participant EstadoGestionAgendas as E
+participant "Proveedor de sesión" as S
+
+A -> N : Acceder a gestión de agendas
+N -> C : activar()
+C -> C : Incrementar contexto
+C -> S : get()
+S --> C : Optional<SesionUsuario>
+C -> C : Comprobar rol ADMINISTRATIVO
+C -> E : limpiar()
+C -> V : limpiarFormulario()
+C -> C : actualizarControles()
+
+alt Sesión administrativa válida
+    C -> V : establecerCargando(ocupado)
+else Sesión no válida
+    C -> V : establecerCargando(true)
+    C -> V : mostrarMensajeError(ERROR_ACCESO)
+end
+
+A -> N : Abandonar pantalla
+N -> C : desactivar()
+C -> C : Incrementar contexto e invalidar sesión
+C -> E : limpiar()
+C -> V : limpiarFormulario()
+C -> V : establecerCargando(true)
+
+@enduml
+
+
+@startuml CU14-DC2
+title CU14 · cliente · Consultar agenda diaria
+skinparam shadowing false
+autonumber
+
+actor Administrativo as A
+participant VistaGestionAgendas as V
+participant ControladorGestionAgendas as C
+participant EstadoGestionAgendas as E
+participant SwingWorker as W
+participant GestionAgendas as G
+participant GestionAgendasAdaptador as S
+
+A -> V : Introducir médico y fecha
+A -> V : Pulsar Consultar
+V -> C : consultarAgenda()
+C -> C : puedeActuar()
+
+alt Sesión no válida
+    C -> C : desactivar()
+    C -> V : mostrarMensajeError(ERROR_ACCESO)
+else Operación pendiente
+    C -> C : No ejecutar consulta
+else Operación permitida
+    C -> E : limpiar()
+    C -> V : mostrarHuecos(lista vacía)
+    C -> V : getIdMedico()
+    C -> V : getFecha()
+    C -> C : Validar médico y convertir fecha
+
+    alt Datos incorrectos
+        C -> V : mostrarMensajeError(mensaje)
+    else Datos correctos
+        C -> C : ejecutar(...)
+        C -> V : mostrarMensajeExito("Operación en curso...")
+        C -> V : establecerCargando(true)
+        C -> W : execute()
+
+        W -> G : consultarAgendaDiaria(idMedico, fecha)
+        G -> S : consultarAgendaDiaria(idMedico, fecha)
+        S --> G : List<HuecoAgendaDto> o excepción
+        G --> W : Resultado o excepción
+        W -> C : done()
+        C -> W : get()
+        C -> C : finalizarOperacion()
+
+        alt Contexto anterior
+            C -> C : Descartar resultado
+        else Sesión no vigente
+            C -> C : No aplicar resultado
+        else Consulta correcta
+            C -> E : actualizarAgenda(idMedico, fecha, huecos)
+            C -> V : mostrarHuecos(huecos)
+            C -> V : mostrarMensajeExito(mensaje)
+        else Consulta rechazada
+            C -> V : mostrarMensajeError(rechazo)
+        else Fallo técnico
+            C -> V : mostrarMensajeError(ERROR_CONSULTA)
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU14-DC3
+title CU14 · cliente · Habilitar hueco
+skinparam shadowing false
+autonumber
+
+actor Administrativo as A
+participant VistaGestionAgendas as V
+participant ControladorGestionAgendas as C
+participant SwingWorker as W
+participant GestionAgendas as G
+participant GestionAgendasAdaptador as S
+
+A -> V : Introducir médico, fecha y horas
+A -> V : Pulsar Habilitar
+V -> C : habilitarHueco()
+C -> C : puedeActuar()
+
+alt Sesión no válida
+    C -> C : desactivar()
+    C -> V : mostrarMensajeError(ERROR_ACCESO)
+else Operación pendiente
+    C -> C : No ejecutar operación
+else Operación permitida
+    C -> V : getIdMedico()
+    C -> V : getFecha()
+    C -> V : getHoraInicio()
+    C -> V : getHoraFin()
+    C -> C : Validar y convertir entradas
+
+    alt Datos incorrectos
+        C -> V : mostrarMensajeError(mensaje)
+    else Datos correctos
+        C -> C : ejecutar(...)
+        C -> V : establecerCargando(true)
+        C -> W : execute()
+        W -> G : habilitarHuecoAgenda(médico, fecha, inicio, fin)
+        G -> S : habilitarHuecoAgenda(médico, fecha, inicio, fin)
+        S --> G : HuecoAgendaDto o excepción
+        G --> W : Resultado o excepción
+        W -> C : done()
+        C -> W : get()
+        C -> C : finalizarOperacion()
+
+        alt Contexto anterior
+            C -> C : Descartar resultado
+        else Sesión no vigente
+            C -> C : No aplicar resultado
+        else Habilitación correcta
+            C -> C : refrescarAgenda(idMedico, fecha, mensaje)
+            ref over C,S
+                CU14-DC6 · Actualización posterior de agenda
+            end ref
+        else IllegalArgumentException
+            C -> V : mostrarMensajeError(rechazo)
+        else Fallo técnico
+            C -> V : mostrarMensajeError(ERROR_ESCRITURA)
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU14-DC4
+title CU14 · cliente · Bloquear hueco
+skinparam shadowing false
+autonumber
+
+actor Administrativo as A
+participant VistaGestionAgendas as V
+participant ControladorGestionAgendas as C
+participant EstadoGestionAgendas as E
+participant SwingWorker as W
+participant GestionAgendas as G
+participant GestionAgendasAdaptador as S
+
+A -> V : Seleccionar hueco e introducir motivo
+A -> V : Pulsar Bloquear
+V -> C : bloquearHueco()
+C -> C : puedeActuar()
+
+alt Sesión no válida
+    C -> C : desactivar()
+    C -> V : mostrarMensajeError(ERROR_ACCESO)
+else Operación pendiente
+    C -> C : No ejecutar operación
+else Operación permitida
+    C -> V : getIdHuecoSeleccionado()
+    C -> C : coincideAgendaConsultada()
+    C -> E : getIdMedico() y getFecha()
+    C -> V : getMotivo()
+
+    alt Selección, agenda o motivo incorrectos
+        C -> V : mostrarMensajeError(mensaje)
+    else Datos correctos
+        C -> C : ejecutar(...)
+        C -> V : establecerCargando(true)
+        C -> W : execute()
+        W -> G : bloquearHuecoAgenda(idHueco, motivo)
+        G -> S : bloquearHuecoAgenda(idHueco, motivo)
+        S --> G : boolean o excepción
+        G --> W : Resultado o excepción
+        W -> C : done()
+        C -> W : get()
+        C -> C : finalizarOperacion()
+
+        alt Contexto anterior
+            C -> C : Descartar resultado
+        else Sesión no vigente
+            C -> C : No aplicar resultado
+        else Resultado true
+            C -> C : refrescarAgenda(idMedico, fecha, mensaje)
+            ref over C,S
+                CU14-DC6 · Actualización posterior de agenda
+            end ref
+        else Resultado false
+            C -> V : mostrarMensajeError("El hueco no se ha bloqueado.")
+        else IllegalArgumentException
+            C -> V : mostrarMensajeError(rechazo)
+        else Fallo técnico
+            C -> V : mostrarMensajeError(ERROR_ESCRITURA)
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU14-DC5
+title CU14 · cliente · Desbloquear hueco
+skinparam shadowing false
+autonumber
+
+actor Administrativo as A
+participant VistaGestionAgendas as V
+participant ControladorGestionAgendas as C
+participant EstadoGestionAgendas as E
+participant SwingWorker as W
+participant GestionAgendas as G
+participant GestionAgendasAdaptador as S
+
+A -> V : Seleccionar hueco
+A -> V : Pulsar Desbloquear
+V -> C : desbloquearHueco()
+C -> C : puedeActuar()
+
+alt Sesión no válida
+    C -> C : desactivar()
+    C -> V : mostrarMensajeError(ERROR_ACCESO)
+else Operación pendiente
+    C -> C : No ejecutar operación
+else Operación permitida
+    C -> V : getIdHuecoSeleccionado()
+    C -> C : coincideAgendaConsultada()
+    C -> E : getIdMedico() y getFecha()
+
+    alt Selección o agenda incorrecta
+        C -> V : mostrarMensajeError(mensaje)
+    else Datos correctos
+        C -> C : ejecutar(...)
+        C -> V : establecerCargando(true)
+        C -> W : execute()
+        W -> G : desbloquearHuecoAgenda(idHueco)
+        G -> S : desbloquearHuecoAgenda(idHueco)
+        S --> G : boolean o excepción
+        G --> W : Resultado o excepción
+        W -> C : done()
+        C -> W : get()
+        C -> C : finalizarOperacion()
+
+        alt Contexto anterior
+            C -> C : Descartar resultado
+        else Sesión no vigente
+            C -> C : No aplicar resultado
+        else Resultado true
+            C -> C : refrescarAgenda(idMedico, fecha, mensaje)
+            ref over C,S
+                CU14-DC6 · Actualización posterior de agenda
+            end ref
+        else Resultado false
+            C -> V : mostrarMensajeError("El hueco no se ha desbloqueado.")
+        else IllegalArgumentException
+            C -> V : mostrarMensajeError(rechazo)
+        else Fallo técnico
+            C -> V : mostrarMensajeError(ERROR_ESCRITURA)
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU14-DC6
+title CU14 · cliente · Actualización posterior de agenda
+skinparam shadowing false
+autonumber
+
+participant ControladorGestionAgendas as C
+participant VistaGestionAgendas as V
+participant EstadoGestionAgendas as E
+participant SwingWorker as W
+participant GestionAgendas as G
+participant GestionAgendasAdaptador as S
+
+C -> C : refrescarAgenda(idMedico, fecha, mensaje)
+C -> E : limpiar()
+C -> V : mostrarHuecos(lista vacía)
+C -> C : ejecutar(...)
+C -> V : establecerCargando(true)
+C -> W : execute()
+W -> G : consultarAgendaDiaria(idMedico, fecha)
+G -> S : consultarAgendaDiaria(idMedico, fecha)
+S --> G : List<HuecoAgendaDto> o excepción
+G --> W : Resultado o excepción
+W -> C : done()
+C -> W : get()
+C -> C : finalizarOperacion()
+
+alt Contexto anterior
+    C -> C : Descartar resultado
+else Sesión no vigente
+    C -> C : No aplicar resultado
+else Actualización correcta
+    C -> E : actualizarAgenda(idMedico, fecha, huecos)
+    C -> V : mostrarHuecos(huecos)
+    C -> V : mostrarMensajeExito(mensaje)
+else Error de actualización
+    C -> V : mostrarMensajeError(cambio realizado y actualización fallida)
+end
+
+note over C,V
+    Si falla la actualización, la modificación
+    anterior puede haberse realizado correctamente.
+    Se solicita consultar de nuevo la agenda.
+end note
+
+@enduml
