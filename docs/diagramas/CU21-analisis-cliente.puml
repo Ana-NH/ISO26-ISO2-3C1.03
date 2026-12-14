@@ -1,0 +1,231 @@
+' Reconstrucción retrospectiva del modelo de análisis de RF21.
+
+@startuml CU21-AC1
+title CU21 · cliente · Clases de análisis BCE
+skinparam shadowing false
+footer RF21 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Administrador" as A <<actor>>
+class "Área de administración" as N <<boundary>>
+class "Panel de estadísticas globales" as B <<boundary>>
+class "Coordinación de estadísticas" as C <<control>>
+class "Acceso al servicio de estadísticas" as F <<boundary>>
+class "Servidor de estadísticas" as V <<actor>>
+
+class "Sesión de trabajo" as S <<entity>>
+
+class "Estadísticas globales visibles" as E <<entity>> {
+    Resumen global
+    Solicitudes por prioridad
+    Pruebas realizadas por tipo
+}
+
+class "Estado de interacción" as I <<entity>> {
+    Consulta en curso
+    Acceso denegado
+    Contexto de sesión
+}
+
+A --> N : accede al área administrativa
+A --> B : consulta y actualiza estadísticas
+N --> C : comunica entrada y salida
+B --> C : comunica acciones
+C --> S : comprueba sesión y acceso
+C --> F : solicita estadísticas
+F --> V : comunica con servidor
+C --> I : controla interacción
+C --> E : recibe datos agregados
+C --> B : presenta resultados y mensajes
+B ..> E : muestra estadísticas
+
+note right of C
+    Consulta automática al entrar.
+    Actualización manual.
+    Evita consultas simultáneas.
+    Descarta resultados obsoletos.
+end note
+
+note right of B
+    Tablas de solo lectura.
+    Porcentajes con dos decimales.
+    Mensajes de ausencia de datos.
+end note
+
+note bottom of F
+    La autorización definitiva del
+    permiso corresponde al servidor.
+end note
+
+@enduml
+
+
+@startuml CU21-AC2
+title CU21 · cliente · Entrada a estadísticas globales
+skinparam shadowing false
+footer RF21 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Administrador" as A
+boundary "Área de administración" as N
+boundary "Panel de estadísticas globales" as B
+control "Coordinación de estadísticas" as C
+entity "Sesión de trabajo" as S
+
+A -> N : Seleccionar Estadísticas globales
+N -> C : Comprobar disponibilidad
+C -> S : Comprobar rol y acceso al servicio
+
+alt Acceso disponible
+    C --> N : Funcionalidad disponible
+    N -> B : Mostrar panel
+    N -> C : Activar funcionalidad
+
+    alt Consulta vigente ya en curso
+        C -> C : No iniciar otra consulta
+    else Nueva activación
+        C -> C : Limpiar contexto anterior
+        C -> S : Obtener acceso actual
+
+        alt Acceso vigente
+            C -> B : Mostrar estado de carga
+
+            ref over B,C
+                CU21-AC3 · Consulta de estadísticas
+            end ref
+
+        else Acceso no disponible
+            C -> B : Mostrar acceso denegado
+        end
+    end
+
+else Acceso no disponible
+    C --> N : Funcionalidad no disponible
+    N -> N : Impedir entrada
+end
+
+@enduml
+
+
+@startuml CU21-AC3
+title CU21 · cliente · Consulta de estadísticas globales
+skinparam shadowing false
+footer RF21 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Administrador" as A
+boundary "Panel de estadísticas globales" as B
+control "Coordinación de estadísticas" as C
+entity "Sesión de trabajo" as S
+entity "Estado de interacción" as I
+boundary "Acceso al servicio de estadísticas" as F
+
+C -> I : Registrar consulta en curso
+C -> B : Mostrar carga
+C -> F : Solicitar estadísticas globales
+F --> C : Estadísticas agregadas o error
+
+alt Consulta anterior o cancelada
+    C -> C : Descartar respuesta
+else Consulta vigente
+    C -> I : Finalizar consulta pendiente
+    C -> S : Comprobar sesión y acceso actuales
+
+    alt Sesión o acceso no vigente
+        C -> I : Invalidar contexto
+        C -> B : Limpiar datos
+    else Sesión y acceso vigentes
+
+        alt Consulta correcta
+            C -> B : Mostrar resumen global
+            C -> B : Mostrar solicitudes por prioridad
+            C -> B : Mostrar pruebas por tipo
+
+            opt Ausencia total o parcial de datos
+                C -> B : Mostrar avisos correspondientes
+            end
+
+            B --> A : Presentar estadísticas
+        else Acceso denegado por el servidor
+            C -> I : Bloquear nuevas consultas
+            C -> B : Mostrar acceso denegado
+        else Fallo técnico
+            C -> B : Mostrar error
+            C -> B : Permitir nuevo intento
+        end
+    end
+end
+
+@enduml
+
+
+@startuml CU21-AC4
+title CU21 · cliente · Actualización manual
+skinparam shadowing false
+footer RF21 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Administrador" as A
+boundary "Panel de estadísticas globales" as B
+control "Coordinación de estadísticas" as C
+entity "Estado de interacción" as I
+entity "Sesión de trabajo" as S
+
+A -> B : Pulsar Actualizar
+B -> C : Solicitar actualización
+C -> I : Comprobar disponibilidad
+
+alt Sin acceso, acceso denegado o consulta pendiente
+    C -> C : No iniciar consulta
+else Actualización disponible
+    C -> S : Comprobar vigencia de sesión y acceso
+
+    alt Contexto no vigente
+        C -> I : Invalidar contexto
+        C -> B : Limpiar datos
+    else Contexto vigente
+
+        ref over B,C
+            CU21-AC3 · Consulta de estadísticas
+        end ref
+
+    end
+end
+
+@enduml
+
+
+@startuml CU21-AC5
+title CU21 · cliente · Volver y cerrar sesión
+skinparam shadowing false
+footer RF21 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Administrador" as A
+boundary "Panel de estadísticas globales" as B
+control "Coordinación de estadísticas" as C
+entity "Estado de interacción" as I
+boundary "Navegación común" as N
+control "Gestión de autenticación" as G
+
+A -> B : Pulsar Volver o Cerrar sesión
+B -> C : Solicitar salida
+C -> I : Invalidar acceso y consulta actual
+C -> B : Limpiar estadísticas
+
+opt Existe consulta pendiente
+    C -> C : Solicitar cancelación
+end
+
+alt Volver
+    C -> N : Regresar al área de administración
+else Cerrar sesión
+    C -> G : Solicitar cierre de sesión
+    G -> N : Regresar al inicio de sesión
+end
+
+opt Llega una respuesta anterior
+    C -> C : Descartar respuesta obsoleta
+end
+
+@enduml
