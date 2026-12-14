@@ -1,0 +1,149 @@
+@startuml CU11-diseno-servidor
+title CU11 - Consulta de Estadisticas de Uso de Recursos y Tiempos de Espera del Medico (Servidor y Contratos)
+
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+package "contratos (es.uclm.esi.iso2.contratos)" #F4F8FB {
+  enum Rol {
+    PACIENTE
+    MEDICO
+    ADMINISTRATIVO
+    ADMINISTRADOR
+  }
+
+  enum ModalidadPruebaDto {
+    RADIOGRAFIA
+    ECOGRAFIA
+    MAMOGRAFIA
+    TAC
+    RESONANCIA_MAGNETICA
+  }
+
+  enum PrioridadDto {
+    URGENTE
+    PREFERENTE
+    ORDINARIO
+  }
+
+  class FiltroEstadisticasMedicoDto <<record>> {
+    + idMedico : String
+    + fechaDesde : LocalDate
+    + fechaHasta : LocalDate
+    + modalidad : ModalidadPruebaDto
+    + prioridad : PrioridadDto
+  }
+
+  class DetalleTiempoEsperaMedicoDto <<record>> {
+    + prioridad : PrioridadDto
+    + totalSolicitudes : int
+    + solicitudesCitadas : int
+    + solicitudesRealizadas : int
+    + mediaDiasHastaCita : double
+    + mediaDiasHastaRealizacion : double
+    + maximoDiasEspera : long
+  }
+
+  class DetalleUsoRecursoMedicoDto <<record>> {
+    + modalidad : ModalidadPruebaDto
+    + recursoSala : String
+    + totalPruebasSolicitadas : int
+    + totalPruebasRealizadas : int
+    + minutosEstimadosUso : int
+    + porcentajeUso : double
+  }
+
+  class EstadisticasSolicitudesMedicoDto <<record>> {
+    + idMedico : String
+    + totalSolicitudes : int
+    + totalSolicitudesCitadas : int
+    + totalSolicitudesRealizadas : int
+    + totalSolicitudesPendientes : int
+    + totalSolicitudesCanceladas : int
+    + mediaGlobalDiasHastaCita : double
+    + mediaGlobalDiasHastaRealizacion : double
+    + desgloseTiemposPorPrioridad : List<DetalleTiempoEsperaMedicoDto>
+    + desgloseUsoRecursos : List<DetalleUsoRecursoMedicoDto>
+    + totalPrescripcionesSeguimiento : int
+    + seguimientosCumplidos : int
+    + porcentajeAdherenciaSeguimiento : double
+  }
+
+  interface GestionEstadisticasMedico {
+    + consultarEstadisticasMedico(tokenSesion : String, filtro : FiltroEstadisticasMedicoDto) : EstadisticasSolicitudesMedicoDto
+  }
+}
+
+package "servidor.persistencia (es.uclm.esi.iso2.persistencia)" #FDF9F3 {
+  interface RepositorioSolicitudes
+  interface RepositorioCitas
+  interface RepositorioPruebasRealizadas
+  interface RepositorioPrescripcionesSeguimiento
+}
+
+package "servidor.integracion (es.uclm.esi.iso2.integracion)" #F5FBF5 {
+  class CatalogoTiposPrueba
+  interface ResolutorIdentidadProfesional
+}
+
+package "servidor.servicio (es.uclm.esi.iso2.servicio)" #FFF6F6 {
+  class ServicioSesiones
+  class PoliticaAutorizacion
+
+  class ServicioEstadisticasMedico {
+    - repositorioSolicitudes : RepositorioSolicitudes
+    - repositorioCitas : RepositorioCitas
+    - repositorioPruebasRealizadas : RepositorioPruebasRealizadas
+    - repositorioPrescripciones : RepositorioPrescripcionesSeguimiento
+    - catalogoTiposPrueba : CatalogoTiposPrueba
+    + ServicioEstadisticasMedico(repositorioSolicitudes, repositorioCitas, repositorioPruebasRealizadas, repositorioPrescripciones, catalogoTiposPrueba)
+    + calcularEstadisticas(filtro : FiltroEstadisticasMedicoDto) : EstadisticasSolicitudesMedicoDto
+  }
+}
+
+package "servidor.controlador (es.uclm.esi.iso2.controlador)" #F7F5FB {
+  class GestionEstadisticasMedicoAdaptador {
+    - servicioEstadisticas : ServicioEstadisticasMedico
+    - servicioSesiones : ServicioSesiones
+    - resolutorIdentidad : ResolutorIdentidadProfesional
+    - politicaAutorizacion : PoliticaAutorizacion
+    + GestionEstadisticasMedicoAdaptador(servicioEstadisticas, servicioSesiones, resolutorIdentidad, politicaAutorizacion)
+    + consultarEstadisticasMedico(tokenSesion : String, filtro : FiltroEstadisticasMedicoDto) : EstadisticasSolicitudesMedicoDto
+  }
+}
+
+GestionEstadisticasMedico <|.. GestionEstadisticasMedicoAdaptador
+GestionEstadisticasMedico ..> FiltroEstadisticasMedicoDto : recibe
+GestionEstadisticasMedico ..> EstadisticasSolicitudesMedicoDto : devuelve
+EstadisticasSolicitudesMedicoDto *-- DetalleTiempoEsperaMedicoDto
+EstadisticasSolicitudesMedicoDto *-- DetalleUsoRecursoMedicoDto
+
+GestionEstadisticasMedicoAdaptador --> ServicioEstadisticasMedico : delega calculo real
+GestionEstadisticasMedicoAdaptador --> ServicioSesiones : valida sesion (D-0014)
+GestionEstadisticasMedicoAdaptador --> ResolutorIdentidadProfesional : verifica identidad medico
+GestionEstadisticasMedicoAdaptador --> PoliticaAutorizacion : autoriza rol MEDICO
+
+ServicioEstadisticasMedico --> RepositorioSolicitudes : consulta solicitudes del medico
+ServicioEstadisticasMedico --> RepositorioCitas : consulta citas asignadas
+ServicioEstadisticasMedico --> RepositorioPruebasRealizadas : consulta pruebas ejecutadas
+ServicioEstadisticasMedico --> RepositorioPrescripcionesSeguimiento : consulta adherencia seguimiento
+ServicioEstadisticasMedico --> CatalogoTiposPrueba : obtiene sala/equipo y duracion
+
+note right of GestionEstadisticasMedicoAdaptador
+  Reglas DECISIONS.md aplicadas:
+  - D-0005 / D-0013: Solo expone DTOs del modulo contratos;
+    nunca entidades de dominio al cliente.
+  - D-0014: Valida token de sesion, rol MEDICO y que el
+    idMedico autenticado coincida con el filtro solicitado.
+end note
+
+note bottom of ServicioEstadisticasMedico
+  Reglas DECISIONS.md aplicadas:
+  - D-0008: Reutiliza repositorios y entidades existentes
+    sin duplicar modelo.
+  - D-0012: Toda la logica de agregacion, tiempos de espera
+    y adherencia reside en el servicio real con inyeccion
+    por constructor.
+end note
+@enduml
