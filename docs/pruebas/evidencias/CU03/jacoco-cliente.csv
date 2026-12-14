@@ -1,0 +1,168 @@
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoCitasPaciente.Accion,0,49,0,10,0,9,0,8,0,2
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoConsultaSeguimientoPaciente.Movimiento,0,33,0,0,0,2,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoGestionListasEspera.AgendaConsultada,0,15,0,0,0,3,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.modelo,DecodificadorImagenDicom.EntradaAcotada,33,171,15,21,6,29,16,8,2,4
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoGestionPacientes,0,42,0,0,0,16,0,8,0,8
+cliente,es.uclm.esi.iso2.cliente.modelo,DecodificadorImagenDicom,10,342,26,48,0,51,26,17,0,6
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoNotificacionesPaciente,0,49,0,0,0,15,0,8,0,8
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoGestionCitasAdministrativas.PacienteConsultado,0,18,0,0,0,4,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoRealizacionPruebas,0,168,0,16,0,49,0,26,0,18
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoRolesPermisos,9,315,7,49,1,57,6,47,0,25
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoConsultaSolicitudesAgendas,0,213,0,10,0,70,0,24,0,19
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoInformesImagenes,3,92,0,10,1,27,1,18,1,13
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoRealizacionPruebas.Fase,0,75,0,0,0,3,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoGestionListasEspera,0,28,0,0,0,11,0,6,0,6
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoIncidenciasEncuestasPaciente,0,109,0,0,0,35,0,12,0,12
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoSeguimientoPeriodico.TipoMensaje,0,33,0,0,0,6,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoConsultaSeguimientoPaciente.Fase,0,63,0,0,0,3,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoConsultaSeguimientoPaciente,15,232,5,30,3,57,5,33,0,19
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoGestionPacientes.Modo,0,21,0,0,0,2,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.modelo,ModeloTablaDisponibilidadEspera,5,103,1,5,1,18,1,12,0,8
+cliente,es.uclm.esi.iso2.cliente.modelo,ModeloTablaAuditoria,0,188,0,13,0,29,0,22,0,10
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoGestionIntegraciones,0,90,0,2,0,29,0,13,0,12
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoGestionAgendas,0,36,0,0,0,13,0,6,0,6
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoGestionCitasAdministrativas,0,24,0,0,0,10,0,6,0,6
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoSeguimientoPeriodico.Mensaje,0,15,0,0,0,4,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.modelo,ModeloTablaOcupacionAgendas,5,91,1,4,1,17,1,11,0,8
+cliente,es.uclm.esi.iso2.cliente.modelo,SesionUsuario,0,10,0,0,0,3,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoCitasPaciente,0,77,1,7,0,15,1,9,0,6
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoGestionCitasAdministrativas.AgendaConsultada,0,15,0,0,0,3,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoSeguimientoPeriodico,0,19,0,0,0,6,0,4,0,4
+cliente,es.uclm.esi.iso2.cliente.modelo,ModeloTablaCancelaciones,5,67,1,2,1,15,1,9,0,8
+cliente,es.uclm.esi.iso2.cliente.modelo,EstadoIncidenciasEncuestasPaciente.Fase,0,39,0,0,0,7,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.navegacion,NavegadorAplicacion,95,2461,57,217,24,589,55,153,3,68
+cliente,es.uclm.esi.iso2.cliente.configuracion,AplicacionCliente,320,1636,14,48,57,278,23,77,11,58
+cliente,es.uclm.esi.iso2.cliente.configuracion,AplicacionCliente.InterfazCliente,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.configuracion,AplicacionCliente.new WindowAdapter() {...},20,0,0,0,3,0,2,0,2,0
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorRolesPermisos.Recurso,0,39,0,0,0,5,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionIntegraciones.new SwingWorker() {...},10,105,4,12,4,20,4,7,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorSeguimientoPeriodico.new SwingWorker() {...},8,47,0,0,5,10,0,3,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConsultaSeguimientoPaciente.Intencion,0,34,0,0,0,3,0,3,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorEstadisticasMedico.Trabajo,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionListasEspera,8,833,13,95,3,189,13,90,0,49
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorInformesImagenes.new SwingWorker() {...},5,53,0,2,3,15,0,5,0,4
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionCitasAdministrativas.Actualizacion,0,12,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorIncidenciasEncuestasPaciente,45,611,16,72,20,186,17,57,1,28
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionCitasAdministrativas.new SwingWorker() {...},10,64,0,6,3,9,0,6,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConsultaSeguimientoPaciente.Listado,0,6,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConsultaSeguimientoPaciente.Operacion,0,21,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorAutenticacion,178,1146,30,160,35,225,38,117,10,50
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorInformesImagenes,80,1466,49,193,27,294,48,132,0,57
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConsultaSolicitudesAgendas,9,400,11,33,6,105,11,28,0,17
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionListasEspera.new SwingWorker() {...},7,84,1,7,3,14,1,6,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionListasEspera.Recarga,0,13,0,0,0,2,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConsultaSeguimientoPaciente,16,828,14,114,9,188,14,85,0,29
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorRealizacionPruebas.Trabajo,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorIncidenciasEncuestasPaciente.Activacion,0,13,0,0,0,4,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorRolesPermisos.Activacion,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorNotificacionesPaciente,5,448,9,57,1,102,9,46,0,22
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionPacientes.new SwingWorker() {...},9,74,0,6,3,15,0,6,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorAuditoria.new SwingWorker() {...},13,52,0,2,5,10,0,4,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorSolicitudesMedico.new SwingWorker() {...},8,84,0,6,3,18,0,6,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConsultaSeguimientoPaciente.new SwingWorker() {...},0,92,0,3,0,15,0,8,0,6
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorRolesPermisos,50,1352,22,167,9,268,22,146,1,70
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorRealizacionPruebas.new SwingWorker() {...},9,32,0,0,5,10,0,3,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorNotificacionesPaciente.new SwingWorker() {...},9,106,1,9,3,19,1,7,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConsultaSolicitudesAgendas.new SwingWorker() {...},6,63,1,5,3,12,1,5,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorRolesPermisos.CambioRol,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorSolicitudesMedico,5,213,2,26,1,56,2,24,0,12
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorInformesOperativos.Acceso,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorRealizacionPruebas.Contexto,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConsultaSeguimientoPaciente.Actualizacion,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionAgendas,14,567,10,52,7,153,10,48,0,27
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorRealizacionPruebas,11,811,21,111,2,178,21,72,0,27
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorAutenticacion.new SwingWorker() {...},8,44,0,0,3,10,0,3,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorAutenticacion.new SwingWorker() {...},22,86,4,6,6,16,3,5,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorNotificacionesPaciente.Trabajo,0,19,0,2,0,2,0,3,0,2
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionPacientes,6,492,5,61,2,119,5,59,0,31
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorInformesImagenes.Contexto,0,12,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorHistorialPruebasPaciente,10,266,8,22,5,73,8,23,0,16
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorRolesPermisos.CambioPermiso,0,12,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorSeguimientoPeriodico.Contexto,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorEstadisticasMedico.Contexto,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionAgendas.new SwingWorker() {...},40,88,6,8,11,23,4,6,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorCitasPaciente.Contexto,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorAutenticacion.Acceso,0,48,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorInformesOperativos.new SwingWorker() {...},7,67,0,6,3,16,0,6,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorNotificacionesPaciente.Contexto,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorInformesImagenes.Detalle,0,15,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorCitasPaciente.new SwingWorker() {...},15,177,0,19,5,35,0,14,0,4
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorNotificacionesPaciente.Resultado,0,12,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorEstadisticasMedico.new SwingWorker() {...},0,26,0,0,0,4,0,3,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConfiguracionParametros.new SwingWorker() {...},10,59,3,5,3,15,3,4,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorRolesPermisos.new SwingWorker() {...},6,31,0,0,3,10,0,3,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorCitasPaciente.Trabajo,0,6,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConfiguracionParametros.ResultadoGuardar,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionCitasAdministrativas,17,689,14,78,7,159,14,70,0,38
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorRealizacionPruebas.Confirmacion,0,12,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionListasEspera.Asignacion,0,12,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorInformesOperativos,8,200,4,20,4,49,4,23,0,15
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionListasEspera.Contexto,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorIncidenciasEncuestasPaciente.new SwingWorker() {...},0,33,0,0,0,4,0,3,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConfiguracionParametros.ResultadoEliminar,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorCitasPaciente.Resultado,0,12,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConsultaSeguimientoPaciente.Activacion,0,9,0,0,0,4,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorIncidenciasEncuestasPaciente.Listado,0,15,0,0,0,4,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorCitasPaciente,8,614,15,90,3,128,15,61,0,23
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorSeguimientoPeriodico,27,478,8,54,8,118,7,45,0,21
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorAuditoria,11,254,9,35,6,56,9,24,0,10
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorEstadisticasMedico,13,448,5,55,5,134,5,39,0,14
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConfiguracionParametros,3,361,11,37,3,93,11,32,0,19
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConsultaSeguimientoPaciente.Pagina,0,6,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorConsultaSeguimientoPaciente.Peticion,0,9,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorHistorialPruebasPaciente.new SwingWorker() {...},11,58,4,4,4,14,4,3,0,3
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionIntegraciones,58,740,27,73,20,193,27,68,2,43
+cliente,es.uclm.esi.iso2.cliente.controlador,ControladorGestionIntegraciones.ResultadoEscritura,0,12,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.vista,VistaSeguimientoPeriodico.EntradaFormulario,0,30,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.vista,VisorImagenDicom,0,289,0,12,0,42,0,15,0,9
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionListasEspera.TipoMensaje,0,66,0,0,0,9,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionIntegraciones.ModeloTablaIntegraciones,19,93,4,6,5,19,5,13,1,10
+cliente,es.uclm.esi.iso2.cliente.vista,VistaHistorialPruebasPaciente,9,629,8,28,0,136,8,41,0,31
+cliente,es.uclm.esi.iso2.cliente.vista,VistaCitasPaciente.new DefaultTableModel() {...},0,10,0,0,0,2,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionAgendas,0,692,0,30,0,143,0,38,0,23
+cliente,es.uclm.esi.iso2.cliente.vista,VistaConfiguracionParametros.new DefaultTableModel() {...},0,10,0,0,0,2,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaIncidenciasEncuestasPaciente,0,815,0,13,0,184,0,35,0,28
+cliente,es.uclm.esi.iso2.cliente.vista,VistaConsultaSolicitudesAgendas.new DocumentListener() {...},3,23,0,2,2,8,1,5,1,4
+cliente,es.uclm.esi.iso2.cliente.vista,VistaConsultaSolicitudesAgendas.new DefaultTableModel() {...},0,7,0,0,0,2,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaCitasPaciente,92,391,6,10,16,71,7,25,3,21
+cliente,es.uclm.esi.iso2.cliente.vista,VistaRolesPermisos,79,1011,27,62,31,191,27,75,1,42
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionCitasAdministrativas.new DefaultTableModel() {...},2,5,0,0,1,1,1,1,1,1
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionCitasAdministrativas.new DocumentListener() {...},4,14,0,0,1,3,1,3,1,3
+cliente,es.uclm.esi.iso2.cliente.vista,VistaRealizacionPruebas,36,588,4,20,10,113,3,27,0,18
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionCitasAdministrativas,22,775,3,13,1,120,5,42,3,36
+cliente,es.uclm.esi.iso2.cliente.vista,VistaSolicitudPruebaDiagnostica,0,510,0,8,0,110,0,24,0,20
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionPacientes.EntradaFormulario,0,21,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.vista,VistaEstadisticasMedico.new DefaultTableModel() {...},0,10,0,0,0,2,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaEstadisticasMedico.new DefaultTableModel() {...},0,10,0,0,0,2,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaIncidenciasEncuestasPaciente.new DefaultTableModel() {...},0,7,0,0,0,2,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaConsultaSeguimientoPaciente,13,789,5,31,4,147,5,43,1,27
+cliente,es.uclm.esi.iso2.cliente.vista,VistaInformesImagenes,58,749,7,23,12,136,6,39,1,29
+cliente,es.uclm.esi.iso2.cliente.vista,VistaRealizacionPruebas.new DefaultTableModel() {...},0,10,0,0,0,2,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaConfiguracionParametros,2,731,2,22,0,164,2,50,0,40
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionListasEspera,4,834,1,27,0,143,2,43,1,30
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionIntegraciones.EntradaFormulario,0,15,0,0,0,1,0,1,0,1
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionIntegraciones,5,628,2,24,1,151,2,28,0,17
+cliente,es.uclm.esi.iso2.cliente.vista,VistaRealizacionPruebas.new DocumentListener() {...},3,23,0,2,1,6,1,5,1,4
+cliente,es.uclm.esi.iso2.cliente.vista,VistaConsultaSolicitudesAgendas,0,462,0,8,0,100,0,17,0,13
+cliente,es.uclm.esi.iso2.cliente.vista,VistaInicioSesion,0,390,0,8,0,91,0,17,0,13
+cliente,es.uclm.esi.iso2.cliente.vista,VistaNotificacionesPaciente.new DefaultTableModel() {...},0,10,0,0,0,2,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VisorImagenDicom.Lienzo,118,44,12,4,17,5,12,4,6,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaAuditoria,0,248,0,4,0,43,0,10,0,8
+cliente,es.uclm.esi.iso2.cliente.vista,VistaInformesOperativos,3,530,0,8,0,97,3,20,3,16
+cliente,es.uclm.esi.iso2.cliente.vista,VistaConsultaSeguimientoPaciente.new DefaultTableModel() {...},0,7,0,0,0,2,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaRolesPermisos.new DefaultTableCellRenderer() {...},17,3,2,0,4,1,2,1,1,1
+cliente,es.uclm.esi.iso2.cliente.vista,VistaRolesPermisos.new JTable() {...},2,34,1,5,1,6,1,4,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaRolesPermisos.new DefaultTableModel() {...},0,7,0,0,0,2,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaEstadisticasMedico,6,1148,6,36,0,227,6,42,0,27
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionPacientes,8,696,0,30,0,148,1,34,1,19
+cliente,es.uclm.esi.iso2.cliente.vista,VistaHistorialPruebasPaciente.new DefaultTableModel() {...},2,8,0,0,1,1,1,1,1,1
+cliente,es.uclm.esi.iso2.cliente.vista,VistaNotificacionesPaciente,0,609,2,29,0,121,2,38,0,24
+cliente,es.uclm.esi.iso2.cliente.vista,VistaAuditoria.RenderizadorEvento,0,129,0,9,0,30,0,10,0,4
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionAgendas.new DefaultTableModel() {...},0,10,0,0,0,2,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionListasEspera.new DocumentListener() {...},4,14,0,0,2,5,1,3,1,3
+cliente,es.uclm.esi.iso2.cliente.vista,VistaSeguimientoPeriodico,0,665,0,12,0,135,0,23,0,17
+cliente,es.uclm.esi.iso2.cliente.vista,VistaGestionListasEspera.new DefaultTableModel() {...},0,7,0,0,0,2,0,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaInformesImagenes.new DefaultTableModel() {...},2,5,0,0,1,1,1,1,1,1
+cliente,es.uclm.esi.iso2.cliente.vista,VistaInformesImagenes.new JTable() {...},4,28,3,3,1,5,3,2,0,2
+cliente,es.uclm.esi.iso2.cliente.vista,VistaInformesImagenes.new DefaultTableCellRenderer() {...},3,30,1,3,1,6,1,3,0,2

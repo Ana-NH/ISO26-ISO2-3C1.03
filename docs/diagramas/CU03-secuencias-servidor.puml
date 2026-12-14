@@ -1,0 +1,22 @@
+@startuml CU03-secuencias-servidor
+title CU03 - Secuencia servidor
+
+actor Paciente
+participant "HistorialPruebasPacienteAdaptador" as Adaptador
+participant "GestionHistorialPruebasPacienteService" as Servicio
+participant "LecturaPruebasRealizadas" as Repositorio
+participant "IdentidadPaciente" as Identidad
+
+Paciente -> Adaptador : consultarHistorialPruebas()
+Adaptador -> Identidad : identidadActual()
+Identidad --> Adaptador : Principal(PACIENTE, DNI)
+Adaptador -> Servicio : consultarHistorialPruebas(DNI)
+Servicio -> Repositorio : consultarPorPaciente(DNI)
+Repositorio --> Servicio : List<PruebaRealizada>
+Servicio --> Adaptador : List<PruebaRealizada>
+Adaptador --> Paciente : List<PruebaRealizadaDto>
+
+alt DNI o prueba ajena
+  Adaptador --> Paciente : SecurityException / Optional.empty
+end
+@enduml

@@ -1,0 +1,27 @@
+@startuml CU03-secuencias-cliente
+title CU03 - Secuencia cliente
+
+actor Paciente
+participant "VistaHistorialPruebasPaciente" as Vista
+participant "ControladorHistorialPruebasPaciente" as Controlador
+participant "SwingWorker" as Worker
+participant "HistorialPruebasPaciente" as Contrato
+participant "HistorialPruebasPacienteAdaptador" as Adaptador
+participant "GestionHistorialPruebasPaciente" as Servicio
+participant "LecturaPruebasRealizadas" as Repositorio
+
+Paciente -> Vista : activar / filtrar / ver detalle
+Vista -> Controlador : listener
+Controlador -> Vista : establecerCargando(true)
+Controlador -> Worker : execute()
+Worker -> Contrato : consultar...
+Contrato -> Adaptador : operación autorizada
+Adaptador -> Servicio : operación por DNI
+Servicio -> Repositorio : consulta
+Repositorio --> Servicio : entidades
+Servicio --> Adaptador : entidades
+Adaptador --> Contrato : DTO / Optional
+Contrato --> Worker : respuesta
+Worker --> Vista : mostrarPruebas / mostrarDetalle
+Vista --> Paciente : presenta resultado
+@enduml
