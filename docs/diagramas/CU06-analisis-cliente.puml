@@ -1,0 +1,83 @@
+' RF06 · Reconstrucción retrospectiva del 14/12/2026 sobre 9a78501.
+' Fuentes: DECISIONS.md, contratos, código y catálogos de pruebas de CU06.
+
+@startuml CU06-AC1
+title CU06 · Cliente · Clases de análisis BCE
+hide empty members
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+class "Área médica" as A <<boundary>>
+class "Médico" as M <<actor>>
+class "Formulario de solicitud" as F <<boundary>>
+class "Control de acceso y navegación" as N <<control>>
+class "Control del registro" as C <<control>>
+class "Sesión médica" as S <<entity>>
+class "Datos de la petición" as D <<entity>>
+class "Resultado del registro" as R <<entity>>
+M --> A
+M --> F
+A --> N
+N --> F
+N --> S
+F --> C
+C --> S
+C --> D
+C --> R
+@enduml
+
+@startuml CU06-AC2
+title CU06 · Cliente · Acceder, registrar y mostrar resultado
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+actor Médico as M
+boundary "Área y formulario" as V
+control "Control de acceso" as N
+control "Control del registro" as C
+boundary "Servicio de registro" as S
+M -> V : abrir solicitud diagnóstica
+V -> N : comprobar acceso
+alt Área médica y acceso vigente
+  N --> V : mostrar formulario
+  M -> V : completar y registrar
+  V -> C : validar acceso, disponibilidad y datos
+  alt Sin acceso, ocupado o datos incompletos
+    C --> V : mostrar aviso
+  else Envío válido
+    C ->> S : solicitar alta en segundo plano
+    S -->> C : resultado o fallo
+    alt El contexto cambió
+      C -> C : descartar presentación tardía
+    else Contexto vigente
+      C --> V : mostrar confirmación o error
+    end
+  end
+else Entrada no autorizada
+  N --> V : conservar la pantalla actual
+end
+@enduml
+
+@startuml CU06-AC3
+title CU06 · Cliente · Limpiar o regresar
+hide footbox
+footer RF06 · Documentación retrospectiva · 14/12/2026 · Pendiente de revisión
+
+actor Médico as M
+boundary "Formulario de solicitud" as V
+control "Control del registro" as C
+control "Navegación" as N
+alt Limpiar con acceso local
+  M -> V : limpiar
+  V -> C : solicitar limpieza
+  C --> V : vaciar campos, prioridad y mensaje
+else Volver
+  M -> V : volver
+  V -> N : solicitar salida
+  N -> C : desactivar contexto
+  alt El acceso médico se conserva
+    N --> V : mostrar área médica
+  else Se perdió el acceso
+    N --> V : mostrar inicio de sesión
+  end
+end
+@enduml
