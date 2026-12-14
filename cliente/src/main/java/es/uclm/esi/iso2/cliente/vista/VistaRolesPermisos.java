@@ -361,6 +361,7 @@ public final class VistaRolesPermisos extends JPanel {
             case CU20_GESTIONAR_INTEGRACIONES -> "Gestionar integraciones";
             case CU19_AUDITAR_ACCESOS -> "Auditar actividades y accesos";
             case CU16_GENERAR_INFORMES -> "Generar informes operativos";
+            case CU21_GENERAR_ESTADISTICAS_GLOBALES -> "Generar estadísticas globales y reportes de uso";
         };
     }
 }
