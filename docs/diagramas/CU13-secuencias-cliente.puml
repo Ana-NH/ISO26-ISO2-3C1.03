@@ -1,0 +1,99 @@
+' Diagramas de secuencia del cliente de CU13 elaborados a partir
+' del código integrado en develop (ControladorGestionCitasAdministrativas,
+' VistaGestionCitasAdministrativas y EstadoGestionCitasAdministrativas).
+
+@startuml CU13-cliente-busquedas
+title CU13 · Búsqueda de paciente y de huecos
+
+actor Administrativo
+participant VistaGestionCitasAdministrativas as Vista
+participant ControladorGestionCitasAdministrativas as Controlador
+participant EstadoGestionCitasAdministrativas as Modelo
+participant SwingWorker as Worker
+participant GestionCitasAdministrativas as Contrato
+
+Administrativo -> Vista : Introducir DNI y buscar
+Vista -> Controlador : buscarPaciente()
+Controlador -> Controlador : puedeActuar()
+Controlador -> Vista : leerDni()
+alt DNI vacío
+    Controlador -> Vista : mostrarMensaje("Introduzca el DNI del paciente.", true)
+else DNI informado
+    Controlador -> Worker : execute()
+    Worker -> Contrato : consultarSolicitudesPendientes(dni)
+    Worker -> Contrato : consultarCitasPorPaciente(dni)
+    Worker -> Controlador : done() en EDT
+    Controlador -> Modelo : actualizarPaciente(PacienteConsultado)
+    Controlador -> Vista : mostrarPaciente(...)
+    Controlador -> Vista : mostrarMensaje("Solicitudes pendientes: n. Citas: m.", false)
+end
+
+Administrativo -> Vista : Introducir médico y fecha, buscar huecos
+Vista -> Controlador : buscarHuecos()
+Controlador -> Vista : leerIdMedico(), leerFecha()
+alt médico vacío o fecha no AAAA-MM-DD
+    Controlador -> Vista : mostrarMensaje(error, true)
+else datos correctos
+    Controlador -> Worker : execute()
+    Worker -> Contrato : consultarHuecosDisponibles(idMedico, fecha)
+    Worker -> Controlador : done() en EDT
+    Controlador -> Modelo : actualizarAgenda(AgendaConsultada)
+    Controlador -> Vista : mostrarAgenda(...)
+end
+
+@enduml
+
+
+@startuml CU13-cliente-modificar
+title CU13 · Asignar, reprogramar o cancelar y refrescar
+
+actor Administrativo
+participant VistaGestionCitasAdministrativas as Vista
+participant ControladorGestionCitasAdministrativas as Controlador
+participant EstadoGestionCitasAdministrativas as Modelo
+participant SwingWorker as Worker
+participant GestionCitasAdministrativas as Contrato
+
+alt asignar
+    Administrativo -> Vista : Seleccionar solicitud y hueco, pulsar Asignar
+    Vista -> Controlador : asignar()
+    Controlador -> Controlador : modificar(asignarCita(idSolicitud, idHueco), "Cita asignada.")
+else reprogramar
+    Administrativo -> Vista : Seleccionar cita y hueco, pulsar Reprogramar
+    Vista -> Controlador : reprogramar()
+    Controlador -> Controlador : modificar(reprogramarCita(idCita, idHueco), "Cita reprogramada.")
+else cancelar
+    Administrativo -> Vista : Seleccionar cita, pulsar Cancelar
+    Vista -> Controlador : cancelar()
+    Controlador -> Controlador : confirmando = true
+    Controlador -> Vista : confirmarCancelacion(cita)
+    Vista --> Controlador : aceptada
+    Controlador -> Controlador : confirmando = false
+    opt aceptada, contexto vigente y misma cita seleccionada
+        Controlador -> Controlador : modificar(cancelarCita(idCita), "Cita cancelada.")
+    end
+end
+
+Controlador -> Modelo : guardar dni y agenda actuales
+Controlador -> Vista : mostrarPaciente(null), mostrarAgenda(null)
+Controlador -> Worker : execute()
+Worker -> Contrato : operación de escritura
+Contrato --> Worker : CitaDto
+Worker -> Controlador : refrescar(dni, agenda)
+Worker -> Contrato : consultarSolicitudesPendientes(dni)\nconsultarCitasPorPaciente(dni)
+opt había agenda consultada
+    Worker -> Contrato : consultarHuecosDisponibles(idMedico, fecha)
+end
+Worker -> Controlador : done() en EDT
+
+alt correcto
+    Controlador -> Modelo : actualizarPaciente(...), actualizarAgenda(...)
+    Controlador -> Vista : mostrarMensaje(mensaje + aviso, aviso no vacío)
+    note right : Si la recarga falla, el aviso pide\nvolver a consultar
+else IllegalArgumentException
+    Controlador -> Vista : mostrarMensaje("La operación fue rechazada. Actualice los listados y revise la selección.", true)
+else fallo técnico
+    Controlador -> Vista : mostrarMensaje(ERROR_ESCRITURA, true)
+end
+
+@enduml

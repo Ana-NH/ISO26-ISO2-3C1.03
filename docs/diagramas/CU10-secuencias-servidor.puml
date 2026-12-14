@@ -1,0 +1,105 @@
+' Diagramas de secuencia del servidor de CU10 elaborados a partir
+' del código integrado en develop (GestionRealizacionPruebasAdaptador
+' y ServicioRealizacionPruebas).
+
+@startuml CU10_identidad_medica
+title CU10 · Admisión de la identidad médica (común a ambas operaciones)
+
+actor "Cliente del médico" as Cliente
+participant GestionRealizacionPruebasAdaptador as A
+participant ServicioSesiones as SS
+participant ResolutorIdentidadRealizacion as RI
+
+Cliente -> A : consultarCitas(fecha) o registrarRealizacion(datos)
+A -> A : exigirIdentidadMedica()
+A -> SS : admitirMedico(referenciaSesion)
+SS --> A : Optional<dni>
+alt sin sesión médica
+    A --> Cliente : SecurityException
+else sesión médica
+    A -> RI : resolverIdMedicoAutorizado(dni)
+    RI --> A : Optional<idMedico>
+    alt fallo, nulo o vacío
+        A --> Cliente : SecurityException
+    else identidad resuelta
+        A -> A : continuar con idMedico
+    end
+end
+
+@enduml
+
+
+@startuml CU10_consultar_citas
+title CU10 · Consulta de citas del médico en una fecha
+
+actor "Cliente del médico" as Cliente
+participant GestionRealizacionPruebasAdaptador as A
+participant ServicioRealizacionPruebas as S
+participant OperacionesCitas as O
+participant RepositorioAgendasMedicos as RA
+participant RepositorioCitas as RC
+
+Cliente -> A : consultarCitas(fecha)
+A -> A : exigirIdentidadMedica() → idMedico
+A -> S : consultarCitas(idMedico, fecha)
+S -> S : exigirMedico(idMedico); fecha != null
+S -> O : coordinar(...)
+O -> RA : consultarPorMedicoYFecha(idMedico, fecha)
+RA --> O : huecos
+loop huecos OCUPADO con cita asociada
+    O -> RC : buscarPorId(idCitaAsociada)
+    S -> S : asignada && admiteRealizacion\n&& coincideHora && solicitudCitada
+end
+S -> S : ordenar por fecha e idCita
+S --> A : List<Cita>
+A -> A : convertir a CitaRealizacionDto
+A --> Cliente : List<CitaRealizacionDto>
+
+@enduml
+
+
+@startuml CU10_registrar_realizacion
+title CU10 · Registro de realización e incidencias
+
+actor "Cliente del médico" as Cliente
+participant GestionRealizacionPruebasAdaptador as A
+participant ServicioRealizacionPruebas as S
+participant OperacionesCitas as O
+participant "Clock (relojClinico)" as R
+participant CatalogoTiposPrueba as K
+participant PruebaRealizada as P
+participant RepositorioPruebasRealizadas as RR
+
+Cliente -> A : registrarRealizacion(datos)
+A -> A : exigirIdentidadMedica() → idMedico
+alt datos == null
+    A --> Cliente : IllegalArgumentException
+end
+A -> S : registrarRealizacion(idMedico, idCita, idHuecoObservado,\nfechaProgramadaObservada, descripcionIncidencias)
+S -> S : validar obligatorios
+S -> O : coordinarRealizacion(realizaciones, bloque)
+activate O
+S -> S : buscar cita y hueco
+alt no asignada al médico
+    S --> A : SecurityException("La cita no es accesible.")
+else hueco o fecha distintos a los observados
+    S --> A : IllegalStateException("La selección ha cambiado.")
+else no PROGRAMADA/CONFIRMADA o ya registrada
+    S --> A : IllegalStateException
+else solicitud no CITADA o incoherente
+    S --> A : IllegalStateException
+else correcto
+    S -> R : instant()
+    S -> S : fechaRegistroPermitida(fechaProgramada)
+    note right : Rechaza si la cita aún no ha llegado\no si la hora es ambigua por cambio horario
+    S -> K : buscarPorCodigo(codigoTipoPrueba)
+    K --> S : modalidad y descripción
+    S -> P ** : registrar(idPrueba, dni, modalidad, descripción,\nfechaRegistro, idCita, idSolicitud, idMedico,\ncódigo, incidencias)
+    S -> O : guardarRealizacion(cita REALIZADA,\nsolicitud REALIZADA, prueba, realizaciones)
+    O -> RR : insertar(prueba)
+end
+deactivate O
+S --> A : PruebaRealizada
+A --> Cliente : RegistroRealizacionDto(idPrueba, fechaRealizacion)
+
+@enduml

@@ -1,0 +1,146 @@
+' Diagramas de secuencia del servidor de CU13 elaborados a partir
+' del código integrado en develop (GestionCitasAdministrativasAdaptador,
+' GestionCitasAdministrativoImpl y OperacionesCitas).
+
+@startuml CU13_consultas
+title CU13 · Consultas de solicitudes, citas y huecos
+
+actor "Cliente administrativo" as Cliente
+participant GestionCitasAdministrativasAdaptador as A
+participant GestionCitasAdministrativoImpl as S
+participant RepositorioSolicitudesEnMemoria as RS
+participant RepositorioCitas as RC
+participant RepositorioAgendasMedicos as RA
+
+Cliente -> A : consultarSolicitudesPendientes(dni)
+A -> S : consultarSolicitudesPendientes(dni)
+S -> S : validarId(dni)
+S -> RS : consultarPorPacienteYEstado(dni, PENDIENTE_CITACION)
+RS --> S : List<SolicitudPrueba>
+S --> A : solicitudes
+A --> Cliente : List<SolicitudPendienteDto>
+
+Cliente -> A : consultarCitasPorPaciente(dni)
+A -> S : consultarCitasPorPaciente(dni)
+S -> RC : consultarPorPaciente(dni)
+RC --> S : List<Cita>
+A --> Cliente : List<CitaDto>
+
+Cliente -> A : consultarHuecosDisponibles(idMedico, fecha)
+A -> S : consultarHuecosDisponibles(idMedico, fecha)
+S -> S : validarId(idMedico); fecha != null
+S -> RA : consultarPorMedicoYFecha(idMedico, fecha)
+RA --> S : List<HuecoAgenda>
+S -> S : filtrar estaDisponible(hueco)
+A --> Cliente : List<HuecoAgendaDto>
+
+@enduml
+
+
+@startuml CU13_asignar_cita
+title CU13 · Asignación de una cita
+
+actor "Cliente administrativo" as Cliente
+participant GestionCitasAdministrativasAdaptador as A
+participant GestionCitasAdministrativoImpl as S
+participant OperacionesCitas as O
+participant RepositorioSolicitudesEnMemoria as RS
+participant RepositorioCitas as RC
+participant RepositorioPacientes as RP
+participant RepositorioAgendasMedicos as RA
+
+Cliente -> A : asignarCita(idSolicitud, idHueco)
+A -> S : asignarCita(idSolicitud, idHueco)
+S -> S : validarId(idSolicitud); validarId(idHueco)
+S -> O : coordinar(bloque)
+activate O
+note right of O : El bloque de S se ejecuta\nen exclusión mutua
+S -> RS : buscarPorId(idSolicitud)
+alt no existe o no está PENDIENTE_CITACION
+    S --> A : IllegalArgumentException
+end
+S -> RC : existeNoCanceladaPorSolicitud(idSolicitud)
+alt ya tiene cita activa
+    S --> A : IllegalArgumentException
+end
+S -> RP : buscarPorDni(dniPaciente)
+alt paciente inexistente o inactivo
+    S --> A : IllegalArgumentException
+end
+S -> RA : buscarPorId(idHueco)
+alt hueco no DISPONIBLE o con cita asociada
+    S --> A : IllegalArgumentException
+end
+S -> S : new Cita(generarIdCita(), dni, fecha del hueco,\ntipo, idSolicitud, idHueco)
+S -> O : guardarCambios(null, cita, solicitud, CITADA,\nhueco OCUPADO con idCita)
+deactivate O
+S --> A : cita
+A -> A : aCitaDto(cita)
+A --> Cliente : CitaDto
+
+@enduml
+
+
+@startuml CU13_reprogramar_cita
+title CU13 · Reprogramación de una cita
+
+actor "Cliente administrativo" as Cliente
+participant GestionCitasAdministrativasAdaptador as A
+participant GestionCitasAdministrativoImpl as S
+participant OperacionesCitas as O
+participant RepositorioPacientes as RP
+participant RepositorioAgendasMedicos as RA
+
+Cliente -> A : reprogramarCita(idCita, idNuevoHueco)
+A -> S : reprogramarCita(idCita, idNuevoHueco)
+S -> O : coordinar(bloque)
+activate O
+note right of O : El bloque de S se ejecuta\nen exclusión mutua
+S -> O : buscarCitaModificable(idCita)
+alt idNuevoHueco == hueco actual
+    S --> A : IllegalArgumentException
+end
+S -> O : buscarSolicitudCitada(original)
+S -> RP : buscarPorDni(dni) [debe estar activo]
+S -> O : buscarHuecoDeLaCita(original)
+S -> RA : buscarPorId(idNuevoHueco) [debe estar disponible]
+S -> O : guardarCambios(original, reprogramada, -, -,\norigen DISPONIBLE, destino OCUPADO)
+deactivate O
+S --> A : cita reprogramada
+A --> Cliente : CitaDto
+
+@enduml
+
+
+@startuml CU13_cancelar_cita
+title CU13 · Cancelación administrativa
+
+actor "Cliente administrativo" as Cliente
+participant GestionCitasAdministrativasAdaptador as A
+participant GestionCitasAdministrativoImpl as S
+participant OperacionesCitas as O
+
+Cliente -> A : cancelarCita(idCita)
+A -> S : cancelarCita(idCita)
+S -> S : validarId(idCita)
+S -> O : cancelarAdministrativa(idCita)
+activate O
+O -> O : buscarCitaModificable(idCita)
+O -> O : copia con estado CANCELADA
+alt cita sin solicitud
+    O -> O : guardarCambios(original, cancelada)
+else cita con solicitud
+    O -> O : buscarSolicitudCitada(original)
+    O -> O : buscarHuecoDeLaCita(original)
+    O -> O : guardarCambios(original, cancelada, solicitud,\nPENDIENTE_CITACION, hueco DISPONIBLE)
+end
+deactivate O
+S --> A : cita cancelada
+A --> Cliente : CitaDto
+
+note over Cliente, O
+    Limitación detectada (14/12/2026): el adaptador no comprueba
+    la sesión ni el rol ADMINISTRATIVO en el servidor.
+end note
+
+@enduml
