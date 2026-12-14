@@ -1,0 +1,156 @@
+' Ampliación retrospectiva para la entrega final · 14/12/2026 · base 287148e.
+' Responsable del CU: María Ramos Campaya. Modelos nuevos elaborados con asistencia de IA.
+' Se conserva la autoría de los diseños históricos. Revisión humana de esta ampliación pendiente.
+
+@startuml CU19-AS1
+title CU19 · Servidor · Análisis BCE y alcance
+footer RF19 · Análisis retrospectivo · 14/12/2026 · 287148e · Revisión humana pendiente
+
+hide empty members
+class "Administrador" as A <<actor>>
+class "Operador clínico, paciente o proceso del sistema" as X <<actor>>
+class "Entrada de consulta de auditoría" as Q <<boundary>>
+class "Frontera de operación instrumentada" as F <<boundary>>
+class "Autorizar consulta" as U <<control>>
+class "Consultar y acreditar el acceso" as C <<control>>
+class "Clasificar y publicar el hecho" as P <<control>>
+class "Sujeto y permisos" as S <<entity>>
+class "Desenlace y certeza del efecto" as D <<entity>>
+class "Evento de auditoría" as E <<entity>>
+class "Registro ordenado de eventos" as R <<entity>>
+A --> Q
+X --> F
+Q --> U
+U --> S
+Q --> C
+C --> R
+C --> P
+F --> P
+P --> S
+P --> D
+P --> R
+R o-- "0..*" E
+note bottom of F
+  Catálogo instrumentado en el montaje auditado:
+  CU00 (2): abrir y cerrar sesión.
+  CU01 (4): consultar citas, confirmar, solicitar cambio y cancelar.
+  CU18 (7): consultar usuarios, roles, catálogo y permisos de rol;
+  cambiar rol, conceder y retirar permiso.
+  CU07 (2): prescribir y emitir solicitud.
+  CU09 (6): consultar pruebas, crear y consultar informe,
+  incorporar, listar y obtener imagen.
+  CU19 (1): consultar eventos. Total: 22 operaciones.
+end note
+note bottom of E
+  Metadatos de actor, origen, operación, objeto y desenlace.
+  Se proyectan solo campos autorizados por el contrato.
+  Credenciales, referencias de sesión y contenido clínico quedan fuera.
+end note
+@enduml
+
+@startuml CU19-AS2
+title CU19 · Servidor · Consulta protegida del registro
+footer RF19 · Análisis retrospectivo · 14/12/2026 · 287148e · Revisión humana pendiente
+
+hide footbox
+actor Administrador as A
+boundary "Entrada de consulta de auditoría" as B
+control "Autorizar consulta" as U
+control "Consultar y acreditar el acceso" as C
+control "Clasificar y publicar el hecho" as P
+entity "Registro ordenado de eventos" as R
+A -> B : consultar eventos
+B -> U : comprobar sesión, rol administrador y permiso de auditoría
+alt Denegación o admisión indisponible
+  U --> B : denegación o fallo de admisión
+  B -> P : intentar registrar el desenlace observado
+  B --> A : error de acceso o de admisión
+else Admisión válida
+  B -> C : consultar y acreditar
+  C -> R : leer instantánea
+  alt Fallo de lectura
+    C -> P : intentar registrar el fallo
+    C --> B : error de lectura
+  else Instantánea disponible
+    C -> P : acreditar consulta exitosa
+    P -> R : anexar evento
+    alt Anexado acreditado
+      C --> B : entregar instantánea anterior al anexado
+    else No se acredita el anexado
+      C --> B : error de registro, sin entregar filas
+    end
+  end
+  B --> A : instantánea o error
+end
+note over C,R : Una consulta posterior puede observar el hecho de la consulta anterior.
+@enduml
+
+@startuml CU19-AS3
+title CU19 · Servidor · Captura de desenlace y efecto
+footer RF19 · Análisis retrospectivo · 14/12/2026 · 287148e · Revisión humana pendiente
+
+hide footbox
+actor "Actor o proceso del sistema" as A
+boundary "Frontera de operación instrumentada" as F
+control "Ejecutar operación de negocio" as N
+control "Clasificar y publicar el hecho" as P
+entity "Sujeto y desenlace" as D
+entity "Registro ordenado de eventos" as R
+A -> F : solicitar una operación del catálogo
+F -> N : ejecutar según su política de admisión y negocio
+N --> F : resultado o excepción original
+opt Montaje auditado y hecho registrable
+  F -> D : retener actor, operación y efecto acreditado
+  F -> P : preparar metadatos y clasificar
+  alt Rechazo, sin cambio o fallo
+    P -> D : distinguir sin efecto, incierto o no aplica según evidencia
+  else Éxito
+    P -> D : confirmar efecto de la escritura o marcar no aplica para lectura
+  end
+  P -> R : anexar con secuencia única creciente en memoria
+  opt Falla preparación o anexado
+    P --> F : aviso técnico sin alterar el desenlace de negocio
+  end
+end
+F --> A : devolver resultado o excepción original
+note over F,R
+  Flujo general para operaciones instrumentadas distintas de
+  la consulta protegida del propio registro (AS2).
+  Anexado e instantánea son operaciones sincronizadas.
+  El orden de anexado puede diferir del orden de confirmación.
+end note
+@enduml
+
+@startuml CU19-AS4
+title CU19 · Servidor · Recuperaciones sin repetir efectos
+footer RF19 · Análisis retrospectivo · 14/12/2026 · 287148e · Revisión humana pendiente
+
+hide footbox
+actor "Actor o proceso del sistema" as A
+boundary "Frontera de operación instrumentada" as F
+control "Decidir publicación o recuperación" as C
+entity "Solicitud o informe existente" as D
+control "Clasificar y publicar el hecho" as P
+A -> F : emitir ocurrencia CU07 o crear informe CU09
+F -> C : resolver la operación
+C -> D : comprobar existencia y equivalencia
+alt CU07 y solicitud de la misma ocurrencia ya registrada
+  C --> F : recuperar solicitud
+  note right of F : Sin segundo hecho de emisión.
+else CU09 e informe existente equivalente (D-02)
+  C --> F : recuperar informe
+  F -> P : registrar SIN_CAMBIO / SIN_EFECTO
+else Publicación nueva
+  C --> F : devolver objeto creado
+  F -> P : registrar éxito con efecto confirmado
+else Rechazo o fallo
+  C --> F : devolver desenlace original
+  F -> P : clasificar según el efecto acreditado
+end
+F --> A : resultado contractual
+note over F,P
+  El diagrama presupone el montaje auditado.
+  D-02 está implementado en la base revisada.
+  Su ratificación formal figura pendiente en el catálogo.
+end note
+@enduml

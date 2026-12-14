@@ -1,0 +1,94 @@
+' Ampliación retrospectiva para la entrega final · 14/12/2026 · base 287148e.
+' Responsable del CU: María Ramos Campaya. Modelos nuevos elaborados con asistencia de IA.
+' Se conserva la autoría de los diseños históricos. Revisión humana de esta ampliación pendiente.
+
+@startuml CU19-AC1
+title CU19 · Cliente · Análisis BCE
+footer RF19 · Análisis retrospectivo · 14/12/2026 · 287148e · Revisión humana pendiente
+
+hide empty members
+class "Administrador" as A <<actor>>
+class "Área del administrador" as B <<boundary>>
+class "Tabla de auditoría" as T <<boundary>>
+class "Acceso al registro remoto" as R <<boundary>>
+class "Coordinar acceso y navegación" as N <<control>>
+class "Coordinar consulta de auditoría" as C <<control>>
+class "Sesión de trabajo" as S <<entity>>
+class "Instantánea de eventos" as I <<entity>>
+A --> B
+A --> T
+B --> N
+N --> S
+N --> T
+T --> C
+C --> S
+C --> R
+C --> I
+I --> T : filas en orden recibido
+note bottom of T : Lectura de metadatos de auditoría,\ncon fecha y hora UTC.
+@enduml
+
+@startuml CU19-AC2
+title CU19 · Cliente · Entrar, consultar y actualizar
+footer RF19 · Análisis retrospectivo · 14/12/2026 · 287148e · Revisión humana pendiente
+
+hide footbox
+actor Administrador as A
+boundary "Área del administrador" as B
+control "Coordinar acceso y navegación" as N
+entity "Sesión de trabajo" as S
+boundary "Tabla de auditoría" as T
+control "Coordinar consulta de auditoría" as C
+boundary "Acceso al registro remoto" as R
+A -> B : abrir auditoría
+B -> N : solicitar acceso local
+N -> S : comprobar rol y contrato vinculado
+alt Acceso local disponible
+  N -> T : mostrar tarjeta
+  N -> C : iniciar consulta de entrada
+  loop Consulta inicial y actualizaciones explícitas permitidas
+    C -> T : vaciar filas e indicar carga
+    C ->> R : consultar instantánea en segundo plano
+    opt Pulsación adicional durante la carga
+      C -> C : ignorar nueva consulta
+    end
+    R -->> C : filas, lista vacía o fallo
+    ref over C,T : AC3 · Finalización de la consulta
+  end
+else Sin acceso local
+  N --> B : permanecer en el área actual
+end
+@enduml
+
+@startuml CU19-AC3
+title CU19 · Cliente · Publicar o descartar la instantánea
+footer RF19 · Análisis retrospectivo · 14/12/2026 · 287148e · Revisión humana pendiente
+
+hide footbox
+actor Administrador as A
+boundary "Tabla de auditoría" as T
+control "Coordinar acceso y navegación" as N
+control "Coordinar consulta de auditoría" as C
+entity "Sesión de trabajo" as S
+boundary "Acceso al registro remoto" as R
+opt Volver o cerrar sesión durante la consulta
+  A -> N : solicitar salida
+  N -> C : desactivar, limpiar y dejar sin vigencia el resultado
+  opt Cerrar sesión
+    N -> S : terminar la sesión común
+  end
+end
+R -->> C : finalización de la consulta
+C -> S : comprobar sesión, activación y consulta vigentes
+alt Resultado obsoleto
+  C -> C : descartar filas o error
+else Instantánea vigente con filas
+  C --> T : mostrar filas de solo lectura y habilitar actualización
+else Instantánea vigente vacía
+  C --> T : mostrar estado vacío y habilitar actualización
+else Denegación vigente
+  C --> T : vaciar filas, mostrar aviso y bloquear la activación
+else Fallo vigente
+  C --> T : vaciar filas, mostrar aviso y permitir actualizar
+end
+@enduml

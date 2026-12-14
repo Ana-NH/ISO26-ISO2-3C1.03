@@ -1,0 +1,124 @@
+' Ampliación retrospectiva para la entrega final · 14/12/2026 · base 287148e.
+' Responsable del CU: María Ramos Campaya. Modelos nuevos elaborados con asistencia de IA.
+' Se conserva la autoría de los diseños históricos. Revisión humana de esta ampliación pendiente.
+
+@startuml CU07-AS1
+title CU07 · Servidor · Análisis BCE
+footer RF07 · Análisis retrospectivo · 14/12/2026 · 287148e · Revisión humana pendiente
+
+hide empty members
+class "Médico" as M <<actor>>
+class "Entrada de prescripción" as B <<boundary>>
+class "Disparo de revisión periódica" as T <<boundary>>
+class "Identidad y catálogo clínicos" as X <<boundary>>
+class "Registrar plan" as C <<control>>
+class "Revisar y emitir ocurrencias" as E <<control>>
+class "Admisión médica" as A <<control>>
+class "Prescripción periódica" as P <<entity>>
+class "Ocurrencia prevista" as O <<entity>>
+class "Paciente" as D <<entity>>
+class "Solicitud diagnóstica" as S <<entity>>
+class "Alta diagnóstica compartida" as Q <<boundary>>
+M --> B
+B --> A
+A --> X
+B --> C
+C --> D
+C --> X
+C --> P
+C --> E : primera ocurrencia si empieza hoy
+T --> E
+E --> P
+P --> "1..*" O : calendario derivado
+E --> O
+E --> Q
+Q --> S
+O --> "0..1" S
+note bottom of O
+  Ocurrencia conceptual derivada del plan.
+  La solicitud emitida entra en el flujo de citación.
+end note
+@enduml
+
+@startuml CU07-AS2
+title CU07 · Servidor · Admisión, validación y registro
+footer RF07 · Análisis retrospectivo · 14/12/2026 · 287148e · Revisión humana pendiente
+
+hide footbox
+actor Médico as M
+boundary "Entrada de prescripción" as B
+control "Admisión médica" as A
+boundary "Identidad y catálogo clínicos" as X
+control "Registrar plan" as C
+entity "Prescripción periódica" as P
+control "Revisar y emitir ocurrencias" as E
+M -> B : enviar datos de prescripción
+B -> A : admitir sesión médica y resolver identidad profesional
+A -> X : comprobar identidad autorizada
+alt Denegación
+  A --> B : rechazar
+  B --> M : acceso denegado
+else Identidad admitida
+  B -> C : tramitar plan
+  C -> X : comprobar referencias del paciente y del tipo de prueba
+  alt Datos o referencias inválidos
+    C --> B : rechazo de validación
+  else Plan válido
+    C -> P : registrar plan
+    alt Fallo del registro
+      C --> B : alta sin confirmar
+    else Plan guardado
+      opt Fecha inicial igual a la fecha clínica actual
+        C -> E : intentar la primera emisión
+        E --> C : se conserva el plan aunque falle la emisión
+      end
+      C --> B : identificador del plan
+    end
+  end
+  B --> M : resultado del registro
+end
+note over C,P
+  Fecha inicial hoy o futura, intervalo y total positivos.
+  Unidades: días, semanas o meses. Fechas representables
+  calculadas desde la inicial, sin acumular ajustes mensuales.
+end note
+@enduml
+
+@startuml CU07-AS3
+title CU07 · Servidor · Revisión, recuperación y cierre
+footer RF07 · Análisis retrospectivo · 14/12/2026 · 287148e · Revisión humana pendiente
+
+hide footbox
+boundary "Ciclo de vida del servidor" as V
+boundary "Disparo de revisión periódica" as T
+control "Revisar y emitir ocurrencias" as E
+entity "Prescripciones periódicas" as P
+boundary "Alta diagnóstica compartida (CU06)" as Q
+entity "Solicitudes diagnósticas" as S
+V -> T : iniciar revisiones
+loop Pasada tras completar la anterior y esperar el intervalo de revisión
+  T -> E : revisar a fecha clínica actual
+  E -> P : leer planes registrados
+  loop Ocurrencias vencidas hasta el total de cada plan
+    E -> Q : emitir con identidad estable del plan y número de ocurrencia
+    Q -> S : buscar y decidir el alta bajo exclusión mutua
+    alt Existe la solicitud de la misma ocurrencia
+      S --> E : conservar la solicitud y su estado
+    else Falta y el alta es válida
+      S --> E : solicitud pendiente de citación
+    else Emisión fallida
+      S --> E : fallo, con plan conservado para otra revisión
+    end
+  end
+end
+V -> T : cerrar y detener programación
+note over T,E
+  La revisión automática no necesita una sesión médica activa.
+  La coexistencia con la primera emisión no duplica la ocurrencia.
+end note
+note over E,S
+  Ampliaciones posteriores: CU05 consulta el seguimiento del paciente.
+  En montaje auditado, CU19 observa alta y emisión.
+  La recuperación de una solicitud ya emitida no publica otra emisión.
+end note
+@enduml

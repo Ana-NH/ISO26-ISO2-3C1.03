@@ -213,7 +213,8 @@ ServicioInformesImagenes --> RepositorioInformesMedicos
 RepositorioInformesMedicos ..> ResultadoInsercion
 ServicioInformesImagenes ..> ResultadoCreacionInforme
 note right of ResultadoCreacionInforme
-  D-02 propuesto, pendiente de ratificación.
+  D-02 implementado en la base 287148e (revisión documental 14/12/2026).
+  Ratificación formal pendiente.
   Los métodos con señal y sus records son internos.
   El contrato CU09 conserva InformeMedicoDto.
 end note
@@ -221,7 +222,7 @@ note right of HechoAuditoria
   D-01: las fronteras validan IDs opcionales acreditados
   dentro del Supplier y omiten solo los fuera de formato.
   El constructor conserva su validación estricta del actor.
-  D-02 propone admitir ID de INFORME en SIN_CAMBIO
+  D-02 admite ID de INFORME en SIN_CAMBIO
   solo para CU09_CREAR_INFORME.
 end note
 note right of DecisionAdmision
@@ -348,7 +349,7 @@ Adaptador --> Administrador : instantánea solo en éxito o código seguro
 @enduml
 
 @startuml CU19-P4-acceso-clinico
-title P4 · Acceso clínico CU09 y propuesta D-02 de creación de informe
+title P4 · Acceso clínico CU09 y creación o recuperación de informe (D-02)
 actor "Médico" as Medico
 participant GestionInformesImagenesAdaptador as Adaptador
 participant ServicioSesiones as Sesiones
@@ -386,7 +387,7 @@ note over Adaptador, Repo
   El ID de imagen procede del resultado acreditado.
   La readmisión de incorporarImagen pertenece al mismo evento.
 end note
-group D-02 propuesto, pendiente de ratificación · otra llamada CU09
+group D-02 implementado, pendiente de ratificación formal · otra llamada CU09
   Medico -> Adaptador : crearInforme(idPrueba, datos)
   Adaptador -> Sesiones : admitirMedicoAuditado(referencia, observar)
   Sesiones --> Adaptador : decisión original
