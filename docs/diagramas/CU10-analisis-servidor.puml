@@ -1,0 +1,149 @@
+' Reconstrucción retrospectiva de RF10 a partir del requisito,
+' los contratos, el código integrado en develop y los diseños existentes.
+
+@startuml CU10-AS1
+title CU10 · servidor · Clases de análisis BCE
+skinparam shadowing false
+footer RF10 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Cliente del médico" as A <<actor>>
+class "Acceso al registro de realización" as B <<boundary>>
+class "Admisión del médico" as M <<control>>
+class "Registro de realización de pruebas" as C <<control>>
+class "Catálogo de tipos de prueba" as K <<boundary>>
+class "Reloj clínico (Europe/Madrid)" as RL <<boundary>>
+
+class "Sesión del médico" as S <<entity>>
+
+class "Cita" as CI <<entity>> {
+    Identificador
+    Hueco
+    Paciente
+    Fecha programada
+    Estado
+}
+
+class "Hueco de agenda" as H <<entity>> {
+    Médico
+    Estado
+    Cita asociada
+}
+
+class "Solicitud de prueba" as SP <<entity>> {
+    Estado (citada, realizada)
+}
+
+class "Prueba realizada" as PR <<entity>> {
+    Identificador
+    Paciente
+    Modalidad
+    Descripción
+    Fecha de realización
+    Médico
+    Incidencias
+}
+
+A --> B : consulta citas y registra
+B --> M : exige identidad médica
+M --> S : comprueba sesión y rol
+B --> C : delega con el médico admitido
+C --> H : localiza citas del médico
+C --> CI : comprueba y marca realizada
+C --> SP : marca realizada
+C --> K : obtiene modalidad y descripción
+C --> RL : obtiene la hora del registro
+C --> PR : crea
+
+note right of C
+    Solo citas PROGRAMADA o CONFIRMADA,
+    asignadas al médico admitido,
+    con solicitud CITADA coherente.
+    No se registra antes de la hora
+    programada ni dos veces la misma cita.
+    El cliente envía el hueco y la fecha
+    que vio para detectar cambios.
+end note
+
+@enduml
+
+
+@startuml CU10-AS2
+title CU10 · servidor · Consulta de citas del día
+skinparam shadowing false
+footer RF10 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del médico" as A
+boundary "Acceso al registro de realización" as B
+control "Admisión del médico" as M
+entity "Sesión del médico" as S
+control "Registro de realización de pruebas" as C
+entity "Hueco de agenda" as H
+entity "Cita" as CI
+
+A -> B : Consultar citas de una fecha
+B -> M : Exigir identidad médica
+M -> S : Comprobar sesión y rol médico
+alt No autorizado
+    M --> B : Acceso denegado
+    B --> A : Comunicar acceso denegado
+else Autorizado
+    M --> B : Identificador del médico
+    B -> C : Consultar citas del médico en la fecha
+    C -> H : Obtener huecos ocupados del médico
+    loop Cada hueco ocupado
+        C -> CI : Obtener cita asociada
+        C -> C : Descartar si no es coherente\no no admite realización
+    end
+    C --> B : Citas ordenadas por hora
+    B --> A : Listado, que puede estar vacío
+end
+
+@enduml
+
+
+@startuml CU10-AS3
+title CU10 · servidor · Registro de realización e incidencias
+skinparam shadowing false
+footer RF10 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del médico" as A
+boundary "Acceso al registro de realización" as B
+control "Admisión del médico" as M
+control "Registro de realización de pruebas" as C
+entity "Cita" as CI
+entity "Solicitud de prueba" as SP
+boundary "Catálogo de tipos de prueba" as K
+boundary "Reloj clínico (Europe/Madrid)" as RL
+entity "Prueba realizada" as PR
+
+A -> B : Registrar realización (cita, hueco y fecha\nobservados, incidencias)
+B -> M : Exigir identidad médica
+alt No autorizado
+    B --> A : Acceso denegado
+else Autorizado
+    B -> C : Registrar realización
+    C -> C : Validar datos obligatorios
+    C -> CI : Comprobar asignación al médico
+    alt Cita ajena
+        C --> B : Acceso a la cita denegado
+    else Selección cambiada (hueco o fecha)
+        C --> B : Rechazo por cambio de selección
+    else Cita no admite registro o ya registrada
+        C --> B : Rechazo de estado
+    else Correcto
+        C -> SP : Comprobar solicitud citada coherente
+        C -> RL : Obtener instante actual
+        C -> C : Exigir que la hora programada haya llegado
+        C -> K : Obtener modalidad y descripción
+        C -> PR : Crear prueba realizada con incidencias
+        C -> CI : Marcar como realizada
+        C -> SP : Marcar como realizada
+        C --> B : Identificador y fecha de realización
+        B --> A : Confirmar registro
+    end
+end
+
+@enduml

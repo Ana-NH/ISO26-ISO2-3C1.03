@@ -1,0 +1,124 @@
+' Diagramas de secuencia del servidor de CU12 elaborados a partir
+' del código integrado en develop (GestionPacientesAdaptador,
+' GestionPacientesAdministrativoImpl y RepositorioPacientes).
+
+@startuml CU12_alta_paciente
+title CU12 · Alta de un paciente
+
+actor "Cliente administrativo" as Cliente
+participant GestionPacientesAdaptador as A
+participant GestionPacientesAdministrativoImpl as S
+participant RepositorioPacientes as R
+participant Paciente as P
+
+Cliente -> A : darAltaPaciente(dni, datos)
+A -> A : requireNonNull(datos)
+A -> S : darAltaPaciente(dni, nombre, apellidos,\nfechaNacimiento, telefono, email)
+S -> S : validarObligatorio(...) de cada campo
+S -> S : validarFechaNacimiento(fechaNacimiento)
+
+alt algún dato vacío o nulo
+    S --> A : IllegalArgumentException
+    A --> Cliente : IllegalArgumentException
+else datos completos
+    S -> R : existePorDni(dni)
+    R --> S : boolean
+    alt DNI existente
+        S --> A : IllegalArgumentException\n("Ya existe un paciente con ese DNI")
+        A --> Cliente : IllegalArgumentException
+    else DNI nuevo
+        S -> P ** : new Paciente(dni, ...) activo = true
+        S -> R : guardar(paciente)
+        S --> A : paciente
+        A -> A : aDto(paciente)
+        A --> Cliente : PacienteDto
+    end
+end
+
+@enduml
+
+
+@startuml CU12_modificar_paciente
+title CU12 · Modificación de un paciente
+
+actor "Cliente administrativo" as Cliente
+participant GestionPacientesAdaptador as A
+participant GestionPacientesAdministrativoImpl as S
+participant RepositorioPacientes as R
+participant Paciente as P
+
+Cliente -> A : modificarPaciente(dni, datos)
+A -> S : modificarPaciente(dni, nombre, apellidos,\nfechaNacimiento, telefono, email)
+S -> S : validar campos obligatorios y fecha
+S -> S : buscarPacienteExistente(dni)
+S -> R : buscarPorDni(dni)
+R --> S : paciente o null
+
+alt paciente inexistente
+    S --> A : IllegalArgumentException\n("No existe un paciente con ese DNI")
+else paciente dado de baja
+    S --> A : IllegalArgumentException\n("El paciente está dado de baja")
+else paciente activo
+    S -> P : setNombre, setApellidos, setFechaNacimiento,\nsetTelefono, setEmail
+    S --> A : paciente
+    A -> A : aDto(paciente)
+    A --> Cliente : PacienteDto
+end
+
+@enduml
+
+
+@startuml CU12_baja_paciente
+title CU12 · Baja lógica de un paciente
+
+actor "Cliente administrativo" as Cliente
+participant GestionPacientesAdaptador as A
+participant GestionPacientesAdministrativoImpl as S
+participant RepositorioPacientes as R
+participant Paciente as P
+
+Cliente -> A : darBajaPaciente(dni)
+A -> S : darBajaPaciente(dni)
+S -> S : validarObligatorio(dni, "DNI")
+S -> R : buscarPorDni(dni)
+R --> S : paciente o null
+
+alt paciente inexistente
+    S --> A : IllegalArgumentException
+else paciente ya dado de baja
+    S --> A : IllegalArgumentException\n("El paciente ya está dado de baja")
+else paciente activo
+    S -> P : darDeBaja()
+    note right of P : activo = false\nEl registro se conserva
+    S --> A : paciente
+    A --> Cliente : PacienteDto (activo = false)
+end
+
+@enduml
+
+
+@startuml CU12_consultar_paciente
+title CU12 · Consulta de un paciente por DNI
+
+actor "Cliente administrativo" as Cliente
+participant GestionPacientesAdaptador as A
+participant GestionPacientesAdministrativoImpl as S
+participant RepositorioPacientes as R
+
+Cliente -> A : consultarPaciente(dni)
+A -> S : consultarPaciente(dni)
+S -> S : validarObligatorio(dni, "DNI")
+S -> R : buscarPorDni(dni)
+R --> S : paciente o null
+S --> A : paciente o null
+A -> A : Optional.ofNullable(...).map(aDto)
+A --> Cliente : Optional<PacienteDto>
+
+note over Cliente, R
+    Limitación detectada (14/12/2026): GestionPacientesAdaptador
+    no recibe ServicioSesiones ni referencia de sesión. El servidor
+    no comprueba el rol ADMINISTRATIVO; el control lo hace el cliente.
+    ServicioSesiones.admitirAdministrativo(...) ya existe y podría usarse.
+end note
+
+@enduml

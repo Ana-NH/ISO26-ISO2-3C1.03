@@ -1,0 +1,138 @@
+' Reconstrucción retrospectiva de RF05 a partir del requisito,
+' los contratos, el código integrado en develop y los diseños existentes.
+
+@startuml CU05-AS1
+title CU05 · servidor · Clases de análisis BCE
+skinparam shadowing false
+footer RF05 · Modelo de análisis retrospectivo
+hide empty members
+
+class "Cliente del paciente" as A <<actor>>
+class "Acceso a la consulta de seguimientos" as B <<boundary>>
+class "Admisión del paciente" as M <<control>>
+class "Consulta de seguimientos" as C <<control>>
+
+class "Sesión del paciente" as S <<entity>>
+
+class "Prescripción de seguimiento" as PS <<entity>> {
+    Identificador
+    Paciente
+    Médico
+    Tipo de prueba
+    Fecha de inicio
+    Intervalo y unidad
+    Número de pruebas
+}
+
+class "Ocurrencia prevista" as OC <<entity>> {
+    Ordinal
+    Fecha teórica
+}
+
+class "Solicitud de prueba" as SP <<entity>> {
+    Estado
+}
+
+class "Cita" as CI <<entity>> {
+    Fecha
+    Estado
+}
+
+class "Prueba realizada" as PR <<entity>> {
+    Fecha de realización
+}
+
+A --> B : consulta planes y ocurrencias
+B --> M : obtiene el DNI del paciente
+M --> S : comprueba sesión y rol
+B --> C : delega con el DNI admitido
+C --> PS : lee planes del paciente
+PS "1" --> "1..*" OC : genera
+OC --> SP : se relaciona con
+SP --> CI : puede tener
+CI --> PR : puede tener
+
+note right of C
+    El paciente solo ve sus propios planes.
+    Las ocurrencias se devuelven por páginas
+    con un máximo configurable.
+    Solo se muestran solicitudes, citas y
+    realizaciones cuyas relaciones se han
+    verificado; las incoherentes se omiten
+    y se registra un aviso.
+end note
+
+@enduml
+
+
+@startuml CU05-AS2
+title CU05 · servidor · Consulta de prescripciones propias
+skinparam shadowing false
+footer RF05 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del paciente" as A
+boundary "Acceso a la consulta de seguimientos" as B
+control "Admisión del paciente" as M
+entity "Sesión del paciente" as S
+control "Consulta de seguimientos" as C
+entity "Prescripción de seguimiento" as PS
+
+A -> B : Consultar mis seguimientos
+B -> M : Obtener identidad del paciente
+M -> S : Comprobar sesión y rol paciente
+alt No autorizado
+    M --> B : Acceso denegado
+    B --> A : Comunicar acceso denegado
+else Autorizado
+    M --> B : DNI del paciente
+    B -> C : Consultar seguimientos del DNI
+    C -> PS : Obtener prescripciones del paciente
+    C -> C : Ordenar por fecha de inicio
+    C --> B : Planes de seguimiento
+    B --> A : Listado, que puede estar vacío
+end
+
+@enduml
+
+
+@startuml CU05-AS3
+title CU05 · servidor · Consulta paginada de ocurrencias
+skinparam shadowing false
+footer RF05 · Modelo de análisis retrospectivo
+autonumber
+
+actor "Cliente del paciente" as A
+boundary "Acceso a la consulta de seguimientos" as B
+control "Admisión del paciente" as M
+control "Consulta de seguimientos" as C
+entity "Prescripción de seguimiento" as PS
+entity "Solicitud de prueba" as SP
+entity "Cita" as CI
+entity "Prueba realizada" as PR
+
+A -> B : Consultar ocurrencias desde un ordinal
+B -> M : Obtener identidad del paciente
+B -> C : Consultar ocurrencias (DNI, plan, ordinal)
+C -> C : Validar plan informado y ordinal positivo
+C -> PS : Buscar prescripción
+
+alt No existe o es de otro paciente
+    C --> B : Sin resultado
+    B --> A : Plan no disponible
+else Ordinal mayor que el número de pruebas
+    C --> B : Error de validación
+    B --> A : Rechazar ordinal
+else Correcto
+    C -> PS : Calcular fechas teóricas de la página
+    loop Cada ocurrencia de la página
+        C -> SP : Buscar y verificar solicitud
+        C -> CI : Buscar y verificar cita vigente
+        C -> PR : Buscar y verificar realización
+    end
+    C -> C : Omitir relaciones incoherentes
+    C --> B : Página e indicador de continuación
+    B --> A : Ocurrencias con su situación
+end
+
+@enduml

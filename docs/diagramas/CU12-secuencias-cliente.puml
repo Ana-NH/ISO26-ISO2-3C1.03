@@ -1,0 +1,177 @@
+' Diagramas de secuencia del cliente de CU12 elaborados a partir
+' del código integrado en develop (ControladorGestionPacientes,
+' VistaGestionPacientes y EstadoGestionPacientes).
+
+@startuml CU12-cliente-activacion
+title CU12 · Activación de la pantalla de gestión de pacientes
+
+actor Administrativo
+participant NavegadorAplicacion as Navegador
+participant ControladorGestionPacientes as Controlador
+participant "Supplier<Optional<SesionUsuario>>" as Sesion
+participant EstadoGestionPacientes as Modelo
+participant VistaGestionPacientes as Vista
+
+Administrativo -> Navegador : Pulsar "Gestionar pacientes"
+Navegador -> Navegador : área administrativa visible y\naccesoAdministrativo.getAsBoolean()
+
+alt acceso administrativo
+    Navegador -> Controlador : alEntrar.run() → activar()
+    Controlador -> Controlador : iniciar() (registra listeners una sola vez)
+    Controlador -> Controlador : contexto++
+    Controlador -> Sesion : get()
+    Sesion --> Controlador : sesión actual
+    Controlador -> Controlador : sesionDeLaVista = sesión con rol ADMINISTRATIVO o null
+    Controlador -> Modelo : limpiar()
+    Controlador -> Vista : limpiarFormulario()
+    Controlador -> Vista : actualizarControles(estado, tieneAcceso())
+    opt sesionDeLaVista == null
+        Controlador -> Vista : mostrarError("Se requiere una sesión de personal administrativo.")
+    end
+    Navegador -> Navegador : mostrarTarjeta("gestion-pacientes")
+else sin acceso
+    Navegador -> Navegador : No mostrar la pantalla
+end
+
+@enduml
+
+
+@startuml CU12-cliente-consulta
+title CU12 · Consulta de un paciente
+
+actor Administrativo
+participant VistaGestionPacientes as Vista
+participant ControladorGestionPacientes as Controlador
+participant EstadoGestionPacientes as Modelo
+participant SwingWorker as Worker
+participant GestionPacientes as Contrato
+
+Administrativo -> Vista : Introducir DNI y pulsar Consultar
+Vista -> Controlador : consultar()
+Controlador -> Controlador : puedeActuar()
+
+alt sin acceso
+    Controlador -> Controlador : desactivar()
+    Controlador -> Vista : mostrarError(ERROR_ACCESO)
+else operación en curso
+    Controlador -> Controlador : ignorar
+else puede actuar
+    Controlador -> Vista : leerDniBusqueda()
+    Controlador -> Modelo : limpiar()
+    Controlador -> Vista : limpiarFicha()
+    alt DNI vacío
+        Controlador -> Vista : mostrarError("Introduzca el DNI que desea consultar.")
+    else DNI informado
+        Controlador -> Modelo : establecerOperacionEnCurso(true)
+        Controlador -> Vista : mostrarMensaje("Operación en curso…")
+        Controlador -> Worker : execute()
+        Worker -> Contrato : consultarPaciente(dni)
+        Contrato --> Worker : Optional<PacienteDto>
+        Worker -> Controlador : done() en EDT
+        alt contexto o sesión cambiados
+            Controlador -> Controlador : descartar resultado
+        else encontrado
+            Controlador -> Modelo : seleccionar(paciente) [modo FICHA]
+            Controlador -> Vista : mostrarPaciente(paciente)
+            Controlador -> Vista : mostrarMensaje("Paciente encontrado.")
+        else vacío
+            Controlador -> Vista : mostrarMensaje("No se encontró un paciente con ese DNI.")
+        else IllegalArgumentException
+            Controlador -> Vista : mostrarError("La consulta fue rechazada. Revise el DNI.")
+        else otro fallo
+            Controlador -> Vista : mostrarError(ERROR_CONSULTA)
+        end
+        Controlador -> Modelo : establecerOperacionEnCurso(false)
+        Controlador -> Vista : actualizarControles(estado, tieneAcceso())
+    end
+end
+
+@enduml
+
+
+@startuml CU12-cliente-guardar
+title CU12 · Alta o modificación (Guardar)
+
+actor Administrativo
+participant VistaGestionPacientes as Vista
+participant ControladorGestionPacientes as Controlador
+participant EstadoGestionPacientes as Modelo
+participant SwingWorker as Worker
+participant GestionPacientes as Contrato
+
+opt alta
+    Administrativo -> Vista : Pulsar "Nuevo paciente"
+    Vista -> Controlador : prepararAlta()
+    Controlador -> Modelo : prepararAlta() [modo ALTA]
+    Controlador -> Vista : prepararFormularioAlta(leerDniBusqueda())
+end
+
+Administrativo -> Vista : Rellenar datos y pulsar Guardar
+Vista -> Controlador : guardar()
+Controlador -> Controlador : puedeActuar()
+Controlador -> Modelo : modo(), pacienteSeleccionado()
+Controlador -> Vista : leerFormulario()
+
+alt campo vacío
+    Controlador -> Vista : mostrarError("Rellene todos los campos del formulario.")
+else fecha no AAAA-MM-DD
+    Controlador -> Vista : mostrarError("Introduzca una fecha válida con formato AAAA-MM-DD.")
+else datos correctos
+    Controlador -> Controlador : new DatosPacienteDto(...)
+    Controlador -> Worker : execute()
+    alt modo ALTA
+        Worker -> Contrato : darAltaPaciente(dni, datos)
+    else modo FICHA con paciente activo
+        Worker -> Contrato : modificarPaciente(dni, datos)
+    end
+    Contrato --> Worker : PacienteDto
+    Worker -> Controlador : done() en EDT
+    alt correcto y contexto vigente
+        Controlador -> Modelo : seleccionar(paciente)
+        Controlador -> Vista : mostrarPaciente(paciente)
+        Controlador -> Vista : mostrarMensaje("Paciente dado de alta." / "Cambios guardados.")
+    else IllegalArgumentException
+        Controlador -> Vista : mostrarError(motivo del rechazo)
+    else fallo técnico
+        Controlador -> Vista : mostrarError(ERROR_ESCRITURA)
+    end
+end
+
+@enduml
+
+
+@startuml CU12-cliente-baja
+title CU12 · Baja de un paciente con confirmación
+
+actor Administrativo
+participant VistaGestionPacientes as Vista
+participant ControladorGestionPacientes as Controlador
+participant EstadoGestionPacientes as Modelo
+participant SwingWorker as Worker
+participant GestionPacientes as Contrato
+
+Administrativo -> Vista : Pulsar "Dar de baja"
+Vista -> Controlador : solicitarBaja()
+Controlador -> Controlador : puedeActuar()
+Controlador -> Modelo : pacienteSeleccionado()
+
+alt sin paciente o paciente inactivo
+    Controlador -> Controlador : ignorar
+else paciente activo
+    Controlador -> Controlador : contextoConfirmacion = contexto
+    Controlador -> Vista : confirmarBaja(dni)
+    Vista --> Controlador : aceptada
+    alt rechazada, contexto cambiado o selección distinta
+        Controlador -> Controlador : no hacer nada
+    else confirmada
+        Controlador -> Worker : execute()
+        Worker -> Contrato : darBajaPaciente(dni)
+        Contrato --> Worker : PacienteDto (activo = false)
+        Worker -> Controlador : done() en EDT
+        Controlador -> Modelo : seleccionar(paciente)
+        Controlador -> Vista : mostrarPaciente(paciente)
+        Controlador -> Vista : mostrarMensaje("Paciente dado de baja.")
+    end
+end
+
+@enduml
