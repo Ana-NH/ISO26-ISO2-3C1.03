@@ -1,0 +1,27 @@
+@startuml CU03-analisis-cliente
+title Análisis Cliente - CU03: Consultar historial de pruebas realizadas
+
+left to right direction
+skinparam classAttributeIconSize 0
+
+actor "Paciente" as Paciente
+boundary "VistaHistorialPruebasPaciente" as Vista
+control "ControladorHistorialPruebasPaciente" as Control
+entity "SesionUsuario" as Sesion
+boundary "HistorialPruebasPaciente" as Contrato
+entity "PruebaRealizadaDto" as Prueba
+
+Paciente --> Vista : consultar historial / filtrar modalidad / ver detalle
+Vista --> Control : refrescar / filtrar / seleccionar prueba
+Control --> Sesion : comprobar sesión y rol PACIENTE
+Control --> Contrato : consultar historial / modalidad / detalle
+Contrato --> Control : devolver lista o detalle opcional
+Control --> Vista : mostrar pruebas / detalle / mensaje
+
+note right of Control
+Las consultas se ejecutan con SwingWorker
+fuera del EDT. Al desactivar la vista,
+se descarta la respuesta obsoleta.
+end note
+
+@enduml

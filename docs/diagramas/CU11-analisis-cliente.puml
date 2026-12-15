@@ -1,0 +1,30 @@
+@startuml CU11-analisis-cliente
+title Análisis Cliente - CU11: Consultar estadísticas del médico
+
+left to right direction
+skinparam classAttributeIconSize 0
+
+actor "Médico" as Medico
+boundary "VistaEstadisticasMedico" as Vista
+control "ControladorEstadisticasMedico" as Control
+entity "SesionUsuario" as Sesion
+boundary "GestionEstadisticasMedico" as Contrato
+entity "FiltroEstadisticasMedicoDto" as Filtro
+entity "EstadisticasSolicitudesMedicoDto" as Resultado
+
+Medico --> Vista : define fechas y filtros / solicita consulta
+Vista --> Control : consultar / limpiar filtros
+Control --> Sesion : comprobar sesión vigente y rol MEDICO
+Control --> Filtro : construir filtro de fechas, modalidad y prioridad
+Control --> Contrato : consultarEstadisticasMedico(referenciaSesion, filtro)
+Contrato --> Control : devolver estadísticas agregadas
+Control --> Vista : renderizar resultados o mensaje
+
+note right of Control
+Las fechas se validan y las consultas se
+ejecutan con SwingWorker. Se descartan
+respuestas de trabajos o sesiones obsoletos.
+El cliente no decide el identificador médico.
+end note
+
+@enduml

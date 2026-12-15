@@ -1,0 +1,31 @@
+@startuml CU03-analisis-servidor
+title Análisis Servidor - CU03: Consultar historial de pruebas realizadas
+
+left to right direction
+skinparam classAttributeIconSize 0
+
+actor "Paciente autenticado" as Paciente
+boundary "HistorialPruebasPaciente" as Contrato
+control "HistorialPruebasPacienteAdaptador" as Adaptador
+boundary "IdentidadPaciente" as Identidad
+control "GestionHistorialPruebasPacienteService" as Servicio
+entity "LecturaPruebasRealizadas" as Lectura
+entity "PruebaRealizada" as Prueba
+
+Paciente --> Contrato : consultar historial / filtrar modalidad / consultar detalle
+Contrato --> Adaptador : invocar operación
+Adaptador --> Identidad : identidadActual()
+Identidad --> Adaptador : principal con DNI y rol
+Adaptador --> Adaptador : exigir rol PACIENTE y DNI válido
+Adaptador --> Servicio : consultarHistorialPruebas(dni) / consultarHistorialPorModalidad(dni, modalidad) / consultarDetallePrueba(dni, id)
+Servicio --> Lectura : consultarPorPaciente(dni) / buscarPorId(id)
+Lectura --> Prueba : devolver pruebas realizadas
+Servicio --> Adaptador : devolver resultados del paciente
+Adaptador --> Contrato : convertir a PruebaRealizadaDto
+
+note right of Servicio
+El detalle solo se devuelve si la prueba
+existe y pertenece al paciente autenticado.
+end note
+
+@enduml
