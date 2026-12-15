@@ -10,6 +10,7 @@ endlegend
 
 package "es.uclm.esi.iso2.cliente.vista" {
 
+    class CabeceraInforme
     class VistaEstadisticasGlobales <<nuevo>> {
         -resumen: DefaultTableModel
         -prioridades: DefaultTableModel
@@ -121,6 +122,8 @@ package "javax.swing" {
 }
 
 VistaEstadisticasGlobales --|> JPanel
+VistaEstadisticasGlobales *-- CabeceraInforme
+CabeceraInforme --|> JPanel
 
 VistaEstadisticasGlobales ..> EstadisticasGlobalesDto : presenta
 

@@ -2,12 +2,9 @@ package es.uclm.esi.iso2.cliente.vista;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.List;
@@ -66,10 +63,10 @@ public final class VistaGestionIntegraciones extends JPanel {
 
         JPanel formulario = new JPanel(new GridBagLayout());
         formulario.setBackground(Color.WHITE);
-        agregarCampo(formulario, 0, "Identificador", idIntegracion);
-        agregarCampo(formulario, 1, "Tipo de sistema", tipoSistema);
-        agregarCampo(formulario, 2, "Estándar de interoperabilidad", estandar);
-        agregarCampo(formulario, 3, "URL del endpoint", endpointUrl);
+        CamposFormulario.agregar(formulario, 0, "Identificador", idIntegracion);
+        CamposFormulario.agregar(formulario, 1, "Tipo de sistema", tipoSistema);
+        CamposFormulario.agregar(formulario, 2, "Estándar de interoperabilidad", estandar);
+        CamposFormulario.agregar(formulario, 3, "URL del endpoint", endpointUrl);
 
         tablaIntegraciones.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tablaIntegraciones.setRowSelectionAllowed(true);
@@ -108,21 +105,6 @@ public final class VistaGestionIntegraciones extends JPanel {
         add(pie, BorderLayout.SOUTH);
 
         actualizarControles(new EstadoGestionIntegraciones(), false);
-    }
-
-    private static void agregarCampo(JPanel panel, int fila, String texto, Component campo) {
-        var restricciones = new GridBagConstraints();
-        restricciones.gridy = fila;
-        restricciones.anchor = GridBagConstraints.LINE_START;
-        restricciones.insets = new Insets(3, 6, 3, 6);
-        JLabel etiqueta = new JLabel(texto);
-        etiqueta.setLabelFor(campo);
-        restricciones.gridx = 0;
-        panel.add(etiqueta, restricciones);
-        restricciones.gridx = 1;
-        restricciones.weightx = 1;
-        restricciones.fill = GridBagConstraints.HORIZONTAL;
-        panel.add(campo, restricciones);
     }
 
     public EntradaFormulario leerFormulario() {

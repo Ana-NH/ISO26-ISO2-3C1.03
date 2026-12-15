@@ -10,6 +10,7 @@ package "cliente.configuracion" {
  class AplicacionCliente {
   -autenticacion : AutenticacionSSO
   +AplicacionCliente(autenticacion : AutenticacionSSO)
+  +{static} completa(...) : AplicacionCliente
   +iniciar() : void
   -crearYMostrarVentana() : void
   -crearInterfaz() : InterfazCliente

@@ -521,3 +521,7 @@ queda resuelta mediante el PR #80.
 - Validación del renderizado de PlantUML.
 - Revisión humana independiente.
 - Verificación de la integración continua.
+
+## Regresión de transición 1.0.1
+
+La extracción de `CamposFormulario` conserva la distribución de los campos, sus etiquetas y la lectura del formulario. La selección Surefire `*GestionPacientes*,*GestionIntegraciones*` cubre las vistas afectadas. Véanse la [matriz del lanzador](Transicion-1.0.1.md) y las [mediciones de la PR #202](../Informe-1.0.1.md) para distinguir la validación local de la revisión humana pendiente.

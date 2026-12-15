@@ -291,12 +291,13 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
         }
     }
 
-    private static Flujo crearFlujo(IdentidadMedico identidadMedico, Predicate<String> catalogoTiposPrueba) {
+    public static Flujo crearFlujo(IdentidadMedico identidadMedico, Predicate<String> catalogoTiposPrueba) {
         Objects.requireNonNull(identidadMedico);
         var pacientes = new RepositorioPacientes();
         var agendas = new RepositorioAgendasMedicos();
         var solicitudes = new RepositorioSolicitudesEnMemoria(pacientes, catalogoTiposPrueba);
-        var operaciones = new OperacionesCitas(new RepositorioCitas(), solicitudes, agendas);
+        var citas = new RepositorioCitas();
+        var operaciones = new OperacionesCitas(citas, solicitudes, agendas);
         var servicioCitas = new GestionCitasAdministrativoImpl(operaciones, pacientes);
         var servicioListasEspera = new ServicioListasEspera(solicitudes, servicioCitas);
         var servicioSolicitudes = new ServicioSolicitudesMedico(solicitudes);
@@ -312,13 +313,13 @@ public record ComposicionCitasAdministrativas(GestionCitasAdministrativas citas,
         var servicioPaciente = new GestionCitasPacienteService(operaciones);
 
         return new Flujo(administrativa, servicioPaciente, servicioListasEspera, solicitudes, servicioSolicitudes,
-                servicioAgendas, operaciones, new RepositorioPruebasRealizadas());
+                servicioAgendas, operaciones, new RepositorioPruebasRealizadas(), citas);
     }
 
-    private record Flujo(ComposicionCitasAdministrativas administrativa, GestionCitasPacienteService paciente,
+    public record Flujo(ComposicionCitasAdministrativas administrativa, GestionCitasPacienteService paciente,
             ServicioListasEspera listasEspera, RepositorioSolicitudesEnMemoria repositorioSolicitudes,
             ServicioSolicitudesMedico servicioSolicitudes, GestionAgendasMedicosImpl servicioAgendas,
-            OperacionesCitas operaciones, RepositorioPruebasRealizadas realizaciones) {
+            OperacionesCitas operaciones, RepositorioPruebasRealizadas realizaciones, RepositorioCitas citas) {
     }
 
         /**

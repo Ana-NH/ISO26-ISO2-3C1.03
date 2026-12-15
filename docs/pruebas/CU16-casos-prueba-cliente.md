@@ -280,3 +280,7 @@ La verificación limpia del reactor terminó el 13/12/2026 a las 23:15:09 (Europ
 | `GestionInformesOperativosAdaptador` | 16/16 (100 %) | Sin ramas |
 
 Las cifras proceden de los XML de Surefire y JaCoCo generados en los directorios `target` de ambos módulos. Son datos de la verificación completa del reactor. La integración usa repositorios en memoria y llamadas Java dentro de la misma JVM. La verificación excluye la comunicación de red, el SSO externo real y la demostración gráfica del apartado 11.
+
+## Regresión de transición 1.0.1
+
+La extracción de `CabeceraInforme` conserva la cabecera de acciones y la conservación de filas, tipos de columnas y notificaciones de ModeloTablaInforme. La selección Surefire `*InformesOperativos*,*EstadisticasGlobales*` cubre las vistas afectadas. Véanse la [matriz del lanzador](Transicion-1.0.1.md) y las [mediciones de la PR #202](../Informe-1.0.1.md) para distinguir la validación local de la revisión humana pendiente.

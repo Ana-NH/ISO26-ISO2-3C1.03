@@ -1,0 +1,47 @@
+@startuml
+title Transición 1.0.1 — Arranque y componentes en una JVM
+actor Usuario
+package aplicacion {
+  [Lanzador] as L
+  [Entorno] as E
+  [Sesión de escritorio] as S
+  [Datos sintéticos] as D
+}
+package cliente {
+  [AplicacionCliente.completa] as C
+  [ControladorAutenticacion] as A
+  [Navegador y vistas Swing] as V
+}
+[contratos] as API
+package servidor {
+  [ServicioSesiones y ComposicionSeguridad] as SEC
+  [Servicios y adaptadores CU01 a CU21] as SV
+  [Programador CU07] as P
+  database "Repositorios en memoria" as DB
+}
+[SSO, avisos e integración simulados] as EXT
+L --> E : 1. crear
+E --> D : 2. cargar
+D --> SV
+E --> SEC
+E --> S
+E --> SV
+E --> P : 3. iniciar
+E --> C : 4. inyectar contratos
+C --> V : 5. mostrar en EDT
+Usuario --> V
+V --> A
+A --> API
+V --> API
+S ..|> API
+S --> SEC
+SV ..|> API
+SV --> SEC
+SEC --> EXT
+SEC --> DB
+SV --> EXT
+SV --> DB
+P --> SV
+V ..> E : ventana cerrada
+E ..> P : cerrar
+@enduml

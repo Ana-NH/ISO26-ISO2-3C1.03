@@ -292,3 +292,7 @@ La duplicación permanece **pendiente de medición**: no se obtuvo un porcentaje
 En la demostración gráfica se comprobaron manualmente el acceso con administrador, el registro de una integración, su activación simulada mediante la dependencia externa de prueba y su deshabilitación. Se utilizaron datos ficticios; no se realizaron conexiones hospitalarias reales.
 
 La versión del cliente es `1.5.0-SNAPSHOT`, coordinada con el equipo para CU20.
+
+## Regresión de transición 1.0.1
+
+La extracción de `CamposFormulario` conserva las etiquetas, los selectores y la lectura de la configuración. La selección Surefire `*GestionPacientes*,*GestionIntegraciones*` cubre las vistas afectadas. Véanse la [matriz del lanzador](Transicion-1.0.1.md) y las [mediciones de la PR #202](../Informe-1.0.1.md) para distinguir la validación local de la revisión humana pendiente.
