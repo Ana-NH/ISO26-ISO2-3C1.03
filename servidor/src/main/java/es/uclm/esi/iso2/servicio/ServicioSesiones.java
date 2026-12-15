@@ -171,6 +171,11 @@ public final class ServicioSesiones implements GestionSesiones {
         return admitir(referencia, Rol.MEDICO).map(Principal::dni);
     }
 
+    /** Comprueba también caducidad y revocación en los contratos sin referencia propia. */
+    public boolean admiteRol(String referencia, Rol rol) {
+        return admitir(referencia, Objects.requireNonNull(rol)).isPresent();
+    }
+
     private Optional<Principal> admitir(String referencia, Rol rolRequerido) {
         if (estado != null) {
             var decision = admitir(referencia, rolRequerido, Set.of());

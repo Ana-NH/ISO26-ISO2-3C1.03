@@ -117,12 +117,21 @@ public final class ComposicionSeguridad {
             LongSupplier nanoTiempo,
             BiFunction<ComposicionSeguridad, ServicioSesiones, T> completar) {
 
+        return ensamblarCompleto(proveedor, semilla, servicioCitas, auditoria, relojAuditoria,
+                relojSesiones, nanoTiempo, null, null, completar);
+    }
+
+    public static <T> T ensamblarCompleto(ProveedorSSO proveedor, SemillaSeguridad semilla,
+            GestionCitasPaciente servicioCitas, ServicioAuditoria auditoria, Clock relojAuditoria,
+            Clock relojSesiones, LongSupplier nanoTiempo, ServicioInformesOperativos informes,
+            ServicioEstadisticasGlobales estadisticas,
+            BiFunction<ComposicionSeguridad, ServicioSesiones, T> completar) {
         Objects.requireNonNull(auditoria);
         Objects.requireNonNull(relojAuditoria);
 
         return ensamblar(
                 proveedor, semilla, servicioCitas,
-                auditoria, relojAuditoria, null, null,
+                auditoria, relojAuditoria, informes, estadisticas,
                 (autenticacion, estado) -> new ServicioSesiones(
                         estado, autenticacion, relojSesiones,
                         nanoTiempo, new SecureRandom(),

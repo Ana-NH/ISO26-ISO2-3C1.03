@@ -1,0 +1,12 @@
+Bibliotecas incluidas sin modificar en el ejecutable académico
+
+dcm4che 5.34.3 (core, dict, image e imageio)
+Fuentes y avisos originales https://github.com/dcm4che/dcm4che/tree/5.34.3
+Licencias alternativas declaradas en dcm4che-parent
+MPL 1.1 o posterior https://www.mozilla.org/en-US/MPL/1.1/
+GPL 2 o posterior https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+LGPL 2.1 o posterior https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+SLF4J API 2.0.17
+Licencia MIT incluida en META-INF/LICENSE.txt
+https://www.slf4j.org/license.html

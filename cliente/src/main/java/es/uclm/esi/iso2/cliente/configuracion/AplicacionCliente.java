@@ -1,6 +1,7 @@
 package es.uclm.esi.iso2.cliente.configuracion;
 
 import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.time.Clock;
@@ -10,9 +11,11 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import javax.swing.JFrame;
+import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
+import es.uclm.esi.iso2.cliente.controlador.ControladorHistorialPruebasPaciente;
 import es.uclm.esi.iso2.cliente.controlador.ControladorAutenticacion;
 import es.uclm.esi.iso2.cliente.controlador.ControladorRolesPermisos;
 import es.uclm.esi.iso2.cliente.controlador.ControladorIncidenciasEncuestasPaciente;
@@ -35,6 +38,7 @@ import es.uclm.esi.iso2.cliente.controlador.ControladorSeguimientoPeriodico;
 import es.uclm.esi.iso2.cliente.controlador.ControladorSolicitudesMedico;
 import es.uclm.esi.iso2.cliente.modelo.SesionUsuario;
 import es.uclm.esi.iso2.cliente.navegacion.NavegadorAplicacion;
+import es.uclm.esi.iso2.cliente.vista.VistaHistorialPruebasPaciente;
 import es.uclm.esi.iso2.cliente.vista.VistaConfiguracionParametros;
 import es.uclm.esi.iso2.cliente.vista.VistaCitasPaciente;
 import es.uclm.esi.iso2.cliente.vista.VistaGestionCitasAdministrativas;
@@ -54,6 +58,7 @@ import es.uclm.esi.iso2.cliente.vista.VistaInformesOperativos;
 import es.uclm.esi.iso2.cliente.vista.VistaEstadisticasGlobales;
 import es.uclm.esi.iso2.cliente.vista.VistaSeguimientoPeriodico;
 import es.uclm.esi.iso2.cliente.vista.VistaSolicitudPruebaDiagnostica;
+import es.uclm.esi.iso2.contratos.HistorialPruebasPaciente;
 import es.uclm.esi.iso2.contratos.AutenticacionSSO;
 import es.uclm.esi.iso2.contratos.CitasPaciente;
 import es.uclm.esi.iso2.contratos.ConsultaSeguimientoPaciente;
@@ -92,6 +97,7 @@ public class AplicacionCliente {
         private final GestionAgendas gestionAgendas;
         private final GestionCitasAdministrativas gestionCitas;
         private final GestionSesiones sesiones;
+        private final HistorialPruebasPaciente historial;
         private final Function<String, CitasPaciente> vincularCitas;
         private final Function<String, GestionRolesPermisos> vincularRolesPermisos;
         private final Function<String, GestionAuditoria> vincularAuditoria;
@@ -270,7 +276,7 @@ public class AplicacionCliente {
                                 vincularSeguimiento, vincularRealizacion, vincularInformes, vincularConsulta,
                                 vincularNotificaciones, vincularConsultaSeguimiento, vincularIncidenciasEncuestas,
                                 vincularRolesPermisos, vincularAuditoria, vincularInformesOperativos,
-                                vincularEstadisticas, null);
+                                vincularEstadisticas, null, null);
         }
 
         private AplicacionCliente(AutenticacionSSO autenticacion,
@@ -290,7 +296,9 @@ public class AplicacionCliente {
                         Function<String, GestionAuditoria> vincularAuditoria,
                         Function<String, GestionInformesOperativos> vincularInformesOperativos,
                         Function<String, GestionEstadisticasMedico> vincularEstadisticas,
-                        Function<String, GestionEstadisticasGlobales> vincularEstadisticasGlobales) {
+                        Function<String, GestionEstadisticasGlobales> vincularEstadisticasGlobales,
+                        HistorialPruebasPaciente historial) {
+                this.historial = historial;
                 this.autenticacion = autenticacion;
                 this.gestionPacientes = gestionPacientes;
                 this.gestionParametros = gestionParametros;
@@ -668,7 +676,7 @@ public class AplicacionCliente {
                 return new AplicacionCliente(null, null, null, null, null, null, null,
                                 Objects.requireNonNull(sesiones), null, null, null, null, null, null,
                                 null, null, null, null, null, null, null,
-                                Objects.requireNonNull(vincularEstadisticasGlobales));
+                                Objects.requireNonNull(vincularEstadisticasGlobales), null);
         }
 
         /** Compone CU02 con el inicio de sesión y la navegación comunes. */
@@ -707,11 +715,98 @@ public class AplicacionCliente {
                 return Objects.requireNonNull(autenticacion, "autenticacion no puede ser nula");
         }
 
-        public void iniciar() {
-                SwingUtilities.invokeLater(this::crearYMostrarVentana);
+        /** Contratos obligatorios del montaje integrado. */
+        public record Servicios(
+                        GestionSesiones sesiones,
+                        Function<String, CitasPaciente> vincularCitas,
+                        Function<String, NotificacionesPaciente> vincularNotificaciones,
+                        HistorialPruebasPaciente historial,
+                        Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas,
+                        Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
+                        SolicitudPruebaDiagnostica solicitudes,
+                        Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+                        Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+                        Function<String, GestionInformesImagenes> vincularInformes,
+                        Function<String, GestionRealizacionPruebas> vincularRealizacion,
+                        Function<String, GestionEstadisticasMedico> vincularEstadisticas,
+                        GestionPacientes gestionPacientes,
+                        GestionCitasAdministrativas gestionCitas,
+                        GestionAgendas gestionAgendas,
+                        Function<String, GestionListasEspera> vincularListasEspera,
+                        Function<String, GestionInformesOperativos> vincularInformesOperativos,
+                        GestionParametrosSistema gestionParametros,
+                        Function<String, GestionRolesPermisos> vincularRolesPermisos,
+                        Function<String, GestionAuditoria> vincularAuditoria,
+                        GestionIntegraciones gestionIntegraciones,
+                        Function<String, GestionEstadisticasGlobales> vincularEstadisticasGlobales) {
+                public Servicios {
+                        Objects.requireNonNull(sesiones, "sesiones");
+                        Objects.requireNonNull(vincularCitas, "vincularCitas");
+                        Objects.requireNonNull(vincularNotificaciones, "vincularNotificaciones");
+                        Objects.requireNonNull(historial, "historial");
+                        Objects.requireNonNull(vincularIncidenciasEncuestas, "vincularIncidenciasEncuestas");
+                        Objects.requireNonNull(vincularConsultaSeguimiento, "vincularConsultaSeguimiento");
+                        Objects.requireNonNull(solicitudes, "solicitudes");
+                        Objects.requireNonNull(vincularSeguimiento, "vincularSeguimiento");
+                        Objects.requireNonNull(vincularConsulta, "vincularConsulta");
+                        Objects.requireNonNull(vincularInformes, "vincularInformes");
+                        Objects.requireNonNull(vincularRealizacion, "vincularRealizacion");
+                        Objects.requireNonNull(vincularEstadisticas, "vincularEstadisticas");
+                        Objects.requireNonNull(gestionPacientes, "gestionPacientes");
+                        Objects.requireNonNull(gestionCitas, "gestionCitas");
+                        Objects.requireNonNull(gestionAgendas, "gestionAgendas");
+                        Objects.requireNonNull(vincularListasEspera, "vincularListasEspera");
+                        Objects.requireNonNull(vincularInformesOperativos, "vincularInformesOperativos");
+                        Objects.requireNonNull(gestionParametros, "gestionParametros");
+                        Objects.requireNonNull(vincularRolesPermisos, "vincularRolesPermisos");
+                        Objects.requireNonNull(vincularAuditoria, "vincularAuditoria");
+                        Objects.requireNonNull(gestionIntegraciones, "gestionIntegraciones");
+                        Objects.requireNonNull(vincularEstadisticasGlobales, "vincularEstadisticasGlobales");
+                }
         }
 
-        private void crearYMostrarVentana() {
+        public static AplicacionCliente completa(Servicios servicios) {
+                return new AplicacionCliente(null,
+                                servicios.gestionPacientes(),
+                                servicios.gestionParametros(),
+                                servicios.solicitudes(),
+                                servicios.gestionIntegraciones(),
+                                servicios.gestionAgendas(),
+                                servicios.gestionCitas(),
+                                servicios.sesiones(),
+                                servicios.vincularCitas(),
+                                servicios.vincularListasEspera(),
+                                servicios.vincularSeguimiento(),
+                                servicios.vincularRealizacion(),
+                                servicios.vincularInformes(),
+                                servicios.vincularConsulta(),
+                                servicios.vincularNotificaciones(),
+                                servicios.vincularConsultaSeguimiento(),
+                                servicios.vincularIncidenciasEncuestas(),
+                                servicios.vincularRolesPermisos(),
+                                servicios.vincularAuditoria(),
+                                servicios.vincularInformesOperativos(),
+                                servicios.vincularEstadisticas(),
+                                servicios.vincularEstadisticasGlobales(),
+                                servicios.historial());
+        }
+
+        public void iniciar() {
+                iniciar(() -> {});
+        }
+
+        public void iniciar(Runnable alCerrar) {
+                SwingUtilities.invokeLater(() -> {
+                        try {
+                                crearYMostrarVentana(alCerrar);
+                        } catch (RuntimeException | Error fallo) {
+                                alCerrar.run();
+                                throw fallo;
+                        }
+                });
+        }
+
+        private void crearYMostrarVentana(Runnable alCerrar) {
                 var interfaz = crearInterfaz();
                 NavegadorAplicacion navegador = interfaz.navegador();
                 JFrame ventana = new JFrame("Sistema de Radiodiagnóstico");
@@ -719,14 +814,22 @@ public class AplicacionCliente {
                 if (sesiones != null) {
                         ventana.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
                         ventana.addWindowListener(new WindowAdapter() {
+                                @Override public void windowClosed(WindowEvent evento) {
+                                        alCerrar.run();
+                                }
+
                                 @Override public void windowClosing(WindowEvent evento) {
                                         interfaz.autenticacion().cerrarAplicacion(ventana::dispose);
                                 }
                         });
                 }
-                ventana.setContentPane(navegador.getPanelPrincipal());
+                var panel = navegador.getPanelPrincipal();
+                ventana.setContentPane(historial == null ? panel : new JScrollPane(panel));
                 ventana.setMinimumSize(new Dimension(520, 390));
                 ventana.pack();
+                var area = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+                ventana.setSize(Math.min(ventana.getWidth(), area.width),
+                                Math.min(ventana.getHeight(), area.height));
                 ventana.setLocationRelativeTo(null);
                 ventana.setVisible(true);
         }
@@ -835,6 +938,15 @@ public class AplicacionCliente {
                                         () -> controlador.getSesionActual().map(SesionUsuario::rol)
                                                         .orElse(null) == Rol.ADMINISTRATIVO,
                                         controladorCitas::activar, controladorCitas::desactivar);
+                }
+                if (historial != null) {
+                        var vista = new VistaHistorialPruebasPaciente();
+                        var control = new ControladorHistorialPruebasPaciente(
+                                        vista, historial, controlador::getSesionActual);
+                        navegador.registrarHistorialPruebasPaciente(vista,
+                                        () -> controlador.getSesionActual().map(SesionUsuario::rol)
+                                                        .orElse(null) == Rol.PACIENTE,
+                                        control::activar, control::desactivar);
                 }
                 if (vincularCitas != null) {
                         var vistaCitasPaciente = new VistaCitasPaciente();
