@@ -4,93 +4,38 @@ Borradores locales pendientes de revisión. No publicar hasta contar con CI verd
 
 La [PR #202 de Ana-NH](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/pull/202) está abierta en borrador, de `hotfix/1.0.1-lanzador` a `main`. Su descripción y los dos commits citan la [issue #106](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/issues/106), creada por LuciaVilloldo y ya cerrada. No se identificó otra issue de Ana específica del lanzador. Mantener la referencia sin solicitar el cierre.
 
-El nombre de la rama coincide. El HEAD local `2b8645a` precede a `origin/hotfix/1.0.1-lanzador` en dos commits, `35a9624` y `49b132a`. Se actualizaron las referencias remotas sin integrar cambios. Las mediciones y el JAR corresponden al árbol local sin esos dos commits. La PR sigue pendiente de sincronización, validación manual, capturas, nueva medición de CPD y CI sobre la versión combinada. La fusión requiere revisión y aprobación independientes.
+Los commits de Ana `35a9624` y `49b132a` están incorporados en la base local `eddd274`. Las cifras finales incluyen la corrección de compatibilidad y la prueba de construcción de Ana. La firma de 21 parámetros no recibe historial. El lanzador utiliza `completa(Servicios)` con el historial real de CU03. La comprobación externa verificó una fila en la tabla de pruebas del paciente. Mantener el borrador hasta completar revisión manual, capturas y CI.
 
-## Sincronización manual de la rama existente
-
-Trabajar desde la copia -6. Revisar el estado y cada diferencia antes de ejecutar los comandos. Detenerse ante cualquier cambio ajeno al hotfix. Los comandos siguientes son una propuesta para la persona responsable y no se han ejecutado como secuencia de integración.
-
-```powershell
-git status -sb
-git branch --show-current
-git fetch origin hotfix/1.0.1-lanzador
-git rev-list --left-right --count HEAD...origin/hotfix/1.0.1-lanzador
-git log --oneline HEAD..origin/hotfix/1.0.1-lanzador
-```
-
-Antes de confirmar cambios se espera la rama hotfix indicada y el recuento 0 local y 2 remotos. Si el remoto ha avanzado, revisar primero el nuevo delta.
-
-```powershell
-git add -- cliente/src/main/java/es/uclm/esi/iso2/cliente/modelo cliente/src/main/java/es/uclm/esi/iso2/cliente/vista
-git diff --cached --check
-git diff --cached --stat
-git commit -m "refactor(cliente): compartir tablas y componentes Swing (#106)"
-
-git add -- pom.xml cliente/pom.xml contratos/pom.xml servidor/pom.xml cliente/src/main/java servidor/src/main/java aplicacion/pom.xml aplicacion/src
-git diff --cached --check
-git diff --cached --stat
-git commit -m "feat(aplicacion): integrar el lanzador de los 22 CU (#106)"
-
-git add -- DECISIONS.md README.md docs/diagramas docs/pruebas docs/Entrega-1.0.1.md docs/Informe-1.0.1.md
-git diff --cached --check
-git diff --cached --stat
-git commit -m "docs: registrar transición y validación de la PR #202 (#106)"
-git status --short
-```
-
-Con el árbol limpio, reaplicar únicamente los commits locales aún no publicados sobre los dos commits remotos. No forzar el push.
-
-```powershell
-git rebase origin/hotfix/1.0.1-lanzador
-```
-
-Revisar `AplicacionCliente.java` aunque Git no detecte conflictos textuales. Conservar la fábrica remota de 21 parámetros y su prueba, la sobrecarga local `completa(Servicios)` y el historial de CU03. El constructor privado local recibe un último argumento adicional para el historial. En la llamada de la fábrica antigua, que carece de ese contrato, añadir el argumento final `null` únicamente para compatibilidad. La fábrica integrada debe seguir exigiendo los 22 contratos. Conservar el catálogo y el diagrama remotos de CU00. Si el rebase se detiene, resolver y revisar los archivos indicados por Git, añadirlos con `git add -- <ruta>` y ejecutar `git rebase --continue`. Si la adaptación se hace después del rebase, confirmarla en un commit local aparte.
-
-```powershell
-git status -sb
-git diff --check origin/hotfix/1.0.1-lanzador...HEAD
-mvn -B "-Djava.awt.headless=true" clean verify
-Get-FileHash -Algorithm SHA256 aplicacion/target/radiodiagnostico-1.0.1.jar
-```
-
-Volver a medir CPD por módulo y global, ejecutar el JAR aislado, actualizar las cifras y confirmar los cambios documentales. Solo con la validación local correcta y después de revisar los commits, actualizar la misma rama de la PR.
-
-```powershell
-git push -u origin HEAD:hotfix/1.0.1-lanzador
-```
-
-Si Git rechaza el avance, revisar de nuevo el remoto. No usar force. Mantener el borrador hasta completar pruebas manuales, capturas, CPD y CI.
-
-## Evidencia local antes de sincronizar
+## Evidencia local tras el rebase y la corrección de CU03
 
 | Módulo | Estado | Grupos | Tokens | Líneas no vacías (CU07) | Líneas físicas totales |
 |---|---|---:|---:|---:|---:|
 | contratos | Inicial | 0 | 0 / 3394 (0,00 %) | 0 / 1349 (0,00 %) | 0 / 1596 (0,00 %) |
 | contratos | Final | 0 | 0 / 3394 (0,00 %) | 0 / 1349 (0,00 %) | 0 / 1596 (0,00 %) |
 | cliente | Inicial | 22 | 3138 / 84834 (3,70 %) | 541 / 14717 (3,68 %) | 541 / 17279 (3,13 %) |
-| cliente | Final | 19 | 2238 / 84533 (2,65 %) | 402 / 14697 (2,74 %) | 402 / 17253 (2,33 %) |
+| cliente | Final | 21 | 2480 / 84870 (2,92 %) | 433 / 14741 (2,94 %) | 433 / 17298 (2,50 %) |
 | servidor | Inicial | 1 | 260 / 48308 (0,54 %) | 74 / 8846 (0,84 %) | 74 / 10381 (0,71 %) |
 | servidor | Final | 1 | 260 / 48308 (0,54 %) | 74 / 8846 (0,84 %) | 74 / 10381 (0,71 %) |
 | aplicacion | Inicial | 0 | 0 / 5280 (0,00 %) | 0 / 309 (0,00 %) | 0 / 338 (0,00 %) |
 | aplicacion | Final | 0 | 0 / 5280 (0,00 %) | 0 / 309 (0,00 %) | 0 / 338 (0,00 %) |
 | global | Inicial | 23 | 3398 / 141816 (2,40 %) | 615 / 25221 (2,44 %) | 615 / 29594 (2,08 %) |
-| global | Final | 20 | 2498 / 141515 (1,77 %) | 476 / 25201 (1,89 %) | 476 / 29568 (1,61 %) |
+| global | Final | 22 | 2740 / 141852 (1,93 %) | 507 / 25245 (2,01 %) | 507 / 29613 (1,71 %) |
 
 | Módulo | Versión del reactor | Pruebas | Fallos | Errores | Omitidas | Líneas | Ramas | Duplicadas / analizadas | CPD |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | contratos | 1.0.0 | 0 | 0 | 0 | 0 | — | — | 0 / 1349 | 0,00 % |
 | contratos | 1.0.1 | 0 | 0 | 0 | 0 | — | — | 0 / 1349 | 0,00 % |
 | cliente | 1.0.0 | 1952 | 0 | 0 | 0 | 94,45 % | 83,04 % | 538 / 14609 | 3,68 % |
-| cliente | 1.0.1 | 1952 | 0 | 0 | 0 | 93,68 % | 82,92 % | 402 / 14697 | 2,74 % |
+| cliente | 1.0.1 | 1953 | 0 | 0 | 0 | 93,70 % | 82,92 % | 433 / 14741 | 2,94 % |
 | servidor | 1.0.0 | 3055 | 0 | 0 | 0 | 97,45 % | 90,50 % | 74 / 8833 | 0,84 % |
 | servidor | 1.0.1 | 3055 | 0 | 0 | 0 | 97,43 % | 90,50 % | 74 / 8846 | 0,84 % |
 | aplicacion | 1.0.1 | 8 | 0 | 0 | 0 | 92,13 % | 95,83 % | 0 / 309 | 0,00 % |
 | global | 1.0.0 | 5007 | 0 | 0 | 0 | 95,39 % | 85,83 % | 612 / 24791 | 2,47 % |
-| global | 1.0.1 | 5015 | 0 | 0 | 0 | 94,81 % | 85,80 % | 476 / 25201 | 1,89 % |
+| global | 1.0.1 | 5016 | 0 | 0 | 0 | 94,81 % | 85,80 % | 507 / 25245 | 2,01 % |
 
 Ambas construcciones finalizaron con **BUILD SUCCESS**. Cobertura global ponderada por los contadores de JaCoCo de los módulos medidos. Contratos no genera datos de ejecución.
 
-El ejecutable local `aplicacion/target/radiodiagnostico-1.0.1.jar` ocupa 2.338.267 bytes. SHA-256 `fd501a1bebcc0407db6bc0383bbf74463861e9eb4864d9c6e323e5e54a7d6959`. Arranque externo, cuatro roles, navegación de CU00 a CU21 y cierre con sesión activa comprobados mediante automatización. Ver [procedimiento y bloques eliminados](Informe-1.0.1.md). Las mediciones iniciales corresponden al hotfix anterior al ajuste de CPD. Los hashes cambiarán al reconstruir la entrega.
+El ejecutable local `aplicacion/target/radiodiagnostico-1.0.1.jar` ocupa 2.338.703 bytes. SHA-256 `ee576df0fd064359ee15d6ef8e5592701ee367c632f8370cd85f5b750dd707c3`. Arranque externo, cuatro roles, navegación de CU00 a CU21 y cierre con sesión activa comprobados mediante automatización. Ver [procedimiento y bloques eliminados](Informe-1.0.1.md). Las mediciones iniciales corresponden al hotfix anterior al ajuste de CPD. Los hashes cambiarán al reconstruir la entrega.
 
 ## Texto para actualizar manualmente la PR #202 tras la sincronización
 
@@ -110,7 +55,7 @@ La entrega v1.0.0 incluía demostraciones parciales. La transición requiere una
 
 ### Verificación y riesgos
 
-Consultar el [informe local](Informe-1.0.1.md) y ejecutar la [matriz de aceptación](pruebas/Transicion-1.0.1.md). La simulación es local, monousuario y volátil. Revisar la revocación de sesiones, las rutas de permisos aplicados, la independencia del JAR, la usabilidad en pantallas pequeñas y el cierre. Verificar de nuevo el objetivo inferior al 3 % en cliente y globalmente tras sincronizar la rama. Las pruebas locales no sustituyen CI.
+Consultar el [informe local](Informe-1.0.1.md) y ejecutar la [matriz de aceptación](pruebas/Transicion-1.0.1.md). La simulación es local, monousuario y volátil. Revisar la revocación de sesiones, las rutas de permisos aplicados, la independencia del JAR, la usabilidad en pantallas pequeñas y el cierre. Se verificó el objetivo inferior al 3 % en cliente y globalmente después del rebase. Las pruebas locales no sustituyen CI.
 
 ### Uso de IA y revisión humana
 

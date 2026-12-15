@@ -422,7 +422,10 @@ public class AplicacionCliente {
                                 Objects.requireNonNull(gestionCitas, "gestionCitas no puede ser nula"));
         }
 
-        /** Compone todos los servicios admitidos por la navegación autenticada. */
+        /**
+         * Compatibilidad con la firma anterior a CU03, que no recibe un historial.
+         * El lanzador usa {@link #completa(Servicios)} y exige ese contrato.
+         */
         public static AplicacionCliente completa(GestionSesiones sesiones,
                         Function<String, CitasPaciente> vincularCitas, GestionCitasAdministrativas gestionCitas,
                         SolicitudPruebaDiagnostica solicitudes, GestionPacientes pacientes, GestionAgendas agendas,
@@ -461,7 +464,7 @@ public class AplicacionCliente {
                                 Objects.requireNonNull(vincularAuditoria, "vincularAuditoria"),
                                 Objects.requireNonNull(vincularInformesOperativos, "vincularInformesOperativos"),
                                 Objects.requireNonNull(vincularEstadisticas, "vincularEstadisticas"),
-                                Objects.requireNonNull(vincularEstadisticasGlobales, "vincularEstadisticasGlobales"));
+                                Objects.requireNonNull(vincularEstadisticasGlobales, "vincularEstadisticasGlobales"), null);
         }
 
         /** Recibe únicamente contratos y el enlace de citas de la composición autenticada. */

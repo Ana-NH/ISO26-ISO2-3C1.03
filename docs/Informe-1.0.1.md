@@ -15,9 +15,9 @@ El delta de origin/develop respecto a v1.0.0 comprendía 41 archivos y ningún c
 
 La [PR #202 de Ana-NH](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/pull/202) está abierta en borrador, de `hotfix/1.0.1-lanzador` a `main`. Su descripción y los dos commits citan la [issue #106](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/issues/106), creada por LuciaVilloldo y ya cerrada. No se identificó otra issue de Ana específica del lanzador. Mantener la referencia sin solicitar el cierre.
 
-El nombre de la rama coincide. El HEAD local `2b8645a` precede a `origin/hotfix/1.0.1-lanzador` en dos commits, `35a9624` y `49b132a`. Se actualizaron las referencias remotas sin integrar cambios. Las mediciones y el JAR corresponden al árbol local sin esos dos commits. La PR sigue pendiente de sincronización, validación manual, capturas, nueva medición de CPD y CI sobre la versión combinada. La fusión requiere revisión y aprobación independientes.
+Los commits de Ana `35a9624` y `49b132a` están incorporados en la base local `eddd274`. Las cifras finales incluyen la corrección de compatibilidad y la prueba de construcción de Ana. La firma de 21 parámetros no recibe historial. El lanzador utiliza `completa(Servicios)` con el historial real de CU03. La comprobación externa verificó una fila en la tabla de pruebas del paciente. Mantener el borrador hasta completar revisión manual, capturas y CI.
 
-**26 archivos modificados**
+**26 archivos modificados en el hotfix respecto a 49b132a**
 
 - `DECISIONS.md`
 - `README.md`
@@ -46,7 +46,7 @@ El nombre de la rama coincide. El HEAD local `2b8645a` precede a `origin/hotfix/
 - `servidor/src/main/java/es/uclm/esi/iso2/servicio/ComposicionSeguridad.java`
 - `servidor/src/main/java/es/uclm/esi/iso2/servicio/ServicioSesiones.java`
 
-**17 archivos nuevos**
+**17 archivos añadidos en el hotfix respecto a 49b132a**
 
 - `aplicacion/pom.xml`
 - `aplicacion/src/main/java/es/uclm/esi/iso2/aplicacion/Datos.java`
@@ -66,7 +66,7 @@ El nombre de la rama coincide. El HEAD local `2b8645a` precede a `origin/hotfix/
 - `docs/diagramas/Transicion-1.0.1.puml`
 - `docs/pruebas/Transicion-1.0.1.md`
 
-El resultado de `git diff --shortstat` es `26 files changed, 277 insertions(+), 225 deletions(-)`. Los archivos sin seguimiento se listan aparte. La comprobación `git diff --check` no produjo diagnósticos.
+El hotfix contiene 43 archivos respecto a la base remota. La corrección posterior al rebase solo afecta a AplicacionCliente.java y a los tres informes con mediciones. Se conservan las 5.015 pruebas previas y se añade la prueba de Ana.
 
 ## B. Implementación
 
@@ -112,31 +112,31 @@ Se utilizó Temurin 21.0.4 y Maven 3.10.0 con MAVEN_ARGS=-o y la caché local. L
 | contratos | 1.0.0 | 0 | 0 | 0 | 0 | — | — | 0 / 1349 | 0,00 % |
 | contratos | 1.0.1 | 0 | 0 | 0 | 0 | — | — | 0 / 1349 | 0,00 % |
 | cliente | 1.0.0 | 1952 | 0 | 0 | 0 | 94,45 % | 83,04 % | 538 / 14609 | 3,68 % |
-| cliente | 1.0.1 | 1952 | 0 | 0 | 0 | 93,68 % | 82,92 % | 402 / 14697 | 2,74 % |
+| cliente | 1.0.1 | 1953 | 0 | 0 | 0 | 93,70 % | 82,92 % | 433 / 14741 | 2,94 % |
 | servidor | 1.0.0 | 3055 | 0 | 0 | 0 | 97,45 % | 90,50 % | 74 / 8833 | 0,84 % |
 | servidor | 1.0.1 | 3055 | 0 | 0 | 0 | 97,43 % | 90,50 % | 74 / 8846 | 0,84 % |
 | aplicacion | 1.0.1 | 8 | 0 | 0 | 0 | 92,13 % | 95,83 % | 0 / 309 | 0,00 % |
 | global | 1.0.0 | 5007 | 0 | 0 | 0 | 95,39 % | 85,83 % | 612 / 24791 | 2,47 % |
-| global | 1.0.1 | 5015 | 0 | 0 | 0 | 94,81 % | 85,80 % | 476 / 25201 | 1,89 % |
+| global | 1.0.1 | 5016 | 0 | 0 | 0 | 94,81 % | 85,80 % | 507 / 25245 | 2,01 % |
 
 Ambas construcciones finalizaron con **BUILD SUCCESS**. Cobertura global ponderada por los contadores de JaCoCo de los módulos medidos. Contratos no genera datos de ejecución.
 
 ### Reducción de duplicación en 1.0.1
 
-Se comparan el hotfix local antes de extraer componentes y el mismo árbol después de la refactorización. El informe de 1.0.0 de la tabla anterior es una referencia histórica distinta.
+Se compara el hotfix anterior a las extracciones con la versión tras incorporar la fábrica de Ana. Los pasos focalizados inferiores son históricos y preceden al rebase. El informe de 1.0.0 de la tabla anterior es una referencia histórica distinta.
 
 | Módulo | Estado | Grupos | Tokens | Líneas no vacías (CU07) | Líneas físicas totales |
 |---|---|---:|---:|---:|---:|
 | contratos | Inicial | 0 | 0 / 3394 (0,00 %) | 0 / 1349 (0,00 %) | 0 / 1596 (0,00 %) |
 | contratos | Final | 0 | 0 / 3394 (0,00 %) | 0 / 1349 (0,00 %) | 0 / 1596 (0,00 %) |
 | cliente | Inicial | 22 | 3138 / 84834 (3,70 %) | 541 / 14717 (3,68 %) | 541 / 17279 (3,13 %) |
-| cliente | Final | 19 | 2238 / 84533 (2,65 %) | 402 / 14697 (2,74 %) | 402 / 17253 (2,33 %) |
+| cliente | Final | 21 | 2480 / 84870 (2,92 %) | 433 / 14741 (2,94 %) | 433 / 17298 (2,50 %) |
 | servidor | Inicial | 1 | 260 / 48308 (0,54 %) | 74 / 8846 (0,84 %) | 74 / 10381 (0,71 %) |
 | servidor | Final | 1 | 260 / 48308 (0,54 %) | 74 / 8846 (0,84 %) | 74 / 10381 (0,71 %) |
 | aplicacion | Inicial | 0 | 0 / 5280 (0,00 %) | 0 / 309 (0,00 %) | 0 / 338 (0,00 %) |
 | aplicacion | Final | 0 | 0 / 5280 (0,00 %) | 0 / 309 (0,00 %) | 0 / 338 (0,00 %) |
 | global | Inicial | 23 | 3398 / 141816 (2,40 %) | 615 / 25221 (2,44 %) | 615 / 29594 (2,08 %) |
-| global | Final | 20 | 2498 / 141515 (1,77 %) | 476 / 25201 (1,89 %) | 476 / 29568 (1,61 %) |
+| global | Final | 22 | 2740 / 141852 (1,93 %) | 507 / 25245 (2,01 %) | 507 / 29613 (1,71 %) |
 
 Cada XML de PMD CPD 3.26.0 aporta los intervalos inclusivos de cada aparición. Se cuenta una vez cada pareja archivo y posición, incluso si hay grupos solapados. Para tokens se usa la unión de `begintoken..endtoken` y la suma de `totalNumberOfTokens`. Para líneas se usa la unión de `line..endline`. El criterio de CU07 divide por líneas no vacías de src/main/java, incluidos los comentarios. La columna de líneas físicas totales incluye además las vacías en el denominador, como referencia para la PR. Si una línea contiene varios tokens repetidos solo cuenta una vez en la métrica por líneas. El global suma numeradores y denominadores de los XML por módulo, sin detectar clones entre módulos. Aplicación incluye en su XML los once archivos de simulación añadidos por Build Helper, sin coincidencias. Su denominador histórico de líneas se limita a las fuentes propias.
 
@@ -161,8 +161,8 @@ Se mantuvieron las firmas de AplicacionCliente y ControladorAutenticacion. El re
 
 | Propiedad | Valor |
 |---|---|
-| Tamaño | 2.338.267 bytes |
-| SHA-256 | `fd501a1bebcc0407db6bc0383bbf74463861e9eb4864d9c6e323e5e54a7d6959` |
+| Tamaño | 2.338.703 bytes |
+| SHA-256 | `ee576df0fd064359ee15d6ef8e5592701ee367c632f8370cd85f5b750dd707c3` |
 | Ejecución aislada | Se copió solo el JAR a una carpeta temporal ajena al repositorio y se ejecutó el comando siguiente con Temurin 21. La ventana «Sistema de Radiodiagnóstico» se abrió y el proceso terminó al cerrarla. |
 | Recorrido gráfico automatizado | Una segunda ejecución con un auxiliar Java temporal sobre el JAR abrió sesión con cada rol, pulsó las 21 opciones, volvió a cada menú y cerró sesión. Se comprobó el proveedor DICOM de ImageIO, el desplazamiento horizontal y vertical a 900 × 600 y el cierre con Mis citas abierto. El proceso terminó dentro del plazo. |
 
@@ -182,4 +182,4 @@ Seguir los cinco [recorridos de aceptación](pruebas/Transicion-1.0.1.md) y regi
 
 ## G. Entrega
 
-El [borrador de entrega](Entrega-1.0.1.md) incluye separación de commits, PR, revisión de IA, notas de release, carga del JAR, reintegración en develop y textos de Wiki. Quedan pendientes revisión independiente, aprobación, CI remota y publicación manual.
+El [borrador de entrega](Entrega-1.0.1.md) incluye PR, revisión de IA, notas de release, carga del JAR, reintegración en develop y textos de Wiki. Quedan pendientes revisión independiente, aprobación, CI remota y publicación manual.

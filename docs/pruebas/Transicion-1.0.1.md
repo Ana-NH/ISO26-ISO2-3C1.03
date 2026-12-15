@@ -76,19 +76,19 @@ Desde la raíz ejecutar `mvn "-Djava.awt.headless=true" clean verify`. Revisar e
 
 La [PR #202 de Ana-NH](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/pull/202) está abierta en borrador, de `hotfix/1.0.1-lanzador` a `main`. Su descripción y los dos commits citan la [issue #106](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/issues/106), creada por LuciaVilloldo y ya cerrada. No se identificó otra issue de Ana específica del lanzador. Mantener la referencia sin solicitar el cierre.
 
-El nombre de la rama coincide. El HEAD local `2b8645a` precede a `origin/hotfix/1.0.1-lanzador` en dos commits, `35a9624` y `49b132a`. Se actualizaron las referencias remotas sin integrar cambios. Las mediciones y el JAR corresponden al árbol local sin esos dos commits. La PR sigue pendiente de sincronización, validación manual, capturas, nueva medición de CPD y CI sobre la versión combinada. La fusión requiere revisión y aprobación independientes.
+Los commits de Ana `35a9624` y `49b132a` están incorporados en la base local `eddd274`. Las cifras finales incluyen la corrección de compatibilidad y la prueba de construcción de Ana. La firma de 21 parámetros no recibe historial. El lanzador utiliza `completa(Servicios)` con el historial real de CU03. La comprobación externa verificó una fila en la tabla de pruebas del paciente. Mantener el borrador hasta completar revisión manual, capturas y CI.
 
 | Módulo | Estado | Grupos | Tokens | Líneas no vacías (CU07) | Líneas físicas totales |
 |---|---|---:|---:|---:|---:|
 | contratos | Inicial | 0 | 0 / 3394 (0,00 %) | 0 / 1349 (0,00 %) | 0 / 1596 (0,00 %) |
 | contratos | Final | 0 | 0 / 3394 (0,00 %) | 0 / 1349 (0,00 %) | 0 / 1596 (0,00 %) |
 | cliente | Inicial | 22 | 3138 / 84834 (3,70 %) | 541 / 14717 (3,68 %) | 541 / 17279 (3,13 %) |
-| cliente | Final | 19 | 2238 / 84533 (2,65 %) | 402 / 14697 (2,74 %) | 402 / 17253 (2,33 %) |
+| cliente | Final | 21 | 2480 / 84870 (2,92 %) | 433 / 14741 (2,94 %) | 433 / 17298 (2,50 %) |
 | servidor | Inicial | 1 | 260 / 48308 (0,54 %) | 74 / 8846 (0,84 %) | 74 / 10381 (0,71 %) |
 | servidor | Final | 1 | 260 / 48308 (0,54 %) | 74 / 8846 (0,84 %) | 74 / 10381 (0,71 %) |
 | aplicacion | Inicial | 0 | 0 / 5280 (0,00 %) | 0 / 309 (0,00 %) | 0 / 338 (0,00 %) |
 | aplicacion | Final | 0 | 0 / 5280 (0,00 %) | 0 / 309 (0,00 %) | 0 / 338 (0,00 %) |
 | global | Inicial | 23 | 3398 / 141816 (2,40 %) | 615 / 25221 (2,44 %) | 615 / 29594 (2,08 %) |
-| global | Final | 20 | 2498 / 141515 (1,77 %) | 476 / 25201 (1,89 %) | 476 / 29568 (1,61 %) |
+| global | Final | 22 | 2740 / 141852 (1,93 %) | 507 / 25245 (2,01 %) | 507 / 29613 (1,71 %) |
 
-JAR local de 2.338.267 bytes con SHA-256 `fd501a1bebcc0407db6bc0383bbf74463861e9eb4864d9c6e323e5e54a7d6959`. Ver el [informe de transición](../Informe-1.0.1.md) para los denominadores y la cobertura.
+JAR local de 2.338.703 bytes con SHA-256 `ee576df0fd064359ee15d6ef8e5592701ee367c632f8370cd85f5b750dd707c3`. Ver el [informe de transición](../Informe-1.0.1.md) para los denominadores y la cobertura.
