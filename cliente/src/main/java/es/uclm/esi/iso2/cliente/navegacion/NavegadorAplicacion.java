@@ -53,12 +53,12 @@ public class NavegadorAplicacion {
     private final Map<Rol, String> tarjetasPorRol;
     private final Map<Rol, JPanel> areasPorRol = new EnumMap<>(Rol.class);
     private final JPanel areaAdministrativa;
-    private final JPanel accionesAdministrativo = new JPanel();
+    private final JPanel accionesAdministrativo = new JPanel(new java.awt.GridLayout(0, 2, 6, 6));
     private final JPanel areaAdministrador;
-    private final JPanel accionesAdministrador = new JPanel();
+    private final JPanel accionesAdministrador = new JPanel(new java.awt.GridLayout(0, 2, 6, 6));
     private final JPanel areaMedica;
-    private final JPanel accionesMedico = new JPanel();
-    private final JPanel accionesPaciente = new JPanel();
+    private final JPanel accionesMedico = new JPanel(new java.awt.GridLayout(0, 2, 6, 6));
+    private final JPanel accionesPaciente = new JPanel(new java.awt.GridLayout(0, 2, 6, 6));
     private String tarjetaActual;
     private Runnable alSalirGestionPacientes;
     private Runnable alSalirGestionAgendas;

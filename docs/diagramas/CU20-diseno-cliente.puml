@@ -25,6 +25,7 @@ package "cliente.navegacion" {
 }
 
 package "cliente.vista" {
+  class CamposFormulario
   class VistaGestionIntegraciones {
     + leerFormulario() : EntradaFormulario
     + obtenerIntegracionSeleccionada() : IntegracionDto
@@ -108,6 +109,7 @@ AplicacionCliente ..> VistaGestionIntegraciones : crea
 AplicacionCliente ..> ControladorGestionIntegraciones : crea e inicializa
 NavegadorAplicacion ..> JPanel : recibe el panel en el registro
 VistaGestionIntegraciones --|> JPanel
+VistaGestionIntegraciones ..> CamposFormulario : agrega campos
 ControladorAutenticacion ..> SesionUsuario : getSesionActual()
 ControladorGestionIntegraciones --> SesionUsuario : consulta vía Supplier y guarda la sesión activa
 ControladorGestionIntegraciones --> VistaGestionIntegraciones : inyectada por constructor

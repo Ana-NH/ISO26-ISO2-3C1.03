@@ -12,6 +12,34 @@ Proyecto desarrollado para la asignatura de Ingeniería del Software II de la Es
 ![JaCoCo](https://img.shields.io/badge/Cobertura-JaCoCo-green)
 [![Integración continua](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/actions/workflows/maven.yml/badge.svg?branch=develop)](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/actions)
 
+## Ejecutar la aplicación de escritorio
+
+La versión 1.0.1 está en preparación. Cuando se publique, descarga `radiodiagnostico-1.0.1.jar` desde los adjuntos de [Releases](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/releases). Con Java 21 y un escritorio gráfico, abre una terminal en la carpeta de descarga y ejecuta
+
+```bash
+java -jar radiodiagnostico-1.0.1.jar
+```
+
+| Rol | Usuario | Contraseña de demostración | Funciones |
+| --- | --- | --- | --- |
+| Paciente | 12345678A | paciente123 | Citas, avisos, historial, incidencias, encuestas y seguimientos |
+| Médico | 87654321B | medico123 | Solicitudes, prescripciones, agenda, informes, imágenes, realización y estadísticas propias |
+| Administrativo | 11223344C | administrativo123 | Pacientes, citas, agendas, listas de espera e informes operativos |
+| Administrador | 44332211D | administrador123 | Parámetros, roles y permisos, auditoría, integraciones y estadísticas globales |
+
+Usa **Cerrar sesión** para cambiar de rol sin perder los datos. Cierra la ventana para terminar y descartar el estado en memoria. Cada arranque carga datos sintéticos. El SSO, los avisos y los sistemas hospitalarios están simulados. No introduzcas datos clínicos reales.
+
+Para probar el circuito, solicita un TAC para `12345678A` como médico. Como administrativo, busca el DNI y asigna la solicitud al hueco de `MED-001` de pasado mañana a las 11. Entra como paciente y comprueba **Mis citas**. La [matriz de aceptación](docs/pruebas/Transicion-1.0.1.md) detalla los 22 casos y el uso de la imagen `IMAGEN1`.
+
+Para generar el JAR antes de la publicación, utiliza un JDK 21 y Maven desde la raíz
+
+```powershell
+mvn "-Djava.awt.headless=true" clean verify
+java -jar aplicacion/target/radiodiagnostico-1.0.1.jar
+```
+
+El artefacto distribuible es `aplicacion/target/radiodiagnostico-1.0.1.jar`. El archivo con prefijo `original-` es intermedio.
+
 ## 1. Descripción del proyecto
 
 El proyecto tiene como objetivo desarrollar un sistema integral para gestionar los procesos asociados al radiodiagnóstico y la imagen médica, facilitando la interacción entre pacientes, profesionales médicos, personal administrativo y administradores del sistema.
@@ -35,8 +63,9 @@ El proyecto utiliza una arquitectura cliente-servidor, organizada mediante Maven
 | `contratos` | Interfaces, DTO y contratos compartidos entre cliente y servidor. |
 | `servidor` | Servicios, lógica de negocio, dominio, persistencia, autorización e integración. |
 | `cliente` | Presentación gráfica, modelos, vistas, controladores y navegación. |
+| `aplicacion` | Composición, datos de demostración, ciclo de vida y JAR ejecutable. |
 
-Los módulos de producción dependen de los contratos compartidos, evitando dependencias directas entre sus implementaciones.
+Cliente y servidor dependen de los contratos compartidos. Solo la [composición de escritorio](docs/diagramas/Transicion-1.0.1.puml) enlaza ambas implementaciones en producción.
 
 El servidor utiliza el módulo cliente con alcance `test` para ejecutar pruebas de integración.
 
@@ -67,6 +96,9 @@ La arquitectura busca favorecer la separación de responsabilidades, la mantenib
 ISO26-ISO2-3C1.03/
 ├── .github/
 │   └── workflows/
+├── aplicacion/
+│   ├── src/
+│   └── pom.xml
 ├── cliente/
 │   ├── src/main/
 │   ├── src/test/
@@ -126,11 +158,7 @@ mvn -B clean verify
 
 ### 5.5. Ejecución del sistema
 
-El repositorio incorpora demostraciones gráficas y pruebas de integración que permiten ejecutar y comprobar las funcionalidades desarrolladas utilizando servicios reales del servidor y dependencias externas simuladas.
-
-Las instrucciones específicas de ejecución, configuración y utilización se encuentran en el [Manual de instalación y usuario](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/wiki/Manual-de-instalaci%C3%B3n-y-usuario).
-
-La composición ejecutable definitiva del producto se encuentra vinculada a la fase de transición y a la [issue #106](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/issues/106).
+La [decisión D-0015](DECISIONS.md) documenta la composición correspondiente a la [issue #106](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/issues/106). Las demos individuales se mantienen para pruebas. Para la aplicación integrada sigue las instrucciones de ejecución al principio de este documento.
 
 ## 6. Pruebas y aseguramiento de la calidad
 
@@ -217,7 +245,7 @@ Los 22 casos de uso del proyecto disponen de implementación de cliente y servid
 | Releases publicadas | 6 |
 | Última release publicada | v0.6.0 |
 | Integración continua de referencia | Correcta |
-| Transición y composición ejecutable final | En seguimiento |
+| Transición y composición ejecutable final | 1.0.1 en revisión |
 
 ### 7.1. Iteraciones y releases
 
@@ -231,7 +259,7 @@ Los 22 casos de uso del proyecto disponen de implementación de cliente y servid
 | 5 | Construcción | v0.5.0 | CU02, CU05, CU04 | Publicada |
 | 6 | Construcción | v0.6.0 | CU18, CU19 | Publicada |
 | 7 | Construcción | v0.7.0 | CU16, CU11, CU21 | Integrada en develop; publicación pendiente |
-| 8 | Transición | v1.0.0 | Integración y entrega final | En seguimiento |
+| 8 | Transición | v1.0.0 | Integración y entrega final | Publicada |
 
 Las versiones publicadas pueden consultarse en el apartado de [Releases](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/releases).
 
@@ -319,7 +347,7 @@ Por tanto:
 - No se acredita comunicación cliente-servidor entre procesos independientes mediante las demostraciones realizadas en una misma JVM.
 - La persistencia en memoria no equivale a una infraestructura de almacenamiento hospitalario de producción.
 - La integración de imágenes DICOM se limita a los formatos y características contemplados en la implementación.
-- La composición ejecutable definitiva, la revisión transversal de la autorización y el ciclo de vida del programador de CU07 se mantienen en seguimiento dentro de la fase de transición.
+- El ejecutable es local y monousuario. La autorización granular depende de las rutas aplicadas del catálogo de CU18. CU07 funciona mientras se mantenga abierta la aplicación.
 - Las auditorías y actividades de aceptación pendientes deben distinguirse de las verificaciones automáticas ya superadas.
 
 Estas cuestiones se documentan en las decisiones D-0012, D-0013 y D-0014, así como en la [issue de integración final #106](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/issues/106).
