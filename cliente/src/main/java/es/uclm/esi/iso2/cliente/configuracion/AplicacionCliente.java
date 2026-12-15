@@ -414,6 +414,48 @@ public class AplicacionCliente {
                                 Objects.requireNonNull(gestionCitas, "gestionCitas no puede ser nula"));
         }
 
+        /** Compone todos los servicios admitidos por la navegación autenticada. */
+        public static AplicacionCliente completa(GestionSesiones sesiones,
+                        Function<String, CitasPaciente> vincularCitas, GestionCitasAdministrativas gestionCitas,
+                        SolicitudPruebaDiagnostica solicitudes, GestionPacientes pacientes, GestionAgendas agendas,
+                        GestionParametrosSistema parametros, GestionIntegraciones integraciones,
+                        Function<String, GestionListasEspera> vincularListasEspera,
+                        Function<String, GestionSeguimientoPeriodico> vincularSeguimiento,
+                        Function<String, GestionRealizacionPruebas> vincularRealizacion,
+                        Function<String, GestionInformesImagenes> vincularInformes,
+                        Function<String, ConsultaSolicitudesAgendas> vincularConsulta,
+                        Function<String, NotificacionesPaciente> vincularNotificaciones,
+                        Function<String, ConsultaSeguimientoPaciente> vincularConsultaSeguimiento,
+                        Function<String, IncidenciasEncuestasPaciente> vincularIncidenciasEncuestas,
+                        Function<String, GestionRolesPermisos> vincularRolesPermisos,
+                        Function<String, GestionAuditoria> vincularAuditoria,
+                        Function<String, GestionInformesOperativos> vincularInformesOperativos,
+                        Function<String, GestionEstadisticasMedico> vincularEstadisticas,
+                        Function<String, GestionEstadisticasGlobales> vincularEstadisticasGlobales) {
+                return new AplicacionCliente(null,
+                                Objects.requireNonNull(pacientes, "pacientes"),
+                                Objects.requireNonNull(parametros, "parametros"),
+                                Objects.requireNonNull(solicitudes, "solicitudes"),
+                                Objects.requireNonNull(integraciones, "integraciones"),
+                                Objects.requireNonNull(agendas, "agendas"),
+                                Objects.requireNonNull(gestionCitas, "gestionCitas"),
+                                Objects.requireNonNull(sesiones, "sesiones"),
+                                Objects.requireNonNull(vincularCitas, "vincularCitas"),
+                                Objects.requireNonNull(vincularListasEspera, "vincularListasEspera"),
+                                Objects.requireNonNull(vincularSeguimiento, "vincularSeguimiento"),
+                                Objects.requireNonNull(vincularRealizacion, "vincularRealizacion"),
+                                Objects.requireNonNull(vincularInformes, "vincularInformes"),
+                                Objects.requireNonNull(vincularConsulta, "vincularConsulta"),
+                                Objects.requireNonNull(vincularNotificaciones, "vincularNotificaciones"),
+                                Objects.requireNonNull(vincularConsultaSeguimiento, "vincularConsultaSeguimiento"),
+                                Objects.requireNonNull(vincularIncidenciasEncuestas, "vincularIncidenciasEncuestas"),
+                                Objects.requireNonNull(vincularRolesPermisos, "vincularRolesPermisos"),
+                                Objects.requireNonNull(vincularAuditoria, "vincularAuditoria"),
+                                Objects.requireNonNull(vincularInformesOperativos, "vincularInformesOperativos"),
+                                Objects.requireNonNull(vincularEstadisticas, "vincularEstadisticas"),
+                                Objects.requireNonNull(vincularEstadisticasGlobales, "vincularEstadisticasGlobales"));
+        }
+
         /** Recibe únicamente contratos y el enlace de citas de la composición autenticada. */
         public static AplicacionCliente conCitasPaciente(GestionSesiones sesiones,
                         Function<String, CitasPaciente> vincularCitas, GestionCitasAdministrativas gestionCitas,
