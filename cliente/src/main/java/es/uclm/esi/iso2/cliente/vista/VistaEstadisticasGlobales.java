@@ -3,8 +3,6 @@ package es.uclm.esi.iso2.cliente.vista;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.Locale;
 import java.util.Map;
@@ -12,7 +10,6 @@ import java.util.Objects;
 import java.util.TreeMap;
 
 import javax.swing.BorderFactory;
-import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -54,18 +51,7 @@ public final class VistaEstadisticasGlobales extends JPanel {
 
     private final JLabel estado = new JLabel(" ");
 
-    private final JButton actualizar =
-            new JButton("Actualizar");
-
-    private final JButton volver =
-            new JButton("Volver");
-
-    private final JButton cerrarSesion =
-            new JButton("Cerrar sesión");
-
-    private Runnable accionActualizar = () -> { };
-    private Runnable accionVolver = () -> { };
-    private Runnable accionCerrarSesion = () -> { };
+    private final CabeceraInforme cabecera = new CabeceraInforme("Estadísticas globales", COLOR_PRINCIPAL);
 
     public VistaEstadisticasGlobales() {
 
@@ -74,39 +60,6 @@ public final class VistaEstadisticasGlobales extends JPanel {
         setBackground(Color.WHITE);
         setBorder(BorderFactory.createEmptyBorder(
                 12, 16, 12, 16));
-
-        var titulo = new JLabel("Estadísticas globales");
-
-        titulo.setForeground(COLOR_PRINCIPAL);
-        titulo.setFont(titulo.getFont()
-                .deriveFont(Font.BOLD, 22f));
-
-        var acciones = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT, 8, 0));
-
-        acciones.setOpaque(false);
-
-        actualizar.setBackground(COLOR_PRINCIPAL);
-        actualizar.setForeground(Color.WHITE);
-
-        actualizar.addActionListener(
-                evento -> accionActualizar.run());
-
-        volver.addActionListener(
-                evento -> accionVolver.run());
-
-        cerrarSesion.addActionListener(
-                evento -> accionCerrarSesion.run());
-
-        acciones.add(volver);
-        acciones.add(cerrarSesion);
-        acciones.add(actualizar);
-
-        var cabecera = new JPanel(new BorderLayout(8, 0));
-
-        cabecera.setOpaque(false);
-        cabecera.add(titulo, BorderLayout.WEST);
-        cabecera.add(acciones, BorderLayout.EAST);
 
         add(cabecera, BorderLayout.NORTH);
 
@@ -151,15 +104,15 @@ public final class VistaEstadisticasGlobales extends JPanel {
     }
 
     public void alActualizar(Runnable accion) {
-        accionActualizar = Objects.requireNonNull(accion);
+        cabecera.alActualizar(accion);
     }
 
     public void alVolver(Runnable accion) {
-        accionVolver = Objects.requireNonNull(accion);
+        cabecera.alVolver(accion);
     }
 
     public void alCerrarSesion(Runnable accion) {
-        accionCerrarSesion = Objects.requireNonNull(accion);
+        cabecera.alCerrarSesion(accion);
     }
 
     public void mostrarCarga() {
@@ -328,7 +281,7 @@ public final class VistaEstadisticasGlobales extends JPanel {
 
         estado.setText(mensaje);
         estado.setForeground(color);
-        actualizar.setEnabled(permitirActualizar);
+        cabecera.permitirActualizar(permitirActualizar);
     }
 
     private static DefaultTableModel crearModelo(

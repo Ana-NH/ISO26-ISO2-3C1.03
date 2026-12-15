@@ -5,9 +5,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.awt.event.ActionListener;
 import java.util.Objects;
 import java.util.function.ToIntBiFunction;
@@ -79,13 +77,13 @@ public final class VistaGestionPacientes extends JPanel {
 
         JPanel formulario = new JPanel(new GridBagLayout());
         formulario.setBackground(Color.WHITE);
-        agregarCampo(formulario, 0, "DNI", dni);
-        agregarCampo(formulario, 1, "Nombre", nombre);
-        agregarCampo(formulario, 2, "Apellidos", apellidos);
-        agregarCampo(formulario, 3, "Nacimiento (AAAA-MM-DD)", fechaNacimiento);
-        agregarCampo(formulario, 4, "Teléfono", telefono);
-        agregarCampo(formulario, 5, "Correo electrónico", email);
-        agregarCampo(formulario, 6, "Estado", estadoPaciente);
+        CamposFormulario.agregar(formulario, 0, "DNI", dni);
+        CamposFormulario.agregar(formulario, 1, "Nombre", nombre);
+        CamposFormulario.agregar(formulario, 2, "Apellidos", apellidos);
+        CamposFormulario.agregar(formulario, 3, "Nacimiento (AAAA-MM-DD)", fechaNacimiento);
+        CamposFormulario.agregar(formulario, 4, "Teléfono", telefono);
+        CamposFormulario.agregar(formulario, 5, "Correo electrónico", email);
+        CamposFormulario.agregar(formulario, 6, "Estado", estadoPaciente);
         JScrollPane desplazamiento = new JScrollPane(formulario);
         desplazamiento.setBorder(null);
         add(desplazamiento, BorderLayout.CENTER);
@@ -112,21 +110,6 @@ public final class VistaGestionPacientes extends JPanel {
         add(pie, BorderLayout.SOUTH);
 
         actualizarControles(new EstadoGestionPacientes(), false);
-    }
-
-    private static void agregarCampo(JPanel panel, int fila, String texto, Component campo) {
-        var restricciones = new GridBagConstraints();
-        restricciones.gridy = fila;
-        restricciones.anchor = GridBagConstraints.LINE_START;
-        restricciones.insets = new Insets(3, 6, 3, 6);
-        JLabel etiqueta = new JLabel(texto);
-        etiqueta.setLabelFor(campo);
-        restricciones.gridx = 0;
-        panel.add(etiqueta, restricciones);
-        restricciones.gridx = 1;
-        restricciones.weightx = 1;
-        restricciones.fill = GridBagConstraints.HORIZONTAL;
-        panel.add(campo, restricciones);
     }
 
     public String leerDniBusqueda() {
