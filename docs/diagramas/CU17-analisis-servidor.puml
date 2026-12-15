@@ -1,0 +1,29 @@
+@startuml CU17-analisis-servidor
+title Análisis Servidor - CU17: Configurar parámetros del sistema
+
+left to right direction
+skinparam classAttributeIconSize 0
+
+actor "Consumidor del contrato" as Actor
+boundary "GestionParametrosSistema" as Contrato
+control "GestionParametrosSistemaAdaptador" as Adaptador
+control "GestionParametrosSistemaImpl" as Servicio
+entity "RepositorioParametrosSistema" as Repositorio
+entity "ParametroSistema" as Parametro
+
+Actor --> Contrato : consultar / establecer / listar / eliminar parámetros
+Contrato --> Adaptador : invocar operación
+Adaptador --> Servicio : delegar operación
+Servicio --> Repositorio : buscar / guardar / listar / eliminar
+Repositorio --> Parametro : recuperar o persistir parámetro
+Servicio --> Adaptador : devolver resultado o entidades
+Adaptador --> Contrato : convertir entidades a DTO
+
+note right of Adaptador
+La implementación actual del servidor no
+valida sesión/rol ni registra auditoría.
+La comprobación ADMINISTRADOR está
+en el controlador cliente.
+end note
+
+@enduml

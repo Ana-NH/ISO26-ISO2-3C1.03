@@ -1,0 +1,27 @@
+@startuml CU17-analisis-cliente
+title Análisis Cliente - CU17: Configurar parámetros del sistema
+
+left to right direction
+skinparam classAttributeIconSize 0
+
+actor "Administrador" as Admin
+boundary "VistaConfiguracionParametros" as Vista
+control "ControladorConfiguracionParametros" as Control
+entity "SesionUsuario" as Sesion
+boundary "GestionParametrosSistema" as Contrato
+entity "ParametroSistemaDto" as Parametro
+
+Admin --> Vista : consultar / guardar / eliminar parámetro
+Vista --> Control : enviar clave, valor, descripción y categoría
+Control --> Sesion : comprobar sesión y rol ADMINISTRADOR
+Control --> Contrato : obtener / establecer / eliminar parámetros
+Contrato --> Control : devolver DTO, lista o resultado booleano
+Control --> Vista : mostrar parámetros y resultado
+
+note right of Control
+Las operaciones se ejecutan con SwingWorker.
+La comprobación de rol mostrada aquí
+corresponde al controlador cliente.
+end note
+
+@enduml

@@ -1,0 +1,44 @@
+@startuml CU11-analisis-servidor
+title Análisis Servidor - CU11: Consultar estadísticas del médico
+
+left to right direction
+skinparam classAttributeIconSize 0
+
+actor "Médico autenticado" as Medico
+boundary "GestionEstadisticasMedico" as Contrato
+control "GestionEstadisticasMedicoAdaptador" as Adaptador
+control "ServicioSesiones" as Sesiones
+control "ResolutorIdentidadProfesional" as Identidad
+entity "FiltroEstadisticasMedicoDto" as Filtro
+control "ServicioEstadisticasMedico" as Servicio
+entity "RepositorioSolicitudes" as Solicitudes
+entity "RepositorioCitas" as Citas
+entity "RepositorioPruebasRealizadas" as Pruebas
+entity "RepositorioPrescripcionesSeguimiento" as Prescripciones
+boundary "CatalogoTiposPrueba" as Catalogo
+entity "EstadisticasSolicitudesMedicoDto" as Resultado
+
+Medico --> Contrato : consultarEstadisticasMedico(referenciaSesion, filtro)
+Contrato --> Adaptador : invocar consulta
+Adaptador --> Sesiones : admitirMedico(referenciaSesion)
+Sesiones --> Adaptador : DNI autenticado
+Adaptador --> Identidad : resolverIdMedicoAutorizado(DNI)
+Identidad --> Adaptador : identificador médico autorizado
+Adaptador --> Filtro : comprobar identificador solicitado y construir filtro efectivo
+Adaptador --> Servicio : calcularEstadisticas(filtro efectivo)
+Servicio --> Solicitudes : consultarPorMedico(idMedico)
+Servicio --> Citas : listarCitas()
+Servicio --> Pruebas : listarRealizaciones()
+Servicio --> Prescripciones : consultarTodas()
+Servicio --> Catalogo : buscarPorCodigo(codigoTipoPrueba)
+Servicio --> Resultado : calcular totales, esperas, recursos y adherencia
+Resultado --> Contrato : devolver resumen agregado
+
+note right of Adaptador
+Rechaza sesión inválida y consultas
+de otro médico. El identificador autorizado
+se resuelve en servidor; no se confía en
+el filtro enviado por el cliente.
+end note
+
+@enduml
