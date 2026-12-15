@@ -1,36 +1,32 @@
-# Evidencias CU17
+# Evidencias de pruebas — CU17 (Configurar parámetros del sistema)
 
-## Verificación automática
+Este directorio contiene las capturas de pantalla verificadas para el caso de uso **CU17** (*Configurar parámetros del sistema*), contrastadas frente a los informes HTML de Maven Surefire y JaCoCo generados en `1.1.0-SNAPSHOT`.
 
-- Ejecución completa: `mvn "-Djava.awt.headless=true" clean verify` finalizó `BUILD SUCCESS`.
-- PMD CPD: cliente `1.689 %`; servidor `0.270 %`.
-- `GestionParametrosSistemaImpl`: 27/28 líneas y 22/24 ramas.
-- `GestionParametrosSistemaAdaptador`: 15/15 líneas y 0/0 ramas.
-- `ParametroSistema`: 32/32 líneas y 20/20 ramas.
-- `RepositorioParametrosSistema`: 17/17 líneas y 10/10 ramas.
-- `VistaConfiguracionParametros`: 164/164 líneas y 22/24 ramas.
-- `ControladorConfiguracionParametros`: 93/96 líneas y 37/48 ramas.
+## 1. Inventario de capturas incorporadas
 
-## Surefire
+| Archivo PNG | Tipo y alcance | Clase o informe contrastado | Resultado verificado |
+| :--- | :--- | :--- | :--- |
+| [`CU17-jacoco-servidor-servicio.png`](./CU17-jacoco-servidor-servicio.png) | JaCoCo **específica** (`servidor`) | `es.uclm.esi.iso2.servicio.GestionParametrosSistemaImpl` | **95 %** instrucciones (`6/121` sin cubrir), **91 %** ramas (`2/24`), **27/28** líneas, **7/7** métodos |
+| [`CU17-jacoco-servidor-adaptador.png`](./CU17-jacoco-servidor-adaptador.png) | JaCoCo **específica** (`servidor`) | `es.uclm.esi.iso2.controlador.GestionParametrosSistemaAdaptador` | **100 %** instrucciones (`0/50` sin cubrir), ramas `n/a` (`0/0`), **15/15** líneas, **6/6** métodos |
+| [`CU17-jacoco-cliente-controlador.png`](./CU17-jacoco-cliente-controlador.png) | JaCoCo **específica** (`cliente`) | `es.uclm.esi.iso2.cliente.controlador.ControladorConfiguracionParametros` | **99 %** instrucciones (`3/364` sin cubrir), **77 %** ramas (`11/48`), **93/96** líneas, **19/19** métodos |
+| [`CU17-jacoco-cliente-vista.png`](./CU17-jacoco-cliente-vista.png) | JaCoCo **específica** (`cliente`) | `es.uclm.esi.iso2.cliente.vista.VistaConfiguracionParametros` | **99 %** instrucciones (`2/733` sin cubrir), **91 %** ramas (`2/24`), **164/164** líneas, **40/40** métodos |
+| [`CU17-surefire-servidor.png`](./CU17-surefire-servidor.png) | Surefire **global de módulo** (`servidor`) | `target/staging/servidor/surefire.html` (*Summary*) | **3.055** tests ejecutados en el módulo (`0` errores, `0` fallos, `0` omitidos, `100 %` éxito, `35,08 s`) |
+| [`CU17-surefire-cliente.png`](./CU17-surefire-cliente.png) | Surefire **global de módulo** (`cliente`) | `target/staging/cliente/surefire.html` (*Summary*) | **1.952** tests ejecutados en el módulo (`0` errores, `0` fallos, `0` omitidos, `100 %` éxito, `111,9 s`) |
 
-| Clase | Ejecutadas | Fallos | Errores | Omitidas |
-|---|---:|---:|---:|---:|
-| `ParametroSistemaTest` | 10 | 0 | 0 | 0 |
-| `RepositorioParametrosSistemaTest` | 2 | 0 | 0 | 0 |
-| `GestionParametrosSistemaTest` | 13 | 0 | 0 | 0 |
-| `GestionParametrosSistemaAdaptadorTest` | 4 | 0 | 0 | 0 |
-| `ConfiguracionParametrosCu17IntegracionTest` | 2 | 0 | 0 | 0 |
-| `VistaConfiguracionParametrosTest` | 4 | 0 | 0 | 0 |
-| `ControladorConfiguracionParametrosTest` | 10 | 0 | 0 | 0 |
-| `NavegadorConfiguracionParametrosTest` | 2 | 0 | 0 | 0 |
-| **Total de clases listadas** | **47** | **0** | **0** | **0** |
+> **Nota sobre alcance:** Las capturas `CU17-surefire-servidor.png` y `CU17-surefire-cliente.png` muestran el bloque *Summary* global de cada módulo (`3.055` pruebas en servidor y `1.952` en cliente, `0` fallos). Dentro de dicha ejecución se incluyen las 8 clases de prueba específicas de CU17 (`ParametroSistemaTest`, `RepositorioParametrosSistemaTest`, `GestionParametrosSistemaTest`, `GestionParametrosSistemaAdaptadorTest`, `ConfiguracionParametrosCu17IntegracionTest`, `ControladorConfiguracionParametrosTest`, `VistaConfiguracionParametrosTest` y `NavegadorConfiguracionParametrosTest`), documentadas en [`CU17-casos-prueba.md`](../../CU17-casos-prueba.md) y [`CU17-casos-prueba-cliente.md`](../../CU17-casos-prueba-cliente.md).
 
-Los informes `.txt` disponibles están en `surefire/`.
+## 2. Vista previa de las evidencias
 
-## Evidencias pendientes
+### Cobertura JaCoCo (Servidor y Cliente)
+![JaCoCo Servidor - GestionParametrosSistemaImpl](./CU17-jacoco-servidor-servicio.png)
+![JaCoCo Servidor - GestionParametrosSistemaAdaptador](./CU17-jacoco-servidor-adaptador.png)
+![JaCoCo Cliente - ControladorConfiguracionParametros](./CU17-jacoco-cliente-controlador.png)
+![JaCoCo Cliente - VistaConfiguracionParametros](./CU17-jacoco-cliente-vista.png)
 
-- `QA01-surefire-servidor.png`
-- `QA02-jacoco-servidor.png`
-- `QA03-jacoco-cliente.png`
-- `QA04-cpd.png`
-- `MAN-CU17-configuracion.png`
+### Resumen Surefire (Módulos Servidor y Cliente)
+![Surefire Global Servidor](./CU17-surefire-servidor.png)
+![Surefire Global Cliente](./CU17-surefire-cliente.png)
+
+## 3. Evidencias pendientes
+
+- **Captura Surefire filtrada por clase:** Opcionalmente, captura de la sección `Package List` / `Test Cases` de Surefire mostrando las filas concretas de las 8 clases de prueba de CU17 (actualmente acreditadas en los informes XML/HTML generados por Maven).
