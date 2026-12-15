@@ -574,6 +574,12 @@ desaparece tras un acceso correcto.
 Las evidencias de Surefire y JaCoCo están disponibles en la Wiki,
 en **Informes de pruebas**, apartados **5.4** y **7.1**.
 
+## Composición con todas las dependencias
+
+`AplicacionClienteTest.creaAplicacionConTodasLasDependencias` comprueba la
+construcción mediante la fábrica `completa` con dobles de los contratos.
+No verifica la integración real de los casos de uso ni el arranque gráfico.
+
 ## 18. Observaciones y limitaciones
 
 El diseño contempla 46 casos de prueba unitarios

@@ -3,14 +3,10 @@ package es.uclm.esi.iso2.cliente.vista;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.List;
-import java.util.Objects;
 
 import javax.swing.BorderFactory;
-import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -35,35 +31,13 @@ public final class VistaInformesOperativos extends JPanel {
     private final JLabel esperaVacia = new JLabel("No hay datos de disponibilidad de fechas");
     private final JLabel cancelacionesVacias = new JLabel("No hay cancelaciones registradas");
     private final JLabel estado = new JLabel(" ");
-    private final JButton actualizar = new JButton("Actualizar");
-    private final JButton volver = new JButton("Volver");
-    private final JButton cerrarSesion = new JButton("Cerrar sesión");
-    private Runnable accionActualizar = () -> { };
-    private Runnable accionVolver = () -> { };
-    private Runnable accionCerrarSesion = () -> { };
+    private final CabeceraInforme cabecera = new CabeceraInforme("Informes operativos", COLOR_PRINCIPAL);
 
     public VistaInformesOperativos() {
         super(new BorderLayout(0, 10));
         setBackground(Color.WHITE);
         setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
 
-        var titulo = new JLabel("Informes operativos");
-        titulo.setForeground(COLOR_PRINCIPAL);
-        titulo.setFont(titulo.getFont().deriveFont(Font.BOLD, 22f));
-        var acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        acciones.setOpaque(false);
-        actualizar.setBackground(COLOR_PRINCIPAL);
-        actualizar.setForeground(Color.WHITE);
-        actualizar.addActionListener(evento -> accionActualizar.run());
-        volver.addActionListener(evento -> accionVolver.run());
-        cerrarSesion.addActionListener(evento -> accionCerrarSesion.run());
-        acciones.add(volver);
-        acciones.add(cerrarSesion);
-        acciones.add(actualizar);
-        var cabecera = new JPanel(new BorderLayout(8, 0));
-        cabecera.setOpaque(false);
-        cabecera.add(titulo, BorderLayout.WEST);
-        cabecera.add(acciones, BorderLayout.EAST);
         add(cabecera, BorderLayout.NORTH);
 
         var resultados = new JPanel(new GridLayout(3, 1, 0, 8));
@@ -80,15 +54,15 @@ public final class VistaInformesOperativos extends JPanel {
     }
 
     public void alActualizar(Runnable accion) {
-        accionActualizar = Objects.requireNonNull(accion);
+        cabecera.alActualizar(accion);
     }
 
     public void alVolver(Runnable accion) {
-        accionVolver = Objects.requireNonNull(accion);
+        cabecera.alVolver(accion);
     }
 
     public void alCerrarSesion(Runnable accion) {
-        accionCerrarSesion = Objects.requireNonNull(accion);
+        cabecera.alCerrarSesion(accion);
     }
 
     public void mostrarCarga() {
@@ -130,7 +104,7 @@ public final class VistaInformesOperativos extends JPanel {
     private void mostrarEstado(String mensaje, Color color, boolean permitirActualizar) {
         estado.setText(mensaje);
         estado.setForeground(color);
-        actualizar.setEnabled(permitirActualizar);
+        cabecera.permitirActualizar(permitirActualizar);
     }
 
     private static JPanel seccion(String nombre, AbstractTableModel modelo, JLabel aviso, int... anchos) {

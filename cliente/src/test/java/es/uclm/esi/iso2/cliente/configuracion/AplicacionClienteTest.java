@@ -4,6 +4,7 @@ import static es.uclm.esi.iso2.cliente.SwingCu12.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.awt.Component;
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -33,8 +34,11 @@ import es.uclm.esi.iso2.contratos.ConfiguracionIntegracionDto;
 import es.uclm.esi.iso2.contratos.DatosPacienteDto;
 import es.uclm.esi.iso2.contratos.EstadoIntegracionDto;
 import es.uclm.esi.iso2.contratos.GestionIntegraciones;
+import es.uclm.esi.iso2.contratos.GestionAgendas;
+import es.uclm.esi.iso2.contratos.GestionCitasAdministrativas;
 import es.uclm.esi.iso2.contratos.GestionPacientes;
 import es.uclm.esi.iso2.contratos.GestionParametrosSistema;
+import es.uclm.esi.iso2.contratos.GestionSesiones;
 import es.uclm.esi.iso2.contratos.IntegracionDto;
 import es.uclm.esi.iso2.contratos.PacienteDto;
 import es.uclm.esi.iso2.contratos.ParametroSistemaDto;
@@ -134,6 +138,24 @@ class AplicacionClienteTest {
                 () -> assertNotNull(AplicacionCliente.conSolicitudesMedico(AUTENTICACION, SOLICITUDES)),
                 () -> assertNotNull(AplicacionCliente.conSolicitudesMedico(
                         AUTENTICACION, PACIENTES, PARAMETROS, SOLICITUDES)));
+    }
+
+    @Test
+    void creaAplicacionConTodasLasDependencias() {
+        var aplicacion = AplicacionCliente.completa(
+                doble(GestionSesiones.class), ref -> null, doble(GestionCitasAdministrativas.class),
+                SOLICITUDES, PACIENTES, doble(GestionAgendas.class), PARAMETROS, INTEGRACIONES,
+                ref -> null, ref -> null, ref -> null, ref -> null, ref -> null, ref -> null,
+                ref -> null, ref -> null, ref -> null, ref -> null, ref -> null, ref -> null, ref -> null);
+
+        assertNotNull(aplicacion);
+    }
+
+    private static <T> T doble(Class<T> tipo) {
+        return tipo.cast(Proxy.newProxyInstance(tipo.getClassLoader(), new Class<?>[] { tipo },
+                (proxy, metodo, argumentos) -> {
+                    throw new AssertionError("Llamada inesperada: " + metodo);
+                }));
     }
 
     @Test

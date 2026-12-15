@@ -272,3 +272,7 @@ Todas las clases principales implementadas o modificadas superan el 80 % de cobe
 La cobertura de ramas de VistaEstadisticasGlobales y AplicacionCliente es inferior al 80 %, aunque se cumplen los controles de cobertura configurados en Maven.
 
 Los porcentajes correspondientes a las clases compartidas representan la cobertura de la clase completa, no exclusivamente la del código incorporado para CU21.
+
+## Regresión de transición 1.0.1
+
+La extracción de `CabeceraInforme` conserva la cabecera compartida, los estados de Actualizar y las acciones de navegación. La selección Surefire `*InformesOperativos*,*EstadisticasGlobales*` cubre las vistas afectadas. Véanse la [matriz del lanzador](Transicion-1.0.1.md) y las [mediciones de la PR #202](../Informe-1.0.1.md) para distinguir la validación local de la revisión humana pendiente.

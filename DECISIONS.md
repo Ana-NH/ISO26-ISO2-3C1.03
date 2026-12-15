@@ -378,3 +378,21 @@ El contrato separado reutiliza la verificación de CU00 y permite que cada clien
 - **Alternativas:** Reescribir el historial mediante `git filter-repo` o `git rebase` con cambio de autor y `force push` sobre `develop` y `main`.
 - **Motivo:** Preservar la integridad de hashes, etiquetas y reglas de protección de ramas de Git Flow garantizando transparencia total en la auditoría de contribuciones.
 - **Consecuencias:** Todos los commits posteriores al 07/12/2026 quedan firmados correctamente con la identidad de la autora y los anteriores mantienen su trazabilidad auditada vía PRs y actas.
+
+---
+
+## D-0018 — Composición de escritorio para la transición a 1.0.1
+
+**Contexto.** D-0013 dejaba pendiente el arranque. En v1.0.0 había 23 demostraciones y ninguna entrada de producción que compartiese los 22 CU. La [issue #106](https://github.com/Ana-NH/ISO26-ISO2-3C1.03/issues/106) figura cerrada. Esta decisión documenta la solución técnica propuesta para revisión humana.
+
+**Decisión.** Un cuarto módulo, `aplicacion`, conoce cliente, servidor y contratos. `Lanzador` crea `Entorno` en la misma JVM, sin transporte remoto. El cliente solo consume contratos. `AplicacionCliente.completa` valida las 22 dependencias y reutiliza el constructor general y el navegador. CU03 se registra también en la ventana común. Se conservan las fábricas parciales y las demos.
+
+**Datos y seguridad.** Un flujo administrativo aporta pacientes, solicitudes, huecos, citas y realizaciones. CU05, CU07 y CU11 comparten prescripciones. CU09 vincula su catálogo sintético a la realización inicial. El servicio de notificaciones lee avisos precargados, sin generación automática por cada cambio de cita. El alta inicial usa una identidad médica sintética solo durante la carga. CU06 resuelve el médico autenticado mediante el directorio. La ventana mantiene una referencia activa y CU03 resuelve su titular en el servidor. Los contratos antiguos de CU12–14, CU17 y CU20 pasan por una comprobación de rol y vigencia en cada llamada. Los demás adaptadores mantienen las comprobaciones de sesión del proyecto. El despacho protegido común aplica los permisos de CU01, CU16, CU18, CU19 y CU21 según `PoliticaAutorizacion`. Se conservan los límites del catálogo de permisos aplicados y de los eventos instrumentados. La composición local presupone una JVM de confianza.
+
+**Ciclo de vida.** El programador de CU07 revisa al arrancar y cada minuto. El cliente crea las vistas en el EDT. Al cerrar sesión se revoca la referencia y se conserva el estado. Al cerrar la ventana el controlador espera las revocaciones, libera la ventana y el montaje cierra el programador. Un fallo de construcción gráfica también solicita el cierre. Los datos se pierden al salir.
+
+**Distribución.** Build Helper añade el directorio de simulación. El compilador selecciona el paquete de aplicación y únicamente ProveedorSSOMock, IntegracionHospitalariaDoble y AlmacenNotificacionesDoble. Shade conserva servicios y recursos de dcm4che sin minimizar e incluye avisos de terceros. La versión padre y el ejecutable pasan a 1.0.1, cliente a 1.22.1 y servidor a 1.14.1 por sus cambios de código. Contratos conserva 0.14.0. Se descartan la concatenación de demos por sus estados independientes y una dependencia cliente → servidor por invertir la separación de D-0013.
+
+**Verificación.** Véanse el [catálogo](docs/pruebas/Transicion-1.0.1.md) y el [diagrama](docs/diagramas/Transicion-1.0.1.puml). Se mantienen JaCoCo al 80 % en líneas y ramas, PMD CPD 3.26.0 con objetivo global inferior al 3 % y revisión del arranque externo.
+
+**Participación de IA.** Codex realizó la auditoría técnica, implementación, pruebas automatizadas, empaquetado y borradores documentales. Una integrante independiente debe verificar el alcance, registrar sus decisiones y aprobar la PR con CI verde antes de integrar.

@@ -70,6 +70,7 @@ package "es.uclm.esi.iso2.cliente.controlador" {
 }
 
 package "es.uclm.esi.iso2.cliente.vista" {
+    class CamposFormulario
     class VistaGestionPacientes <<Vista MVC>> {
         - dniBusqueda : JTextField {readOnly}
         - dni : JTextField {readOnly}
@@ -226,6 +227,7 @@ ControladorGestionPacientes ..> ControladorAutenticacion : getSesionActual por r
 ControladorGestionPacientes --> "0..1" SesionUsuario : sesión de la vista
 
 VistaGestionPacientes --|> JPanel
+VistaGestionPacientes ..> CamposFormulario : agrega campos
 VistaGestionPacientes ..> EntradaFormulario : devuelve
 VistaGestionPacientes ..> EstadoGestionPacientes : actualiza controles según estado
 VistaGestionPacientes ..> PacienteDto : presenta

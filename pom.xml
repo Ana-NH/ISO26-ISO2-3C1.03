@@ -23,6 +23,7 @@
     <module>contratos</module>
     <module>servidor</module>
     <module>cliente</module>
+    <module>aplicacion</module>
   </modules>
 
   <properties>
