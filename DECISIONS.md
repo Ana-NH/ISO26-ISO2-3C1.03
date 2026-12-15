@@ -350,3 +350,31 @@ El contrato separado reutiliza la verificación de CU00 y permite que cada clien
 - Los clientes existentes conservan sus contratos. La adopción por el cliente de CU01 queda para su implementación.
 - Los plazos y la política de operaciones en curso quedan pendientes de ratificación. Deben acordarse por separado el efecto de las bajas de CU12 y la consulta administrativa del motivo de cambio.
 - Si un proveedor SSO admite alias, deberá proporcionar o confirmar el DNI canónico antes de usarlo para identificar a un paciente.
+
+### D-0015 — Retorno obligatorio a `develop` en dos Pull Requests tras cada release (`release/x.y.z` -> `develop` y `chore/version-x.y.z-SNAPSHOT` -> `develop`)
+
+- **Contexto:** Tras publicar una versión estable sin `-SNAPSHOT` en `main`, `develop` debe reincorporar los cambios de estabilización y versionado de la release y volver a trabajar con sufijos `-SNAPSHOT` para la siguiente iteración sin modificar `main`.
+- **Decisión:** Estandarizar el cierre de releases en dos PRs hacia `develop`: primero integrar `release/x.y.z` -> `develop` mediante *Create a merge commit* sin borrar la rama de release, y segundo abrir una rama `chore/version-x.y.z-SNAPSHOT` para incrementar en `+1` las versiones con `-SNAPSHOT` manteniendo `main` congelada en la versión definitiva.
+- **Alternativas:** (a) Fusionar directamente `main` sobre `develop` dejando `develop` sin sufijo `-SNAPSHOT` hasta el siguiente cambio funcional; (b) modificar versiones en `main` tras la etiqueta; (c) eliminar la rama `release/x.y.z` tras el merge.
+- **Motivo:** Cumplir Git Flow y Semantic Versioning evitando trabajar sobre versiones ya liberadas, alterar el estado estable de `main` o perder trazabilidad de las ramas de release.
+- **Consecuencias:** `main` permanece congelada en cada versión definitiva (`0.7.0`, `1.0.0`, etc.) mientras `develop` queda inmediatamente preparada en modo desarrollo (`1.0.0-SNAPSHOT`, `1.1.0-SNAPSHOT`, etc.) con dos PRs auditables por release.
+
+---
+
+### D-0016 — Resolución de inversión en el orden de Pull Requests durante el cierre de `v1.0.0` (14/12/2026 — Iteración 8)
+
+- **Contexto:** Al crear el Pull Request desde `release/1.0.0` (`82d8036`), se mantuvo por error la rama base por defecto (`develop`) en lugar de `main`, fusionándose primero en `develop`.
+- **Decisión:** Conservar dicho merge como el primer PR de retorno (`release/1.0.0` -> `develop`) sin reescribir el historial de `develop`; abrir y fusionar a continuación el Pull Request `release/1.0.0` -> `main` (`2b8645a`), reasignar la etiqueta anotada `v1.0.0` a `2b8645a` y publicar la GitHub Release; y completar finalmente el retorno mediante `chore/version-1.1.0-SNAPSHOT` -> `develop`.
+- **Alternativas:** (a) Ejecutar `git revert` sobre el merge en `develop` o forzar un `git reset --hard` / `push --force` sobre la rama protegida; (b) crear una nueva rama `release/1.0.1` descartando la `1.0.0`.
+- **Motivo:** Evitar `git revert` innecesarios o reescrituras de historial sobre ramas protegidas; al conservarse intacta `release/1.0.0`, invertir el orden produce exactamente el mismo estado final en `main` (`1.0.0`) y `develop` (`1.1.0-SNAPSHOT`).
+- **Consecuencias:** Se mantiene íntegro el historial de `develop` y `main`, `v1.0.0` apunta exactamente al commit de integración en `main` (`2b8645a`) y `develop` queda actualizada a `1.1.0-SNAPSHOT`.
+
+---
+
+### D-0017 — Trazabilidad de autoría Git ante desajuste de configuración local con GitHub Copilot (07/12/2026)
+
+- **Contexto:** Durante las primeras iteraciones, la configuración global local (`user.name` / `user.email`) firmó commits locales de `Ana-NH` como `GitHub Copilot <copilot@users.noreply.github.com>`.
+- **Decisión:** Corregir la configuración global y local de Git a `Ana Navamuel Hazas <ana.navamuel1@alu.uclm.es>` sin reescribir commits históricos ya fusionados en ramas protegidas (`main`/`develop`), documentando la trazabilidad real mediante los Pull Requests abiertos y revisados por `@Ana-NH`.
+- **Alternativas:** Reescribir el historial mediante `git filter-repo` o `git rebase` con cambio de autor y `force push` sobre `develop` y `main`.
+- **Motivo:** Preservar la integridad de hashes, etiquetas y reglas de protección de ramas de Git Flow garantizando transparencia total en la auditoría de contribuciones.
+- **Consecuencias:** Todos los commits posteriores al 07/12/2026 quedan firmados correctamente con la identidad de la autora y los anteriores mantienen su trazabilidad auditada vía PRs y actas.
