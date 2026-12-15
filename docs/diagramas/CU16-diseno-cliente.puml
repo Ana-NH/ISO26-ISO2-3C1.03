@@ -81,6 +81,7 @@ hide empty members
 footer RF16 · Diseño retrospectivo pendiente de revisión por la responsable del CU16
 
 package "cliente.vista" {
+  class CabeceraInforme
   class VistaInformesOperativos {
     + alActualizar(accion)
     + alVolver(accion)
@@ -93,15 +94,14 @@ package "cliente.vista" {
   }
 }
 package "cliente.modelo" {
-  class ModeloTablaOcupacionAgendas {
-    + reemplazar(filas : List<DetalleOcupacionMedicoDto>)
+  abstract class ModeloTablaInforme<T> {
+    + reemplazar(filas : List<T>)
+    + getValueAt(fila, columna)
+    {abstract} ~ valor(detalle : T, columna)
   }
-  class ModeloTablaDisponibilidadEspera {
-    + reemplazar(filas : List<DetalleEsperaPrioridadDto>)
-  }
-  class ModeloTablaCancelaciones {
-    + reemplazar(filas : List<DetalleCancelacionTipoPruebaDto>)
-  }
+  class ModeloTablaOcupacionAgendas
+  class ModeloTablaDisponibilidadEspera
+  class ModeloTablaCancelaciones
 }
 class JPanel <<javax.swing>>
 abstract class AbstractTableModel <<javax.swing.table>> {
@@ -123,12 +123,14 @@ package "contratos" {
 }
 
 VistaInformesOperativos --|> JPanel
+VistaInformesOperativos *-- CabeceraInforme
+CabeceraInforme --|> JPanel
 VistaInformesOperativos *-- ModeloTablaOcupacionAgendas
 VistaInformesOperativos *-- ModeloTablaDisponibilidadEspera
 VistaInformesOperativos *-- ModeloTablaCancelaciones
-ModeloTablaOcupacionAgendas --|> AbstractTableModel
-ModeloTablaDisponibilidadEspera --|> AbstractTableModel
-ModeloTablaCancelaciones --|> AbstractTableModel
+ModeloTablaOcupacionAgendas --|> ModeloTablaInforme
+ModeloTablaDisponibilidadEspera --|> ModeloTablaInforme
+ModeloTablaCancelaciones --|> ModeloTablaInforme
 
 VistaInformesOperativos ..> InformeOperativoDto : muestra en el EDT
 GestionInformesOperativos ..> FiltroInformeOperativoDto
@@ -141,7 +143,9 @@ ResumenTiemposEsperaDto --> "0..*" DetalleEsperaPrioridadDto : porPrioridad()
 ResumenCancelacionesDto --> "0..*" DetalleCancelacionTipoPruebaDto : porTipoPrueba()
 DetalleEsperaPrioridadDto --> PrioridadDto
 
-note bottom of AbstractTableModel
+ModeloTablaInforme --|> AbstractTableModel
+
+note bottom of ModeloTablaInforme
   Cada modelo guarda las filas del tipo de
   detalle indicado en reemplazar(filas)
   y emite fireTableDataChanged() en el EDT.
